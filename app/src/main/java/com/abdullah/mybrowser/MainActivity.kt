@@ -2697,7 +2697,19 @@ body[data-theme="light"] #discoverCard .it{background:rgba(255,255,255,.18)}
 .shr{display:flex;width:30px;height:24px;align-items:center;justify-content:flex-end;font-style:normal}
 @keyframes sh{0%{opacity:.35}50%{opacity:.7}100%{opacity:.35}}
 .sk{height:56px;border-radius:12px;background:var(--surface);margin:10px 0;animation:sh 1.3s infinite}
-.err{padding:22px 4px;color:var(--muted);font-size:14px;text-align:center}
+#offlineGame{position:fixed;inset:0;z-index:99;display:none;overflow:hidden;background:#f7f8fb;touch-action:none;user-select:none;-webkit-user-select:none}
+#offlineGame[data-theme="dark"]{background:#000}
+#offlineGame[data-theme="purple"]{background:#f0edff}
+#offlineGame canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#offlineScore{position:absolute;top:calc(env(safe-area-inset-top,0px) + 18px);left:0;right:0;text-align:center;font-size:22px;font-weight:700;color:#4285f4;z-index:2}
+#offlineHint{position:absolute;top:calc(env(safe-area-inset-top,0px) + 52px);left:18px;right:18px;text-align:center;font-size:13px;line-height:1.45;color:#858b98;z-index:2}
+#offlineGame[data-theme="dark"] #offlineHint{color:#999}
+#offlineGame[data-theme="purple"] #offlineHint{color:#8277a7}
+#snakeOver{position:absolute;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;gap:12px;background:rgba(255,255,255,.72);z-index:3;color:#202432;text-align:center}
+#offlineGame[data-theme="dark"] #snakeOver{background:rgba(0,0,0,.72);color:#fff}
+#offlineGame[data-theme="purple"] #snakeOver{background:rgba(240,237,255,.78);color:#332b50}
+#snakeOver strong{font-size:26px}#snakeOver span{font-size:15px}
+#snakeAgain{border:0;border-radius:24px;padding:12px 24px;background:#4285f4;color:#fff;font-size:15px;font-weight:700}
 </style></head><body>
 <svg class="waves" viewBox="0 0 400 800" preserveAspectRatio="none">
 <defs>
@@ -2731,6 +2743,11 @@ $greetDiv
 </div>
 <div id="feed"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
 </div>
+</div>
+<div id="offlineGame" aria-label="Offline Snake Game">
+<canvas id="snakeCanvas"></canvas><div id="offlineScore">Score: 0</div>
+<div id="offlineHint">No internet? Enjoy this game while you wait for your connection to return.</div>
+<div id="snakeOver"><strong>Game Over</strong><span id="snakeFinal">Score: 0</span><button id="snakeAgain" type="button">Play again</button></div>
 </div>
 <script>
 window.vxSetTheme=function(t){document.body.setAttribute('data-theme',t||'purple');};
@@ -2780,6 +2797,28 @@ window.vxFeedErr=function(){
   var f=document.getElementById('feed');
   if(f.querySelector('.sk')) f.innerHTML='<div class="err">Could not load news. Pull down to retry.</div>';
 };
+(function(){
+var layer=document.getElementById('offlineGame'),canvas=document.getElementById('snakeCanvas'),ctx=canvas.getContext('2d');
+var scoreEl=document.getElementById('offlineScore'),over=document.getElementById('snakeOver'),finalEl=document.getElementById('snakeFinal'),again=document.getElementById('snakeAgain');
+var cols=0,rows=0,cell=24,snake=[],food={x:8,y:8},dir={x:1,y:0},nextDir={x:1,y:0},score=0,timer=null,delay=190,playing=false,visible=false,lastTouch=null;
+function online(){try{if(window.AetherNetwork)return AetherNetwork.isInternetAvailable();}catch(e){}return navigator.onLine;}
+function resize(){var dpr=Math.min(window.devicePixelRatio||1,2),w=Math.max(1,layer.clientWidth),h=Math.max(1,layer.clientHeight);canvas.width=Math.floor(w*dpr);canvas.height=Math.floor(h*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);cell=Math.max(22,Math.min(36,Math.floor(Math.min(w,h)/17)));cols=Math.max(8,Math.floor(w/cell));rows=Math.max(10,Math.floor(h/cell));start();}
+function placeFood(){var n=0;do{food={x:Math.floor(Math.random()*cols),y:Math.floor(Math.random()*rows)};n++;}while(n<500&&snake.some(function(p){return p.x===food.x&&p.y===food.y;}));}
+function start(){if(timer)clearInterval(timer);score=0;delay=190;dir={x:1,y:0};nextDir={x:1,y:0};var y=Math.floor(rows/2),x=Math.max(4,Math.floor(cols/2));snake=[];for(var i=0;i<5;i++)snake.push({x:x-i,y:y});placeFood();playing=true;over.style.display='none';scoreEl.textContent='Score: 0';timer=setInterval(step,delay);draw();}
+function draw(){if(!visible)return;var w=layer.clientWidth,h=layer.clientHeight;ctx.clearRect(0,0,w,h);ctx.fillStyle=layer.dataset.theme==='dark'?'rgba(210,214,224,.17)':(layer.dataset.theme==='purple'?'rgba(108,91,158,.18)':'rgba(125,132,145,.20)');for(var y=cell/2;y<h;y+=cell)for(var x=cell/2;x<w;x+=cell){ctx.beginPath();ctx.arc(x,y,2.2,0,Math.PI*2);ctx.fill();}var r=cell*.43;ctx.fillStyle='#4285f4';ctx.beginPath();ctx.arc((food.x+.5)*cell,(food.y+.5)*cell,r*1.08,0,Math.PI*2);ctx.fill();snake.forEach(function(p,i){ctx.globalAlpha=i===0?1:Math.max(.64,1-i*.018);ctx.fillStyle='#4285f4';ctx.beginPath();ctx.arc((p.x+.5)*cell,(p.y+.5)*cell,r*(i===0?1.12:1),0,Math.PI*2);ctx.fill();});ctx.globalAlpha=1;var h0=snake[0],cx=(h0.x+.5)*cell,cy=(h0.y+.5)*cell,ex=dir.x*.13*cell,ey=dir.y*.13*cell,side=cell*.12;ctx.fillStyle='#fff';ctx.beginPath();if(dir.x!==0){ctx.arc(cx+ex,cy-side,cell*.045,0,Math.PI*2);ctx.arc(cx+ex,cy+side,cell*.045,0,Math.PI*2);}else{ctx.arc(cx-side,cy+ey,cell*.045,0,Math.PI*2);ctx.arc(cx+side,cy+ey,cell*.045,0,Math.PI*2);}ctx.fill();}
+function step(){if(!playing)return;dir=nextDir;var h={x:snake[0].x+dir.x,y:snake[0].y+dir.y};if(h.x<0||h.y<0||h.x>=cols||h.y>=rows||snake.some(function(p,i){return i<snake.length-1&&p.x===h.x&&p.y===h.y;})){end();return;}snake.unshift(h);if(h.x===food.x&&h.y===food.y){score++;scoreEl.textContent='Score: '+score;delay=Math.max(65,190-score*7);placeFood();clearInterval(timer);timer=setInterval(step,delay);}else snake.pop();draw();}
+function end(){playing=false;clearInterval(timer);timer=null;finalEl.textContent='Score: '+score;over.style.display='flex';}
+function setDir(x,y){if(!playing||(x===-dir.x&&y===-dir.y))return;nextDir={x:x,y:y};}
+function show(){if(visible)return;visible=true;layer.style.display='block';var t=document.body.getAttribute('data-theme');layer.dataset.theme=t==='light'?'light':t==='oled'?'dark':'purple';resize();}
+function hide(){visible=false;layer.style.display='none';if(timer){clearInterval(timer);timer=null;}}
+function check(){if(online())hide();else show();}
+again.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();start();});
+layer.addEventListener('touchstart',function(e){if(e.touches.length)lastTouch={x:e.touches[0].clientX,y:e.touches[0].clientY};},{passive:true});
+layer.addEventListener('touchend',function(e){if(!lastTouch||!e.changedTouches.length)return;var t=e.changedTouches[0],dx=t.clientX-lastTouch.x,dy=t.clientY-lastTouch.y;lastTouch=null;if(Math.max(Math.abs(dx),Math.abs(dy))<18)return;if(Math.abs(dx)>Math.abs(dy))setDir(dx>0?1:-1,0);else setDir(0,dy>0?1:-1);e.preventDefault();},{passive:false});
+layer.addEventListener('contextmenu',function(e){e.preventDefault();});window.addEventListener('resize',function(){if(visible)resize();});window.addEventListener('online',check);window.addEventListener('offline',check);
+window.vxSetTheme=function(t){document.body.setAttribute('data-theme',t||'purple');if(visible){layer.dataset.theme=t==='light'?'light':t==='oled'?'dark':'purple';draw();}};
+check();setInterval(check,1300);
+})();
 </script></body></html>
 """
     }
@@ -3942,6 +3981,18 @@ window.vxFeedErr=function(){
             @JavascriptInterface fun saveFrame(data: String?) { runOnUiThread { saveVideoFrame(data) } }
             @JavascriptInterface fun onQueueFound(json: String?) { runOnUiThread { try { mediaQueue.clear(); val a = JSONArray(json ?: "[]"); for (i in 0 until a.length()) mediaQueue.add(a.getString(i)) } catch (_: Exception) {} } }
         }, "AetherVideo")
+
+        w.addJavascriptInterface(object {
+            @JavascriptInterface fun isInternetAvailable(): Boolean {
+                return try {
+                    val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+                    val network = cm.activeNetwork ?: return false
+                    val caps = cm.getNetworkCapabilities(network) ?: return false
+                    caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                        caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                } catch (_: Exception) { false }
+            }
+        }, "AetherNetwork")
 
         w.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, newProgress: Int) {
