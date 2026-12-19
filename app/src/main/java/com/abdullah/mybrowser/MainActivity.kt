@@ -176,8 +176,10 @@ private class RefreshDotsView(ctx: Context) : View(ctx) {
             canvas.drawCircle(cx, cy, radius, paint)
         } else {
             val rad = Math.toRadians(angle.toDouble())
+            // Match the reference: two dots slide horizontally and exchange positions.
+            // They overlap at the midpoint instead of orbiting in a circle.
             val dx = (orbit * kotlin.math.cos(rad)).toFloat()
-            val dy = (orbit * kotlin.math.sin(rad)).toFloat()
+            val dy = 0f
             paint.color = firstColor
             paint.alpha = (255 * opacity).toInt()
             canvas.drawCircle(cx - dx, cy - dy, radius, paint)
