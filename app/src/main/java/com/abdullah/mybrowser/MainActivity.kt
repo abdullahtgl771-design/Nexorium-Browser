@@ -3383,7 +3383,7 @@ window.vxFeedErr=function(){
 
 
     private fun showVideoSettings() {
-        val labels = arrayOf("Detect direct video files and show download button", "Background audio", "Video screenshot", "Enable A-B repeat controls", "Audio-only playback mode", "Auto-rotate fullscreen video", "Video gesture controls")
+        val labels = arrayOf("Detect direct video files for Video tools", "Background audio", "Video screenshot", "Enable A-B repeat controls", "Audio-only playback mode", "Auto-rotate fullscreen video", "Video gesture controls")
         val keys = arrayOf("video_download_detect", "background_audio", "video_screenshot", "video_ab_repeat", "video_audio_only", "video_auto_rotate", "video_gestures")
         val checked = BooleanArray(keys.size) { i -> prefBool(keys[i], true) }
         AlertDialog.Builder(this).setTitle("Video & Media")
