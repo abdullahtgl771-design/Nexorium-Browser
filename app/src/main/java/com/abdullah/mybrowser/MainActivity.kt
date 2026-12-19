@@ -345,6 +345,11 @@ class MainActivity : Activity() {
     private val incog = HashSet<WebView>()
     private val thumbs = HashMap<WebView, Bitmap>()
     private var cur = -1
+    private var undoTab: WebView? = null
+    private var undoTabIndex = -1
+    private var undoTabWasCurrent = false
+    private var undoTabTimeout: Runnable? = null
+    private var undoTabSnackbar: View? = null
     private lateinit var pull: PullLayout
     private lateinit var container: FrameLayout
     private lateinit var overlay: FrameLayout
@@ -4083,7 +4088,79 @@ window.vxFeedErr=function(){
         }
     }
 
+    private fun clearUndoTab() {
+        undoTabTimeout?.let { handler.removeCallbacks(it) }
+        undoTabTimeout = null
+        undoTabSnackbar?.let { mainFrame?.removeView(it) }
+        undoTabSnackbar = null
+        undoTab?.let { old ->
+            if (!tabs.contains(old)) {
+                wipeIfIncognito(old)
+                thumbs.remove(old)
+                old.destroy()
+            }
+        }
+        undoTab = null
+        undoTabIndex = -1
+    }
+
+    private fun showUndoTabSnackbar() {
+        val root = mainFrame ?: return
+        undoTabSnackbar?.let { root.removeView(it) }
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(8), dp(10), dp(8))
+            background = glass(16, 0xF0, 0xE8)
+            elevation = dp(10).toFloat()
+        }
+        val label = TextView(this).apply {
+            text = "Tab closed"
+            textSize = 14f
+            setTextColor(cText)
+        }
+        val undo = TextView(this).apply {
+            text = "UNDO"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(cAccent)
+            gravity = Gravity.CENTER
+            setPadding(dp(18), dp(10), dp(14), dp(10))
+            setOnClickListener { restoreClosedTab() }
+        }
+        bar.addView(label, LinearLayout.LayoutParams(0, wc, 1f))
+        bar.addView(undo, LinearLayout.LayoutParams(wc, wc))
+        val lp = FrameLayout.LayoutParams(wc, wc, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+        lp.bottomMargin = dp(18)
+        root.addView(bar, lp)
+        undoTabSnackbar = bar
+        bar.alpha = 0f
+        bar.translationY = dp(18).toFloat()
+        bar.animate().alpha(1f).translationY(0f).setDuration(180).start()
+        val timeout = Runnable { clearUndoTab() }
+        undoTabTimeout = timeout
+        handler.postDelayed(timeout, 4500L)
+    }
+
+    private fun restoreClosedTab() {
+        val closed = undoTab ?: return
+        undoTabTimeout?.let { handler.removeCallbacks(it) }
+        undoTabTimeout = null
+        undoTabSnackbar?.let { mainFrame?.removeView(it) }
+        undoTabSnackbar = null
+        val index = undoTabIndex.coerceIn(0, tabs.size)
+        tabs.add(index, closed)
+        if (!undoTabWasCurrent && cur >= index) cur++
+        undoTab = null
+        undoTabIndex = -1
+        if (undoTabWasCurrent) switchTo(index) else {
+            tabsBtn.count = tabs.size
+            tabsBtn.invalidate()
+        }
+    }
+
     private fun closeTabAt(i: Int) {
+        if (i !in tabs.indices) return
         if (tabs.size == 1) {
             val old = tabs[0]
             container.removeAllViews()
@@ -4092,11 +4169,14 @@ window.vxFeedErr=function(){
             cur = -1; newTab("home")
             return
         }
+        clearUndoTab()
         val wasCur = (i == cur)
         val w = tabs[i]
+        undoTab = w
+        undoTabIndex = i
+        undoTabWasCurrent = wasCur
         if (wasCur) container.removeAllViews()
         tabs.removeAt(i)
-        wipeIfIncognito(w); thumbs.remove(w); w.destroy()
         if (wasCur) {
             switchTo(minOf(i, tabs.size - 1))
         } else {
@@ -4104,5 +4184,6 @@ window.vxFeedErr=function(){
             tabsBtn.count = tabs.size
             tabsBtn.invalidate()
         }
+        showUndoTabSnackbar()
     }
 }
