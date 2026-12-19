@@ -2521,6 +2521,7 @@ class MainActivity : Activity() {
         back.setOnClickListener { closeOverlay() }
 
         val box = LinearLayout(this); box.orientation = LinearLayout.HORIZONTAL; box.gravity = Gravity.CENTER_VERTICAL
+        box.clipToOutline = true
         box.background = GradientDrawable().apply {
             cornerRadius = dp(26).toFloat()
             setColor(when (themeMode) {
@@ -2545,15 +2546,22 @@ class MainActivity : Activity() {
         val mic = IconView(this, 5); mic.tint = cAccent
         mic.setOnClickListener { closeOverlay(); startVoice() }
 
-        box.addView(et, lp(0, dp(46), 1f)); box.addView(clear, lp(dp(36), dp(46))); box.addView(mic, lp(dp(40), dp(46)))
-        row.addView(back, lp(dp(44), dp(44))); row.addView(box, lp(0, wc, 1f))
+        box.addView(et, lp(0, dp(46), 1f))
+        box.addView(clear, lp(dp(40), dp(46)))
+        val boxParams = LinearLayout.LayoutParams(0, dp(46), 1f).apply {
+            leftMargin = dp(7)
+            rightMargin = dp(7)
+        }
+        row.addView(back, lp(dp(40), dp(44)))
+        row.addView(box, boxParams)
+        row.addView(mic, lp(dp(40), dp(44)))
 
         val sv = ScrollView(this)
         val list = LinearLayout(this); list.orientation = LinearLayout.VERTICAL; list.setPadding(0, dp(10), 0, dp(24))
         sv.addView(list)
 
         page.addView(row)
-        val activeUrl = tabs.getOrNull(cur)?.url.orEmpty()
+        val activeUrl = shown(tabs.getOrNull(cur)?.url)
         if (activeUrl.startsWith("http://") || activeUrl.startsWith("https://")) {
             val cardFill = when (themeMode) {
                 "light" -> intArrayOf(Color.rgb(250, 250, 251), Color.rgb(244, 245, 247))
@@ -2566,7 +2574,8 @@ class MainActivity : Activity() {
             val siteCard = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(10), dp(7), dp(6), dp(7))
+                clipToOutline = true
+                setPadding(dp(10), dp(7), dp(10), dp(7))
                 background = GradientDrawable().apply {
                     cornerRadius = dp(22).toFloat()
                     setColor(cardFill[0])
