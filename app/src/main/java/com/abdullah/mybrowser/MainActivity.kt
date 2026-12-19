@@ -2522,9 +2522,17 @@ class MainActivity : Activity() {
 
         val box = LinearLayout(this); box.orientation = LinearLayout.HORIZONTAL; box.gravity = Gravity.CENTER_VERTICAL
         box.background = GradientDrawable().apply {
-            cornerRadius = dp(24).toFloat()
-            setColor(if (themeMode == "light") Color.rgb(250, 250, 252) else if (themeMode == "oled") Color.rgb(18, 18, 20) else Color.rgb(29, 25, 43))
-            setStroke(dp(1), if (themeMode == "light") Color.rgb(205, 205, 212) else if (themeMode == "oled") Color.rgb(55, 55, 60) else Color.rgb(79, 70, 103))
+            cornerRadius = dp(26).toFloat()
+            setColor(when (themeMode) {
+                "light" -> Color.rgb(246, 246, 248)
+                "oled" -> Color.rgb(17, 17, 19)
+                else -> Color.rgb(31, 28, 40)
+            })
+            setStroke(dp(1), when (themeMode) {
+                "light" -> Color.rgb(205, 205, 210)
+                "oled" -> Color.rgb(42, 42, 46)
+                else -> Color.rgb(61, 56, 76)
+            })
         }
 
         val et = EditText(this)
@@ -2548,66 +2556,78 @@ class MainActivity : Activity() {
         val activeUrl = tabs.getOrNull(cur)?.url.orEmpty()
         if (activeUrl.startsWith("http://") || activeUrl.startsWith("https://")) {
             val cardFill = when (themeMode) {
-                "light" -> intArrayOf(Color.rgb(255, 255, 255), Color.rgb(245, 246, 249))
-                "oled" -> intArrayOf(Color.rgb(27, 27, 30), Color.rgb(18, 18, 20))
-                else -> intArrayOf(Color.rgb(42, 37, 57), Color.rgb(29, 26, 42))
+                "light" -> intArrayOf(Color.rgb(250, 250, 251), Color.rgb(244, 245, 247))
+                "oled" -> intArrayOf(Color.rgb(25, 25, 27), Color.rgb(20, 20, 22))
+                else -> intArrayOf(Color.rgb(37, 34, 48), Color.rgb(30, 27, 40))
             }
             val cardText = if (themeMode == "light") Color.rgb(24, 24, 28) else Color.WHITE
-            val cardSubText = if (themeMode == "light") Color.rgb(91, 94, 104) else Color.rgb(198, 195, 210)
-            val cardIconTint = if (themeMode == "light") Color.rgb(52, 55, 65) else Color.rgb(232, 228, 245)
+            val cardSubText = if (themeMode == "light") Color.rgb(91, 94, 104) else Color.rgb(190, 188, 200)
+            val cardIconTint = if (themeMode == "light") Color.rgb(52, 55, 65) else Color.rgb(226, 222, 238)
             val siteCard = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(14), dp(10), dp(10), dp(10))
-                background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, cardFill).apply {
-                    cornerRadius = dp(26).toFloat()
-                    setStroke(dp(1), if (themeMode == "light") Color.rgb(226, 228, 234) else Color.argb(65, 190, 180, 220))
+                setPadding(dp(10), dp(7), dp(6), dp(7))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(22).toFloat()
+                    setColor(cardFill[0])
+                    setStroke(dp(1), if (themeMode == "light") Color.rgb(225, 226, 231) else Color.argb(38, 190, 180, 220))
+                }
+            }
+            val logoCircle = FrameLayout(this).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.WHITE)
+                    setStroke(dp(1), Color.rgb(232, 232, 235))
                 }
             }
             val favicon = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(dp(5), dp(5), dp(5), dp(5))
                 setImageBitmap(tabs.getOrNull(cur)?.favicon)
             }
-            if (favicon.drawable == null) {
-                val fallback = TextView(this).apply {
-                    text = "🌐"; textSize = 22f; gravity = Gravity.CENTER
-                }
-                siteCard.addView(fallback, lp(dp(44), dp(44)))
-            } else {
-                siteCard.addView(favicon, lp(dp(44), dp(44)))
+            val fallback = TextView(this).apply {
+                text = "🌐"; textSize = 19f; gravity = Gravity.CENTER
             }
-            val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, dp(5), 0) }
+            logoCircle.addView(fallback, FrameLayout.LayoutParams(mp, mp))
+            logoCircle.addView(favicon, FrameLayout.LayoutParams(mp, mp))
+            val existingIcon = tabs.getOrNull(cur)?.favicon
+            if (existingIcon == null) {
+                val domain = hostOf(activeUrl)
+                if (!domain.isNullOrBlank()) loadEngineLogo(favicon, domain)
+            }
+            siteCard.addView(logoCircle, lp(dp(42), dp(42)))
+            val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(9), 0, dp(3), 0) }
             val siteTitle = TextView(this).apply {
                 text = tabs.getOrNull(cur)?.title?.takeIf { it.isNotBlank() } ?: (hostOf(activeUrl) ?: "Website")
-                textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(cardText)
+                textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(cardText)
                 maxLines = 1; ellipsize = TextUtils.TruncateAt.END
             }
             val siteAddress = TextView(this).apply {
-                text = activeUrl; textSize = 11f; setTextColor(cardSubText)
-                maxLines = 2; ellipsize = TextUtils.TruncateAt.END
+                text = activeUrl; textSize = 10.5f; setTextColor(cardSubText)
+                maxLines = 1; ellipsize = TextUtils.TruncateAt.MIDDLE
             }
             details.addView(siteTitle); details.addView(siteAddress)
             siteCard.addView(details, LinearLayout.LayoutParams(0, wc, 1f))
             fun action(kind: Int, click: () -> Unit): IconView = IconView(this, kind).apply {
-                ratio = 0.56f
+                ratio = 0.58f
                 tint = cardIconTint
                 setOnClickListener { click() }
                 contentDescription = when (kind) { 16 -> "Share URL"; 36 -> "Copy URL"; else -> "Edit URL" }
             }
-            siteCard.addView(action(16) { shareText(activeUrl) }, lp(dp(40), dp(48)))
+            siteCard.addView(action(16) { shareText(activeUrl) }, lp(dp(34), dp(42)))
             siteCard.addView(action(36) {
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
                 clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Website URL", activeUrl))
                 toast("URL copied")
-            }, lp(dp(40), dp(48)))
+            }, lp(dp(34), dp(42)))
             siteCard.addView(action(37) {
                 et.setText(activeUrl)
                 et.setSelection(et.text.length)
                 et.requestFocus()
                 showKeyboard(et)
-            }, lp(dp(40), dp(48)))
-            val cardLp = lp(mp, dp(86))
-            cardLp.setMargins(dp(8), dp(10), dp(8), dp(8))
+            }, lp(dp(34), dp(42)))
+            val cardLp = lp(mp, dp(66))
+            cardLp.setMargins(dp(10), dp(7), dp(10), dp(6))
             page.addView(siteCard, cardLp)
         }
         page.addView(sv, lp(mp, 0, 1f))
