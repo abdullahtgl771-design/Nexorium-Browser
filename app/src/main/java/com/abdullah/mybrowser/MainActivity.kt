@@ -1674,6 +1674,7 @@ class MainActivity : Activity() {
         homeBtn.tint = cGray
         plusBtn.tint = cGray
         tabsBtn.tint = cGray
+        menuBtn.tint = cGray
         progress.progressTintList = ColorStateList.valueOf(cAccent)
         lineThemeRefresh()
         refreshToolbarBackground()
@@ -2544,8 +2545,8 @@ body{font-family:sans-serif;color:var(--text);background:var(--bg);min-height:10
 
 
 :root{--bg:#07070c;--text:#fff;--muted:#a9a9c4;--surface:rgba(255,255,255,.08);--border:rgba(255,255,255,.15);--accent:#9a86ff;--accent2:#b18cff;--divider:rgba(255,255,255,.08)}
-body[data-theme="light"]{--bg:#f6f5fa;--text:#191625;--muted:#6f6b7d;--surface:rgba(255,255,255,.78);--border:rgba(35,30,55,.14);--accent:#6845d8;--accent2:#9b7af2;--divider:rgba(35,30,55,.12)}
-body[data-theme="oled"]{--bg:#000;--text:#f6f4ff;--muted:#aaa5b8;--surface:#101014;--border:rgba(255,255,255,.13);--accent:#b69cff;--accent2:#d0c0ff;--divider:rgba(255,255,255,.1)}
+body[data-theme="light"]{--bg:#f6f5fa;--text:#191625;--muted:#393642;--surface:rgba(255,255,255,.78);--border:rgba(35,30,55,.14);--accent:#45434b;--accent2:#625f68;--divider:rgba(35,30,55,.12)}
+body[data-theme="oled"]{--bg:#000;--text:#f6f4ff;--muted:#bcbcc7;--surface:#101014;--border:rgba(255,255,255,.13);--accent:#bcbcc7;--accent2:#e0e0e6;--divider:rgba(255,255,255,.1)}
 body[data-theme="light"] .waves,body[data-theme="oled"] .waves,body.has-home-bg .waves{display:none}
 .waves{position:fixed;left:0;top:0;width:100%;height:100%;z-index:0;pointer-events:none}
 .wrap{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;padding:99px 16px 40px}
@@ -2565,21 +2566,31 @@ body[data-theme="light"] .waves,body[data-theme="oled"] .waves,body.has-home-bg 
 body[data-theme="light"]{--muted:#292733}body[data-theme="oled"]{--muted:#bcbcc7}body[data-theme="purple"]{--muted:#b8b7ca}
 body.has-home-bg{background-image:linear-gradient(rgba(8,8,14,.42),rgba(8,8,14,.58)),var(--home-bg);background-size:cover;background-position:center;background-attachment:fixed}
 body.has-home-bg .waves{display:none}
-body.has-home-bg[data-theme="light"]{background-image:linear-gradient(rgba(255,255,255,.42),rgba(255,255,255,.58)),var(--home-bg)}
+body.has-home-bg[data-theme="light"]{background-image:linear-gradient(rgba(255,255,255,.27),rgba(255,255,255,.38)),var(--home-bg)}
 .sb.glass{background:rgba(255,255,255,.13);backdrop-filter:blur(28px) saturate(1.3);-webkit-backdrop-filter:blur(28px) saturate(1.3);border-color:rgba(255,255,255,.22)}
 .sb.solid{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none;border-color:var(--border)}
 .sb.minimal{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;border-color:transparent;box-shadow:none}
 body[data-theme="light"] .sb.glass{background:rgba(255,255,255,.72)}
+body[data-theme="light"] .logo span{color:#55525c;text-shadow:none}
+body[data-theme="light"] .ul{background:#625f68}
+body[data-theme="light"] .logo{text-shadow:none}
+body[data-theme="oled"] .logo span{color:#d0d0d8;text-shadow:none}
+body[data-theme="oled"] .ul{background:#bcbcc7}
+body[data-theme="oled"] .logo{text-shadow:none}
 .shortcut-icon{width:30px;height:30px;object-fit:contain;border-radius:50%;border:0;background:transparent}.shortcut-fallback{width:30px;height:30px;border-radius:50%;border:0;display:flex;align-items:center;justify-content:center;background:#000;color:white;font-weight:700}
 .sc{display:flex;flex-direction:column;align-items:center;gap:9px;color:var(--text);text-decoration:none;font-size:13px;font-weight:500;transition:transform .15s}
 .sc:active{opacity:.72}
 .sc i{width:60px;height:60px;border-radius:19px;display:flex;align-items:center;justify-content:center;background:#000;border:1px solid rgba(255,255,255,.42);box-shadow:0 6px 16px rgba(0,0,0,.16);overflow:hidden}
 .sc svg{width:34px;height:34px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.10))}
 .sc:nth-child(1) .shortcut-icon{width:26px;height:26px}
+body[data-theme="light"] .sc i{background:#fff;border-color:#33313a;box-shadow:0 5px 14px rgba(0,0,0,.10)}
+body[data-theme="light"] .sc .shortcut-icon{background:transparent}
+body[data-theme="light"] .sc .shortcut-fallback{background:#fff;color:#191625}
+body[data-theme="light"] .sc:nth-child(1) i,body[data-theme="light"] .sc:nth-child(2) i,body[data-theme="light"] .sc:nth-child(3) i,body[data-theme="light"] .sc:nth-child(4) i,body[data-theme="light"] .sc:nth-child(5) i,body[data-theme="light"] .sc:nth-child(6) i,body[data-theme="light"] .sc:nth-child(7) i,body[data-theme="light"] .sc:nth-child(8) i{background:#fff;border-color:#33313a}
 .sc:nth-child(5) svg text{fill:#202124}
 .card{margin-top:30px;width:100%;max-width:520px;border-radius:26px;padding:6px 16px 12px}
 #discoverCard.glass{position:relative;overflow:hidden;background:rgba(24,22,32,.34);border:1px solid rgba(255,255,255,.20);backdrop-filter:blur(32px) saturate(1.4);-webkit-backdrop-filter:blur(32px) saturate(1.4);box-shadow:0 10px 30px rgba(0,0,0,.16)}
-body[data-theme="light"] #discoverCard.glass{background:rgba(255,255,255,.36);border-color:rgba(40,32,65,.20);box-shadow:0 10px 28px rgba(45,35,75,.10);backdrop-filter:blur(32px) saturate(1.3);-webkit-backdrop-filter:blur(32px) saturate(1.3)}
+body[data-theme="light"] #discoverCard.glass{background:rgba(255,255,255,.36);border-color:rgba(40,32,65,.20);box-shadow:0 10px 28px rgba(45,35,75,.10);backdrop-filter:blur(32px) saturate(1.3);-webkit-backdrop-filter:blur(32px) saturate(1.3);border-radius:26px;clip-path:inset(0 round 26px)}
 body[data-theme="oled"] #discoverCard.glass{background:rgba(18,18,22,.52);border-color:rgba(255,255,255,.16);backdrop-filter:blur(32px) saturate(1.25);-webkit-backdrop-filter:blur(32px) saturate(1.25)}
 #discoverCard .it{background:rgba(255,255,255,.025)}
 body[data-theme="light"] #discoverCard .it{background:rgba(255,255,255,.18)}
@@ -3919,7 +3930,16 @@ window.vxFeedErr=function(){
 
         // Keep the address/navigation bar fixed. Moving it while WebView scrolls
         // changes the touch coordinate space and caused visible wobble on some devices.
-        w.setOnScrollChangeListener { _, _, _, _, _ -> }
+        w.setOnScrollChangeListener { _, _, scrollY, _, _ ->
+            val isHomePage = w === tabs.getOrNull(cur) && shown(w.url).isEmpty()
+            if (::toolbarGroup.isInitialized) {
+                toolbarGroup.translationY = if (isHomePage && !prefBool("toolbar_bottom", false)) {
+                    -scrollY.coerceAtMost(tbH).toFloat()
+                } else {
+                    0f
+                }
+            }
+        }
 
         tabs.add(w)
         switchTo(tabs.size - 1)
