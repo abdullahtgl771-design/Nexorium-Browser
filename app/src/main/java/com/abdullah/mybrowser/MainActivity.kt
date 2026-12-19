@@ -218,7 +218,7 @@ class PullLayout(ctx: Context) : FrameLayout(ctx) {
                 ind.secondColor = Color.BLACK
             }
             "oled", "dark" -> {
-                ind.firstColor = Color.BLACK
+                ind.firstColor = Color.parseColor("#B8B8C2")
                 ind.secondColor = Color.WHITE
             }
             else -> {
