@@ -1975,6 +1975,7 @@ class MainActivity : Activity() {
 
     private fun updateToolbar(u: String?) {
         val home = shown(u).isEmpty()
+        if (!home && ::toolbarGroup.isInitialized) toolbarGroup.translationY = 0f
         refreshToolbarBackground(home)
         val wasHidden = pill.visibility != View.VISIBLE
         pill.visibility = if (home) View.GONE else View.VISIBLE
