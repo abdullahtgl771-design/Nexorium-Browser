@@ -1848,10 +1848,10 @@ class MainActivity : Activity() {
         pill.gravity = Gravity.CENTER_VERTICAL
         pillBg = glass(22)
         pill.background = pillBg
-        pill.setOnClickListener { openSearch(currentEditText()) }
+        pill.setOnClickListener { openSearch("") }
 
         urlBar = TextView(this)
-        urlBar.hint = "Search or enter URL"
+        urlBar.hint = "Search Google or type URL"
         urlBar.textSize = 15f
         urlBar.setTextColor(cText)
         urlBar.setHintTextColor(Color.parseColor("#7C7C96"))
@@ -2485,7 +2485,7 @@ class MainActivity : Activity() {
         box.background = glass(24)
 
         val et = EditText(this)
-        et.setSingleLine(); et.hint = "Search or enter URL"; et.textSize = 16f; et.setTextColor(cText)
+        et.setSingleLine(); et.hint = "Search Google or type URL"; et.textSize = 16f; et.setTextColor(cText)
         et.setHintTextColor(Color.parseColor("#7C7C96")); et.setBackgroundColor(Color.TRANSPARENT)
         et.setPadding(dp(16), 0, 0, 0); et.imeOptions = EditorInfo.IME_ACTION_GO
 
@@ -2501,7 +2501,64 @@ class MainActivity : Activity() {
         val list = LinearLayout(this); list.orientation = LinearLayout.VERTICAL; list.setPadding(0, dp(10), 0, dp(24))
         sv.addView(list)
 
-        page.addView(row); page.addView(sv, lp(mp, 0, 1f))
+        page.addView(row)
+        val activeUrl = tabs.getOrNull(cur)?.url.orEmpty()
+        if (activeUrl.startsWith("http://") || activeUrl.startsWith("https://")) {
+            val siteCard = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(12), dp(8), dp(12))
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(Color.rgb(38, 38, 42), Color.rgb(25, 25, 29))
+                ).apply { cornerRadius = dp(18).toFloat() }
+            }
+            val favicon = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                setImageBitmap(tabs.getOrNull(cur)?.favicon)
+            }
+            if (favicon.drawable == null) {
+                val fallback = TextView(this).apply {
+                    text = "🌐"; textSize = 22f; gravity = Gravity.CENTER
+                }
+                siteCard.addView(fallback, lp(dp(42), dp(42)))
+            } else {
+                siteCard.addView(favicon, lp(dp(42), dp(42)))
+            }
+            val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, dp(6), 0) }
+            val siteTitle = TextView(this).apply {
+                text = tabs.getOrNull(cur)?.title?.takeIf { it.isNotBlank() } ?: (hostOf(activeUrl) ?: "Website")
+                textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(Color.WHITE)
+                maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            }
+            val siteAddress = TextView(this).apply {
+                text = activeUrl; textSize = 11f; setTextColor(Color.LTGRAY)
+                maxLines = 2; ellipsize = TextUtils.TruncateAt.END
+            }
+            details.addView(siteTitle); details.addView(siteAddress)
+            siteCard.addView(details, LinearLayout.LayoutParams(0, wc, 1f))
+            fun action(label: String, click: () -> Unit): TextView = TextView(this).apply {
+                text = label; textSize = 19f; gravity = Gravity.CENTER
+                setTextColor(Color.WHITE); setPadding(dp(8), dp(8), dp(8), dp(8))
+                setOnClickListener { click() }
+            }
+            siteCard.addView(action("↗") { shareText(activeUrl) }, lp(dp(38), dp(42)))
+            siteCard.addView(action("⧉") {
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Website URL", activeUrl))
+                toast("URL copied")
+            }, lp(dp(38), dp(42)))
+            siteCard.addView(action("✎") {
+                et.setText(activeUrl)
+                et.setSelection(et.text.length)
+                et.requestFocus()
+                showKeyboard(et)
+            }, lp(dp(38), dp(42)))
+            val cardLp = lp(mp, wc)
+            cardLp.setMargins(dp(4), dp(12), dp(4), dp(8))
+            page.addView(siteCard, cardLp)
+        }
+        page.addView(sv, lp(mp, 0, 1f))
 
         et.setText(prefill)
         fillSuggestions(list, et, emptyList())
