@@ -3985,11 +3985,12 @@ window.vxFeedErr=function(){
                         Uri.parse(current).path == Uri.parse(target).path)
             }
             if (existing >= 0) {
+                val existingTab = tabs.getOrNull(existing)
                 AlertDialog.Builder(this)
                     .setTitle("Page already open")
                     .setMessage("This website is already open in another tab.")
                     .setNegativeButton("Open new tab") { _, _ -> newTab(url, incognito, true) }
-                    .setPositiveButton("Switch to tab") { _, _ -> switchTo(existing) }
+                    .setPositiveButton("Switch to tab") { _, _ -> tabs.indexOf(existingTab).takeIf { it >= 0 }?.let { switchTo(it) } }
                     .show()
                 return
             }
@@ -4177,6 +4178,7 @@ window.vxFeedErr=function(){
             try { unregisterReceiver(mediaControlReceiver) } catch (_: Exception) { }
             mediaReceiverRegistered = false
         }
+        clearUndoTab()
         super.onDestroy()
     }
 
