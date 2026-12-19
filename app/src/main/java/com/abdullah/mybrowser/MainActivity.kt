@@ -408,8 +408,8 @@ class MainActivity : Activity() {
         else -> Color.parseColor("#B2B0C2")
     }
     private val cAccent: Int get() = when (themeMode) {
-        "light" -> Color.parseColor("#6845D8")
-        "oled" -> Color.parseColor("#B69CFF")
+        "light" -> Color.parseColor("#45434B")
+        "oled" -> Color.parseColor("#B8B8C2")
         else -> Color.parseColor("#9A86FF")
     }
     private val cText: Int get() = if (themeMode == "light") Color.parseColor("#191625") else Color.parseColor("#FFFFFF")
@@ -1675,6 +1675,7 @@ class MainActivity : Activity() {
         plusBtn.tint = cGray
         tabsBtn.tint = cGray
         menuBtn.tint = cGray
+        (pill.getChildAt(1) as? IconView)?.tint = cAccent
         progress.progressTintList = ColorStateList.valueOf(cAccent)
         lineThemeRefresh()
         refreshToolbarBackground()
@@ -1976,6 +1977,21 @@ class MainActivity : Activity() {
     private fun updateToolbar(u: String?) {
         val home = shown(u).isEmpty()
         if (!home && ::toolbarGroup.isInitialized) toolbarGroup.translationY = 0f
+        if (::pull.isInitialized) {
+            val lp = pull.layoutParams as? FrameLayout.LayoutParams
+            if (lp != null) {
+                val inset = if (!home && toolbarShown) tbH else 0
+                if (prefBool("toolbar_bottom", false)) {
+                    lp.bottomMargin = inset
+                    lp.topMargin = 0
+                } else {
+                    lp.topMargin = inset
+                    lp.bottomMargin = 0
+                }
+                pull.layoutParams = lp
+                pull.translationY = 0f
+            }
+        }
         refreshToolbarBackground(home)
         val wasHidden = pill.visibility != View.VISIBLE
         pill.visibility = if (home) View.GONE else View.VISIBLE
@@ -3386,23 +3402,11 @@ window.vxFeedErr=function(){
     }
 
     private fun refreshVideoQuickButton() {
+        // Video detection remains available to the Video & Media tools menu,
+        // but the floating download shortcut is intentionally disabled.
         if (!::container.isInitialized) return
         videoQuickButton?.let { if (it.parent === container) container.removeView(it) }
         videoQuickButton = null
-        if (!prefBool("video_download_detect", true) || detectedVideoUrl.isNullOrBlank()) return
-        val button = TextView(this)
-        button.text = "↓  Video"
-        button.textSize = 13f
-        button.setTextColor(Color.WHITE)
-        button.gravity = Gravity.CENTER
-        button.setPadding(dp(16), dp(10), dp(16), dp(10))
-        button.background = glass(22, 0xE8, 0xD0)
-        button.elevation = dp(10).toFloat()
-        button.setOnClickListener { showVideoQuickActions() }
-        val params = FrameLayout.LayoutParams(wc, wc, Gravity.BOTTOM or Gravity.END)
-        params.setMargins(0, 0, dp(18), dp(22))
-        container.addView(button, params)
-        videoQuickButton = button
     }
 
     private fun showVideoQuickActions() {
