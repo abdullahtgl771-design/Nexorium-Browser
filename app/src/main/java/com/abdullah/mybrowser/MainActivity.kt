@@ -858,15 +858,22 @@ class MainActivity : Activity() {
         return if (!extension.isNullOrBlank()) "$base.$extension" else base
     }
 
-    private fun startDownload(dlUrl: String, ua: String?, cd: String?, mime: String?) {
-        if (prefBool("download_duplicate_check", true) && downloadHist.any { it.url == dlUrl }) { toast("This URL is already in your download list"); return }
-        var fileName = resolveDownloadFileName(dlUrl, cd, mime)
-        if (prefBool("download_auto_rename", true)) {
-            val base = fileName.substringBeforeLast(".", fileName)
-            val ext = fileName.substringAfterLast(".", "").takeIf { fileName.contains(".") }.orEmpty()
-            var n = 1
-            while (downloadHist.any { it.name.equals(fileName, true) }) fileName = base + " (" + n++ + ")" + if (ext.isNotEmpty()) ".$ext" else ""
+    private fun uniqueDownloadName(original: String): String {
+        val base = original.substringBeforeLast(".", original)
+        val ext = original.substringAfterLast(".", "").takeIf { original.contains(".") }.orEmpty()
+        var candidate = original
+        var index = 1
+        fun exists(name: String): Boolean {
+            val path = dlPath + "/" + name
+            return java.io.File(path).exists() || downloadHist.any { it.name.equals(name, true) }
         }
+        while (exists(candidate)) {
+            candidate = base + " (" + index++ + ")" + if (ext.isNotEmpty()) ".$ext" else ""
+        }
+        return candidate
+    }
+
+    private fun enqueueDownload(dlUrl: String, ua: String?, mime: String?, fileName: String) {
         try {
             val req = DownloadManager.Request(Uri.parse(dlUrl))
             if (mime != null && !mime.contains("*")) req.setMimeType(mime)
@@ -885,6 +892,29 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             toast("This file cannot be downloaded directly")
         }
+    }
+
+    private fun startDownload(dlUrl: String, ua: String?, cd: String?, mime: String?) {
+        val requestedName = resolveDownloadFileName(dlUrl, cd, mime)
+        val historyMatch = downloadHist.firstOrNull {
+            it.url == dlUrl || it.name.equals(requestedName, true)
+        }
+        val existingFile = java.io.File(dlPath + "/" + requestedName)
+        if (historyMatch != null || existingFile.exists()) {
+            val sizeBytes = if (existingFile.exists()) existingFile.length()
+                else java.io.File(historyMatch?.path.orEmpty()).takeIf { it.exists() }?.length() ?: 0L
+            val sizeMb = String.format(Locale.US, "%.2f", sizeBytes / (1024.0 * 1024.0))
+            AlertDialog.Builder(this)
+                .setTitle("Download file again?")
+                .setMessage("Do you want to download \"$requestedName\" ($sizeMb MB) again?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Download again") { _, _ ->
+                    enqueueDownload(dlUrl, ua, mime, uniqueDownloadName(requestedName))
+                }
+                .show()
+            return
+        }
+        enqueueDownload(dlUrl, ua, mime, uniqueDownloadName(requestedName))
     }
 
     // returns [status, bytesSoFar, totalBytes] or null if the system no longer knows this download
