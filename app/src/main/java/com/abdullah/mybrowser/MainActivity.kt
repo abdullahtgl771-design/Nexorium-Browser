@@ -3811,19 +3811,44 @@ window.vxFeedErr=function(){
         val close = IconView(this, 7); close.setOnClickListener { closeOverlay() }
         head.addView(title, lp(0, wc, 1f)); head.addView(add, lp(dp(44), dp(44))); head.addView(close, lp(dp(44), dp(44)))
 
+        val search = EditText(this).apply {
+            hint = "Search tabs by title or website"
+            textSize = 14f
+            setTextColor(cText)
+            setHintTextColor(cGray)
+            setSingleLine(true)
+            setPadding(dp(14), 0, dp(14), 0)
+            background = glass(14)
+        }
         val sv = ScrollView(this)
         val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.setPadding(dp(10), dp(4), dp(10), dp(24))
-        val cards = ArrayList<View>()
+        val cards = ArrayList<Pair<View, String>>()
         for (pair in tabs.indices.toList().chunked(2)) {
             val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL
             for (i in pair) {
-                val cv = tabCard(i); cards.add(cv); row.addView(cv, cellLp())
+                val cv = tabCard(i)
+                val w = tabs[i]
+                val searchable = ((w.title ?: "") + " " + (hostOf(w.url) ?: "") + " " + (w.url ?: "")).lowercase(Locale.ROOT)
+                cards.add(Pair(cv, searchable))
+                row.addView(cv, cellLp())
             }
             if (pair.size == 1) row.addView(View(this), cellLp())
             col.addView(row)
         }
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                val query = s?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+                cards.forEach { (view, searchable) ->
+                    view.visibility = if (query.isEmpty() || searchable.contains(query)) View.VISIBLE else View.GONE
+                }
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
         sv.addView(col)
-        page.addView(head); page.addView(sv, lp(mp, 0, 1f))
+        page.addView(head)
+        page.addView(search, lp(mp, dp(48)))
+        page.addView(sv, lp(mp, 0, 1f))
         openOverlay(page)
         // Let the parent panel finish its anchored motion without child animations fighting it.
     }
