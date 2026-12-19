@@ -3997,7 +3997,7 @@ window.vxFeedErr=function(){
                     .setTitle("Page already open")
                     .setMessage("This website is already open in another tab.")
                     .setNegativeButton("Open new tab") { _, _ -> newTab(url, incognito, true) }
-                    .setPositiveButton("Switch to tab") { _, _ -> tabs.indexOf(existingTab).takeIf { it >= 0 }?.let { switchTo(it) } }
+                    .setPositiveButton("Switch to tab") { _, _ -> existingTab?.let { page -> tabs.indexOf(page).takeIf { it >= 0 }?.let { switchTo(it) } } }
                     .show()
                 return
             }
