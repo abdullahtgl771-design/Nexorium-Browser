@@ -155,11 +155,45 @@ class IconView(ctx: Context, private val kind: Int) : View(ctx) {
     }
 }
 
+private class RefreshDotsView(ctx: Context) : View(ctx) {
+    private val density = ctx.resources.displayMetrics.density
+    var firstColor: Int = Color.BLACK
+    var secondColor: Int = Color.WHITE
+    var angle: Float = 0f
+    var twoDots: Boolean = false
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val cx = width / 2f
+        val cy = height / 2f
+        val radius = 6.5f * density
+        val orbit = 7.2f * density
+        val opacity = 0.76f
+        if (!twoDots) {
+            paint.color = firstColor
+            paint.alpha = (255 * opacity).toInt()
+            canvas.drawCircle(cx, cy, radius, paint)
+        } else {
+            val rad = Math.toRadians(angle.toDouble())
+            val dx = (orbit * kotlin.math.cos(rad)).toFloat()
+            val dy = (orbit * kotlin.math.sin(rad)).toFloat()
+            paint.color = firstColor
+            paint.alpha = (255 * opacity).toInt()
+            canvas.drawCircle(cx - dx, cy - dy, radius, paint)
+            paint.color = secondColor
+            paint.alpha = (255 * opacity).toInt()
+            canvas.drawCircle(cx + dx, cy + dy, radius, paint)
+        }
+    }
+}
+
 class PullLayout(ctx: Context) : FrameLayout(ctx) {
     var canPull: () -> Boolean = { false }
     var onRefresh: () -> Unit = {}
+    var themeModeProvider: () -> String = { "purple" }
     private val density = ctx.resources.displayMetrics.density
-    private val ind = IconView(ctx, 21)
+    private val ind = RefreshDotsView(ctx)
     private val slop = ViewConfiguration.get(ctx).scaledTouchSlop
     private val maxPull = 110f * density
     private val trigger = 70f * density
@@ -169,14 +203,30 @@ class PullLayout(ctx: Context) : FrameLayout(ctx) {
     private var pulling = false
     private var drag = 0f
     private var refreshing = false
-    private var spin: ObjectAnimator? = null
+    private var spin: ValueAnimator? = null
 
     init {
-        val bg = GradientDrawable()
-        bg.shape = GradientDrawable.OVAL
-        bg.setColor(Color.parseColor("#2A2150"))
-        bg.setStroke((1 * density).toInt(), Color.parseColor("#55FFFFFF"))
-        ind.background = bg; ind.tint = Color.parseColor("#B9A8FF"); ind.isClickable = false; ind.alpha = 0f; ind.translationY = -60f * density
+        ind.alpha = 0f
+        ind.translationY = -60f * density
+        updateDotColors()
+    }
+
+    private fun updateDotColors() {
+        when (themeModeProvider()) {
+            "light" -> {
+                ind.firstColor = Color.WHITE
+                ind.secondColor = Color.BLACK
+            }
+            "oled", "dark" -> {
+                ind.firstColor = Color.BLACK
+                ind.secondColor = Color.WHITE
+            }
+            else -> {
+                ind.firstColor = Color.parseColor("#9A86FF")
+                ind.secondColor = Color.parseColor("#B8B8C2")
+            }
+        }
+        ind.invalidate()
     }
 
     fun attach() {
@@ -194,7 +244,7 @@ class PullLayout(ctx: Context) : FrameLayout(ctx) {
                 val dx = e.x - startX
                 if (!pulling && atTop && dy > slop && dy > Math.abs(dx) * 1.5f) pulling = true
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { /* keep interception until onTouchEvent finishes the gesture */ }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { /* handled by onTouchEvent after interception */ }
         }
         return pulling
     }
@@ -204,9 +254,11 @@ class PullLayout(ctx: Context) : FrameLayout(ctx) {
         when (e.actionMasked) {
             MotionEvent.ACTION_MOVE -> {
                 drag = ((e.y - startY) * 0.5f).coerceIn(0f, maxPull)
-                ind.alpha = (drag / trigger).coerceIn(0f, 1f)
+                updateDotColors()
+                ind.twoDots = false
+                ind.alpha = (drag / trigger).coerceIn(0f, 0.76f)
                 ind.translationY = -44f * density + drag
-                ind.rotation = drag * 4f
+                ind.invalidate()
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 val fire = e.actionMasked == MotionEvent.ACTION_UP && drag >= trigger
@@ -220,9 +272,20 @@ class PullLayout(ctx: Context) : FrameLayout(ctx) {
 
     private fun startRefresh() {
         refreshing = true
-        ind.animate().translationY(24f * density).alpha(1f).setDuration(150).start()
-        val a = ObjectAnimator.ofFloat(ind, View.ROTATION, ind.rotation, ind.rotation + 360f)
-        a.duration = 700; a.repeatCount = ValueAnimator.INFINITE; a.interpolator = LinearInterpolator(); a.start()
+        updateDotColors()
+        ind.twoDots = true
+        ind.angle = 0f
+        ind.animate().translationY(24f * density).alpha(0.76f).setDuration(150).start()
+        val a = ValueAnimator.ofFloat(0f, 360f).apply {
+            duration = 720L
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                ind.angle = it.animatedValue as Float
+                ind.invalidate()
+            }
+        }
+        a.start()
         spin = a
         onRefresh()
         postDelayed({ finish() }, 6000L)
@@ -232,14 +295,19 @@ class PullLayout(ctx: Context) : FrameLayout(ctx) {
         if (!refreshing) return
         refreshing = false
         spin?.cancel()
+        spin = null
+        ind.twoDots = false
         hide()
     }
 
     private fun hide() {
-        ind.animate().translationY(-60f * density).alpha(0f).setDuration(220).start()
+        ind.animate().translationY(-60f * density).alpha(0f).setDuration(220).withEndAction {
+            ind.twoDots = false
+            ind.angle = 0f
+            ind.invalidate()
+        }.start()
     }
 }
-
 
 class ScheduledDownloadReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -1819,6 +1887,7 @@ class MainActivity : Activity() {
 
         container = FrameLayout(this)
         pull = PullLayout(this)
+        pull.themeModeProvider = { themeMode }
         pull.addView(container, FrameLayout.LayoutParams(mp, mp))
         pull.attach()
         pull.canPull = {
