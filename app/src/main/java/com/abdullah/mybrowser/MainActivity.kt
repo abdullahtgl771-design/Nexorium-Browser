@@ -1,4 +1,4 @@
-package com.vortex.browser
+package com.aether.browser
 
 import android.Manifest
 import android.content.pm.PackageManager
