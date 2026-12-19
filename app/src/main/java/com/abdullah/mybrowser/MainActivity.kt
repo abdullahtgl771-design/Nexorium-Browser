@@ -468,21 +468,21 @@ class MainActivity : Activity() {
     )
 
     private val cBg: Int get() = when (themeMode) {
-        "light" -> Color.parseColor("#F6F5FA")
+        "light" -> Color.parseColor("#FAFAFA")
         "oled" -> Color.BLACK
         else -> Color.parseColor("#07070C")
     }
     private val cGray: Int get() = when (themeMode) {
-        "light" -> Color.parseColor("#393642")
+        "light" -> Color.parseColor("#171717")
         "oled" -> Color.parseColor("#B8B8C2")
         else -> Color.parseColor("#B2B0C2")
     }
     private val cAccent: Int get() = when (themeMode) {
-        "light" -> Color.parseColor("#45434B")
+        "light" -> Color.parseColor("#202020")
         "oled" -> Color.parseColor("#B8B8C2")
         else -> Color.parseColor("#9A86FF")
     }
-    private val cText: Int get() = if (themeMode == "light") Color.parseColor("#191625") else Color.parseColor("#FFFFFF")
+    private val cText: Int get() = if (themeMode == "light") Color.parseColor("#111111") else Color.parseColor("#FFFFFF")
 
     private val mp = ViewGroup.LayoutParams.MATCH_PARENT
     private val wc = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -1699,12 +1699,12 @@ class MainActivity : Activity() {
     private fun applyNativeTheme() {
         val light = themeMode == "light"
         window.statusBarColor = when (themeMode) {
-            "light" -> Color.parseColor("#F6F5FA")
+            "light" -> Color.parseColor("#FAFAFA")
             "oled" -> Color.BLACK
             else -> Color.parseColor("#120A2B")
         }
         window.navigationBarColor = when (themeMode) {
-            "light" -> Color.parseColor("#EEEAF4")
+            "light" -> Color.parseColor("#F1F1F1")
             "oled" -> Color.BLACK
             else -> Color.parseColor("#0E0824")
         }
@@ -3858,7 +3858,25 @@ window.vxFeedErr=function(){
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun newTab(url: String, incognito: Boolean = false) {
+    private fun newTab(url: String, incognito: Boolean = false, allowDuplicate: Boolean = false) {
+        if (!allowDuplicate && !incognito && url != "home") {
+            val target = normalize(url)
+            val existing = tabs.indexOfFirst { tab ->
+                val current = tab.url ?: ""
+                current.equals(target, ignoreCase = true) ||
+                    (current.isNotBlank() && Uri.parse(current).host.equals(Uri.parse(target).host, ignoreCase = true) &&
+                        Uri.parse(current).path == Uri.parse(target).path)
+            }
+            if (existing >= 0) {
+                AlertDialog.Builder(this)
+                    .setTitle("Page already open")
+                    .setMessage("This website is already open in another tab.")
+                    .setNegativeButton("Open new tab") { _, _ -> newTab(url, incognito, true) }
+                    .setPositiveButton("Switch to tab") { _, _ -> switchTo(existing) }
+                    .show()
+                return
+            }
+        }
         val w = WebView(this)
         w.setBackgroundColor(cBg)
         val s = w.settings
