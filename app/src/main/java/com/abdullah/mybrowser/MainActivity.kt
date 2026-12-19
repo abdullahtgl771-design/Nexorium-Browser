@@ -2541,8 +2541,7 @@ class MainActivity : Activity() {
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{font-family:sans-serif;color:var(--text);background:var(--bg);min-height:100vh;overflow-x:hidden}
-body::before{content:"";position:fixed;top:0;left:0;right:0;height:57px;z-index:2;pointer-events:none;background:rgba(18,14,30,.16);backdrop-filter:blur(22px) saturate(1.35);-webkit-backdrop-filter:blur(22px) saturate(1.35)}
-body[data-theme="light"]::before{background:rgba(255,255,255,.18)}
+
 
 :root{--bg:#07070c;--text:#fff;--muted:#a9a9c4;--surface:rgba(255,255,255,.08);--border:rgba(255,255,255,.15);--accent:#9a86ff;--accent2:#b18cff;--divider:rgba(255,255,255,.08)}
 body[data-theme="light"]{--bg:#f6f5fa;--text:#191625;--muted:#6f6b7d;--surface:rgba(255,255,255,.78);--border:rgba(35,30,55,.14);--accent:#6845d8;--accent2:#9b7af2;--divider:rgba(35,30,55,.12)}
@@ -2571,15 +2570,12 @@ body.has-home-bg[data-theme="light"]{background-image:linear-gradient(rgba(255,2
 .sb.solid{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none;border-color:var(--border)}
 .sb.minimal{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;border-color:transparent;box-shadow:none}
 body[data-theme="light"] .sb.glass{background:rgba(255,255,255,.72)}
-.shortcut-icon{width:34px;height:34px;object-fit:cover;border-radius:50%;border:0;background:#000}.shortcut-fallback{width:34px;height:34px;border-radius:50%;border:0;display:flex;align-items:center;justify-content:center;background:var(--accent);color:white;font-weight:700}
+.shortcut-icon{width:30px;height:30px;object-fit:contain;border-radius:50%;border:0;background:transparent}.shortcut-fallback{width:30px;height:30px;border-radius:50%;border:0;display:flex;align-items:center;justify-content:center;background:#000;color:white;font-weight:700}
 .sc{display:flex;flex-direction:column;align-items:center;gap:9px;color:var(--text);text-decoration:none;font-size:13px;font-weight:500;transition:transform .15s}
 .sc:active{opacity:.72}
-.sc i{width:60px;height:60px;border-radius:19px;display:flex;align-items:center;justify-content:center;background:var(--surface);border:1px solid var(--border);box-shadow:0 6px 16px rgba(0,0,0,.16);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);overflow:hidden}
+.sc i{width:60px;height:60px;border-radius:19px;display:flex;align-items:center;justify-content:center;background:#000;border:1px solid rgba(255,255,255,.42);box-shadow:0 6px 16px rgba(0,0,0,.16);overflow:hidden}
 .sc svg{width:34px;height:34px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.10))}
-.sc:nth-child(1) i,.sc:nth-child(2) i,.sc:nth-child(5) i,.sc:nth-child(7) i,.sc:nth-child(8) i{background:#000;border-color:#000}
-.sc:nth-child(3) i{background:#24292f;border-color:#454b54}
-.sc:nth-child(4) i{background:#1877f2;border-color:#1877f2}
-.sc:nth-child(6) i{background:#080808;border-color:#303030}
+.sc:nth-child(1) .shortcut-icon{width:26px;height:26px}
 .sc:nth-child(5) svg text{fill:#202124}
 .card{margin-top:30px;width:100%;max-width:520px;border-radius:26px;padding:6px 16px 12px}
 #discoverCard.glass{position:relative;overflow:hidden;background:rgba(24,22,32,.34);border:1px solid rgba(255,255,255,.20);backdrop-filter:blur(32px) saturate(1.4);-webkit-backdrop-filter:blur(32px) saturate(1.4);box-shadow:0 10px 30px rgba(0,0,0,.16)}
