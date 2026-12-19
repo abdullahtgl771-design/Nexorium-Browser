@@ -1,4 +1,4 @@
-package com.vortex.browser
+package com.aether.browser
 
 import android.app.Notification
 import android.app.NotificationChannel
