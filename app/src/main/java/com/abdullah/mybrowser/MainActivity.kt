@@ -317,6 +317,13 @@ class ScheduledDownloadReceiver : BroadcastReceiver() {
         try {
             var name = URLUtil.guessFileName(url, null, "video/*")
             val folder = intent.getStringExtra("folder") ?: "Aether"
+            val directory = java.io.File(Environment.getExternalStorageDirectory(), "Download/$folder")
+            val base = name.substringBeforeLast(".", name)
+            val ext = name.substringAfterLast(".", "").takeIf { name.contains(".") }.orEmpty()
+            var suffix = 1
+            while (java.io.File(directory, name).exists()) {
+                name = base + " (" + suffix++ + ")" + if (ext.isNotEmpty()) ".$ext" else ""
+            }
             val request = DownloadManager.Request(Uri.parse(url))
             request.setTitle(name)
             request.setDescription("Scheduled by Aether Browser")
