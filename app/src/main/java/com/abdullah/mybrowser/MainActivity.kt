@@ -149,6 +149,8 @@ class IconView(ctx: Context, private val kind: Int) : View(ctx) {
             31 -> { rect.set(4.5f, 4.5f, 19.5f, 19.5f); c.drawArc(rect, 35f, 290f, false, p); path.moveTo(17f, 3.5f); path.lineTo(20f, 8f); path.lineTo(14.8f, 8.3f); c.drawPath(path, p) }
             33 -> { c.drawCircle(12f, 12f, 9f, p); c.drawCircle(8f, 9f, 1.4f, t); c.drawCircle(13f, 7f, 1.4f, t); c.drawCircle(17f, 11f, 1.4f, t); c.drawCircle(9f, 16f, 1.4f, t); path.moveTo(14f, 20f); path.quadTo(17f, 18f, 19f, 16f); c.drawPath(path, p) }
             34 -> { c.drawCircle(12f, 12f, 4f, p); c.drawLine(12f, 2f, 12f, 5f, p); c.drawLine(12f, 19f, 12f, 22f, p); c.drawLine(2f, 12f, 5f, 12f, p); c.drawLine(19f, 12f, 22f, 12f, p); c.drawLine(4.8f, 4.8f, 7f, 7f, p); c.drawLine(17f, 17f, 19.2f, 19.2f, p); c.drawLine(17f, 7f, 19.2f, 4.8f, p); c.drawLine(4.8f, 19.2f, 7f, 17f, p) }
+            36 -> { c.drawRoundRect(8f, 3f, 21f, 16f, 2f, 2f, p); c.drawRoundRect(3f, 8f, 16f, 21f, 2f, 2f, p) }
+            37 -> { path.moveTo(4f, 17f); path.lineTo(16.5f, 4.5f); path.quadTo(18f, 3f, 19.5f, 4.5f); path.lineTo(20f, 5f); path.quadTo(21.5f, 6.5f, 20f, 8f); path.lineTo(7.5f, 20.5f); path.lineTo(3f, 21f); path.close(); c.drawPath(path, p) }
             35 -> { path.moveTo(17.5f, 3.5f); path.quadTo(8f, 4f, 8f, 12f); path.quadTo(8f, 20f, 17.5f, 20.5f); path.quadTo(12f, 23f, 6f, 19f); path.quadTo(1f, 12f, 6f, 5f); path.quadTo(11f, 1f, 17.5f, 3.5f); c.drawPath(path, p) }
         }
         c.restore()
@@ -317,6 +319,13 @@ class ScheduledDownloadReceiver : BroadcastReceiver() {
         try {
             var name = URLUtil.guessFileName(url, null, "video/*")
             val folder = intent.getStringExtra("folder") ?: "Aether"
+            val directory = java.io.File(Environment.getExternalStorageDirectory(), "Download/$folder")
+            val base = name.substringBeforeLast(".", name)
+            val ext = name.substringAfterLast(".", "").takeIf { name.contains(".") }.orEmpty()
+            var suffix = 1
+            while (java.io.File(directory, name).exists()) {
+                name = base + " (" + suffix++ + ")" + if (ext.isNotEmpty()) ".$ext" else ""
+            }
             val request = DownloadManager.Request(Uri.parse(url))
             request.setTitle(name)
             request.setDescription("Scheduled by Aether Browser")
@@ -345,6 +354,11 @@ class MainActivity : Activity() {
     private val incog = HashSet<WebView>()
     private val thumbs = HashMap<WebView, Bitmap>()
     private var cur = -1
+    private var undoTab: WebView? = null
+    private var undoTabIndex = -1
+    private var undoTabWasCurrent = false
+    private var undoTabTimeout: Runnable? = null
+    private var undoTabSnackbar: View? = null
     private lateinit var pull: PullLayout
     private lateinit var container: FrameLayout
     private lateinit var overlay: FrameLayout
@@ -468,21 +482,21 @@ class MainActivity : Activity() {
     )
 
     private val cBg: Int get() = when (themeMode) {
-        "light" -> Color.parseColor("#F6F5FA")
+        "light" -> Color.parseColor("#FAFAFA")
         "oled" -> Color.BLACK
         else -> Color.parseColor("#07070C")
     }
     private val cGray: Int get() = when (themeMode) {
-        "light" -> Color.parseColor("#393642")
+        "light" -> Color.parseColor("#171717")
         "oled" -> Color.parseColor("#B8B8C2")
         else -> Color.parseColor("#B2B0C2")
     }
     private val cAccent: Int get() = when (themeMode) {
-        "light" -> Color.parseColor("#45434B")
+        "light" -> Color.parseColor("#202020")
         "oled" -> Color.parseColor("#B8B8C2")
         else -> Color.parseColor("#9A86FF")
     }
-    private val cText: Int get() = if (themeMode == "light") Color.parseColor("#191625") else Color.parseColor("#FFFFFF")
+    private val cText: Int get() = if (themeMode == "light") Color.parseColor("#111111") else Color.parseColor("#FFFFFF")
 
     private val mp = ViewGroup.LayoutParams.MATCH_PARENT
     private val wc = ViewGroup.LayoutParams.WRAP_CONTENT
@@ -853,15 +867,22 @@ class MainActivity : Activity() {
         return if (!extension.isNullOrBlank()) "$base.$extension" else base
     }
 
-    private fun startDownload(dlUrl: String, ua: String?, cd: String?, mime: String?) {
-        if (prefBool("download_duplicate_check", true) && downloadHist.any { it.url == dlUrl }) { toast("This URL is already in your download list"); return }
-        var fileName = resolveDownloadFileName(dlUrl, cd, mime)
-        if (prefBool("download_auto_rename", true)) {
-            val base = fileName.substringBeforeLast(".", fileName)
-            val ext = fileName.substringAfterLast(".", "").takeIf { fileName.contains(".") }.orEmpty()
-            var n = 1
-            while (downloadHist.any { it.name.equals(fileName, true) }) fileName = base + " (" + n++ + ")" + if (ext.isNotEmpty()) ".$ext" else ""
+    private fun uniqueDownloadName(original: String): String {
+        val base = original.substringBeforeLast(".", original)
+        val ext = original.substringAfterLast(".", "").takeIf { original.contains(".") }.orEmpty()
+        var candidate = original
+        var index = 1
+        fun exists(name: String): Boolean {
+            val path = dlPath + "/" + name
+            return java.io.File(path).exists() || downloadHist.any { it.name.equals(name, true) }
         }
+        while (exists(candidate)) {
+            candidate = base + " (" + index++ + ")" + if (ext.isNotEmpty()) ".$ext" else ""
+        }
+        return candidate
+    }
+
+    private fun enqueueDownload(dlUrl: String, ua: String?, mime: String?, fileName: String) {
         try {
             val req = DownloadManager.Request(Uri.parse(dlUrl))
             if (mime != null && !mime.contains("*")) req.setMimeType(mime)
@@ -880,6 +901,29 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             toast("This file cannot be downloaded directly")
         }
+    }
+
+    private fun startDownload(dlUrl: String, ua: String?, cd: String?, mime: String?) {
+        val requestedName = resolveDownloadFileName(dlUrl, cd, mime)
+        val historyMatch = downloadHist.firstOrNull {
+            it.url == dlUrl || it.name.equals(requestedName, true)
+        }
+        val existingFile = java.io.File(dlPath + "/" + requestedName)
+        if (historyMatch != null || existingFile.exists()) {
+            val sizeBytes = if (existingFile.exists()) existingFile.length()
+                else java.io.File(historyMatch?.path.orEmpty()).takeIf { it.exists() }?.length() ?: 0L
+            val sizeMb = String.format(Locale.US, "%.2f", sizeBytes / (1024.0 * 1024.0))
+            AlertDialog.Builder(this)
+                .setTitle("Download file again?")
+                .setMessage("Do you want to download \"$requestedName\" ($sizeMb MB) again?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Download again") { _, _ ->
+                    enqueueDownload(dlUrl, ua, mime, uniqueDownloadName(requestedName))
+                }
+                .show()
+            return
+        }
+        enqueueDownload(dlUrl, ua, mime, uniqueDownloadName(requestedName))
     }
 
     // returns [status, bytesSoFar, totalBytes] or null if the system no longer knows this download
@@ -1699,12 +1743,12 @@ class MainActivity : Activity() {
     private fun applyNativeTheme() {
         val light = themeMode == "light"
         window.statusBarColor = when (themeMode) {
-            "light" -> Color.parseColor("#F6F5FA")
+            "light" -> Color.parseColor("#FAFAFA")
             "oled" -> Color.BLACK
             else -> Color.parseColor("#120A2B")
         }
         window.navigationBarColor = when (themeMode) {
-            "light" -> Color.parseColor("#EEEAF4")
+            "light" -> Color.parseColor("#F1F1F1")
             "oled" -> Color.BLACK
             else -> Color.parseColor("#0E0824")
         }
@@ -1843,10 +1887,10 @@ class MainActivity : Activity() {
         pill.gravity = Gravity.CENTER_VERTICAL
         pillBg = glass(22)
         pill.background = pillBg
-        pill.setOnClickListener { openSearch(currentEditText()) }
+        pill.setOnClickListener { openSearch("") }
 
         urlBar = TextView(this)
-        urlBar.hint = "Search or enter URL"
+        urlBar.hint = "Search Google or type URL"
         urlBar.textSize = 15f
         urlBar.setTextColor(cText)
         urlBar.setHintTextColor(Color.parseColor("#7C7C96"))
@@ -2477,10 +2521,23 @@ class MainActivity : Activity() {
         back.setOnClickListener { closeOverlay() }
 
         val box = LinearLayout(this); box.orientation = LinearLayout.HORIZONTAL; box.gravity = Gravity.CENTER_VERTICAL
-        box.background = glass(24)
+        box.clipToOutline = true
+        box.background = GradientDrawable().apply {
+            cornerRadius = dp(26).toFloat()
+            setColor(when (themeMode) {
+                "light" -> Color.rgb(246, 246, 248)
+                "oled" -> Color.rgb(17, 17, 19)
+                else -> Color.rgb(31, 28, 40)
+            })
+            setStroke(dp(1), when (themeMode) {
+                "light" -> Color.rgb(205, 205, 210)
+                "oled" -> Color.rgb(42, 42, 46)
+                else -> Color.rgb(61, 56, 76)
+            })
+        }
 
         val et = EditText(this)
-        et.setSingleLine(); et.hint = "Search or enter URL"; et.textSize = 16f; et.setTextColor(cText)
+        et.setSingleLine(); et.hint = "Search Google or type URL"; et.textSize = 16f; et.setTextColor(cText)
         et.setHintTextColor(Color.parseColor("#7C7C96")); et.setBackgroundColor(Color.TRANSPARENT)
         et.setPadding(dp(16), 0, 0, 0); et.imeOptions = EditorInfo.IME_ACTION_GO
 
@@ -2489,14 +2546,100 @@ class MainActivity : Activity() {
         val mic = IconView(this, 5); mic.tint = cAccent
         mic.setOnClickListener { closeOverlay(); startVoice() }
 
-        box.addView(et, lp(0, dp(46), 1f)); box.addView(clear, lp(dp(36), dp(46))); box.addView(mic, lp(dp(40), dp(46)))
-        row.addView(back, lp(dp(44), dp(44))); row.addView(box, lp(0, wc, 1f))
+        box.addView(et, lp(0, dp(46), 1f))
+        box.addView(clear, lp(dp(40), dp(46)))
+        val boxParams = LinearLayout.LayoutParams(0, dp(46), 1f).apply {
+            leftMargin = dp(7)
+            rightMargin = dp(7)
+        }
+        row.addView(back, lp(dp(40), dp(44)))
+        row.addView(box, boxParams)
+        row.addView(mic, lp(dp(40), dp(44)))
 
         val sv = ScrollView(this)
         val list = LinearLayout(this); list.orientation = LinearLayout.VERTICAL; list.setPadding(0, dp(10), 0, dp(24))
         sv.addView(list)
 
-        page.addView(row); page.addView(sv, lp(mp, 0, 1f))
+        page.addView(row)
+        val activeUrl = shown(tabs.getOrNull(cur)?.url)
+        if (activeUrl.startsWith("http://") || activeUrl.startsWith("https://")) {
+            val cardFill = when (themeMode) {
+                "light" -> intArrayOf(Color.rgb(250, 250, 251), Color.rgb(244, 245, 247))
+                "oled" -> intArrayOf(Color.rgb(25, 25, 27), Color.rgb(20, 20, 22))
+                else -> intArrayOf(Color.rgb(37, 34, 48), Color.rgb(30, 27, 40))
+            }
+            val cardText = if (themeMode == "light") Color.rgb(24, 24, 28) else Color.WHITE
+            val cardSubText = if (themeMode == "light") Color.rgb(91, 94, 104) else Color.rgb(190, 188, 200)
+            val cardIconTint = if (themeMode == "light") Color.rgb(52, 55, 65) else Color.rgb(226, 222, 238)
+            val siteCard = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                clipToOutline = true
+                setPadding(dp(10), dp(7), dp(10), dp(7))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(22).toFloat()
+                    setColor(cardFill[0])
+                    setStroke(dp(1), if (themeMode == "light") Color.rgb(225, 226, 231) else Color.argb(38, 190, 180, 220))
+                }
+            }
+            val logoCircle = FrameLayout(this).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.WHITE)
+                    setStroke(dp(1), Color.rgb(232, 232, 235))
+                }
+            }
+            val favicon = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                setPadding(dp(5), dp(5), dp(5), dp(5))
+                setImageBitmap(tabs.getOrNull(cur)?.favicon)
+            }
+            val fallback = TextView(this).apply {
+                text = "🌐"; textSize = 19f; gravity = Gravity.CENTER
+            }
+            logoCircle.addView(fallback, FrameLayout.LayoutParams(mp, mp))
+            logoCircle.addView(favicon, FrameLayout.LayoutParams(mp, mp))
+            val existingIcon = tabs.getOrNull(cur)?.favicon
+            if (existingIcon == null) {
+                val domain = hostOf(activeUrl)
+                if (!domain.isNullOrBlank()) loadEngineLogo(favicon, domain)
+            }
+            siteCard.addView(logoCircle, lp(dp(42), dp(42)))
+            val details = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(9), 0, dp(3), 0) }
+            val siteTitle = TextView(this).apply {
+                text = tabs.getOrNull(cur)?.title?.takeIf { it.isNotBlank() } ?: (hostOf(activeUrl) ?: "Website")
+                textSize = 13f; typeface = Typeface.DEFAULT_BOLD; setTextColor(cardText)
+                maxLines = 1; ellipsize = TextUtils.TruncateAt.END
+            }
+            val siteAddress = TextView(this).apply {
+                text = activeUrl; textSize = 10.5f; setTextColor(cardSubText)
+                maxLines = 1; ellipsize = TextUtils.TruncateAt.MIDDLE
+            }
+            details.addView(siteTitle); details.addView(siteAddress)
+            siteCard.addView(details, LinearLayout.LayoutParams(0, wc, 1f))
+            fun action(kind: Int, click: () -> Unit): IconView = IconView(this, kind).apply {
+                ratio = 0.58f
+                tint = cardIconTint
+                setOnClickListener { click() }
+                contentDescription = when (kind) { 16 -> "Share URL"; 36 -> "Copy URL"; else -> "Edit URL" }
+            }
+            siteCard.addView(action(16) { shareText(activeUrl) }, lp(dp(34), dp(42)))
+            siteCard.addView(action(36) {
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Website URL", activeUrl))
+                toast("URL copied")
+            }, lp(dp(34), dp(42)))
+            siteCard.addView(action(37) {
+                et.setText(activeUrl)
+                et.setSelection(et.text.length)
+                et.requestFocus()
+                showKeyboard(et)
+            }, lp(dp(34), dp(42)))
+            val cardLp = lp(mp, dp(66))
+            cardLp.setMargins(dp(10), dp(7), dp(10), dp(6))
+            page.addView(siteCard, cardLp)
+        }
+        page.addView(sv, lp(mp, 0, 1f))
 
         et.setText(prefill)
         fillSuggestions(list, et, emptyList())
@@ -3806,19 +3949,44 @@ window.vxFeedErr=function(){
         val close = IconView(this, 7); close.setOnClickListener { closeOverlay() }
         head.addView(title, lp(0, wc, 1f)); head.addView(add, lp(dp(44), dp(44))); head.addView(close, lp(dp(44), dp(44)))
 
+        val search = EditText(this).apply {
+            hint = "Search tabs by title or website"
+            textSize = 14f
+            setTextColor(cText)
+            setHintTextColor(cGray)
+            setSingleLine(true)
+            setPadding(dp(14), 0, dp(14), 0)
+            background = glass(14)
+        }
         val sv = ScrollView(this)
         val col = LinearLayout(this); col.orientation = LinearLayout.VERTICAL; col.setPadding(dp(10), dp(4), dp(10), dp(24))
-        val cards = ArrayList<View>()
+        val cards = ArrayList<Pair<View, String>>()
         for (pair in tabs.indices.toList().chunked(2)) {
             val row = LinearLayout(this); row.orientation = LinearLayout.HORIZONTAL
             for (i in pair) {
-                val cv = tabCard(i); cards.add(cv); row.addView(cv, cellLp())
+                val cv = tabCard(i)
+                val w = tabs[i]
+                val searchable = ((w.title ?: "") + " " + (hostOf(w.url) ?: "") + " " + (w.url ?: "")).lowercase(Locale.ROOT)
+                cards.add(Pair(cv, searchable))
+                row.addView(cv, cellLp())
             }
             if (pair.size == 1) row.addView(View(this), cellLp())
             col.addView(row)
         }
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                val query = s?.toString()?.trim()?.lowercase(Locale.ROOT).orEmpty()
+                cards.forEach { (view, searchable) ->
+                    view.visibility = if (query.isEmpty() || searchable.contains(query)) View.VISIBLE else View.GONE
+                }
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
         sv.addView(col)
-        page.addView(head); page.addView(sv, lp(mp, 0, 1f))
+        page.addView(head)
+        page.addView(search, lp(mp, dp(48)))
+        page.addView(sv, lp(mp, 0, 1f))
         openOverlay(page)
         // Let the parent panel finish its anchored motion without child animations fighting it.
     }
@@ -3858,7 +4026,26 @@ window.vxFeedErr=function(){
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun newTab(url: String, incognito: Boolean = false) {
+    private fun newTab(url: String, incognito: Boolean = false, allowDuplicate: Boolean = false) {
+        if (!allowDuplicate && !incognito && url != "home") {
+            val target = normalize(url)
+            val existing = tabs.indexOfFirst { tab ->
+                val current = tab.url ?: ""
+                current.equals(target, ignoreCase = true) ||
+                    (current.isNotBlank() && Uri.parse(current).host.equals(Uri.parse(target).host, ignoreCase = true) &&
+                        Uri.parse(current).path == Uri.parse(target).path)
+            }
+            if (existing >= 0) {
+                val existingTab = tabs.getOrNull(existing)
+                AlertDialog.Builder(this)
+                    .setTitle("Page already open")
+                    .setMessage("This website is already open in another tab.")
+                    .setNegativeButton("Open new tab") { _, _ -> newTab(url, incognito, true) }
+                    .setPositiveButton("Switch to tab") { _, _ -> existingTab?.let { page -> tabs.indexOf(page).takeIf { it >= 0 }?.let { switchTo(it) } } }
+                    .show()
+                return
+            }
+        }
         val w = WebView(this)
         w.setBackgroundColor(cBg)
         val s = w.settings
@@ -4042,6 +4229,7 @@ window.vxFeedErr=function(){
             try { unregisterReceiver(mediaControlReceiver) } catch (_: Exception) { }
             mediaReceiverRegistered = false
         }
+        clearUndoTab()
         super.onDestroy()
     }
 
@@ -4065,7 +4253,79 @@ window.vxFeedErr=function(){
         }
     }
 
+    private fun clearUndoTab() {
+        undoTabTimeout?.let { handler.removeCallbacks(it) }
+        undoTabTimeout = null
+        undoTabSnackbar?.let { mainFrame?.removeView(it) }
+        undoTabSnackbar = null
+        undoTab?.let { old ->
+            if (!tabs.contains(old)) {
+                wipeIfIncognito(old)
+                thumbs.remove(old)
+                old.destroy()
+            }
+        }
+        undoTab = null
+        undoTabIndex = -1
+    }
+
+    private fun showUndoTabSnackbar() {
+        val root = mainFrame ?: return
+        undoTabSnackbar?.let { root.removeView(it) }
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(18), dp(8), dp(10), dp(8))
+            background = glass(16, 0xF0, 0xE8)
+            elevation = dp(10).toFloat()
+        }
+        val label = TextView(this).apply {
+            text = "Tab closed"
+            textSize = 14f
+            setTextColor(cText)
+        }
+        val undo = TextView(this).apply {
+            text = "UNDO"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(cAccent)
+            gravity = Gravity.CENTER
+            setPadding(dp(18), dp(10), dp(14), dp(10))
+            setOnClickListener { restoreClosedTab() }
+        }
+        bar.addView(label, LinearLayout.LayoutParams(0, wc, 1f))
+        bar.addView(undo, LinearLayout.LayoutParams(wc, wc))
+        val lp = FrameLayout.LayoutParams(wc, wc, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+        lp.bottomMargin = dp(18)
+        root.addView(bar, lp)
+        undoTabSnackbar = bar
+        bar.alpha = 0f
+        bar.translationY = dp(18).toFloat()
+        bar.animate().alpha(1f).translationY(0f).setDuration(180).start()
+        val timeout = Runnable { clearUndoTab() }
+        undoTabTimeout = timeout
+        handler.postDelayed(timeout, 4500L)
+    }
+
+    private fun restoreClosedTab() {
+        val closed = undoTab ?: return
+        undoTabTimeout?.let { handler.removeCallbacks(it) }
+        undoTabTimeout = null
+        undoTabSnackbar?.let { mainFrame?.removeView(it) }
+        undoTabSnackbar = null
+        val index = undoTabIndex.coerceIn(0, tabs.size)
+        tabs.add(index, closed)
+        if (!undoTabWasCurrent && cur >= index) cur++
+        undoTab = null
+        undoTabIndex = -1
+        if (undoTabWasCurrent) switchTo(index) else {
+            tabsBtn.count = tabs.size
+            tabsBtn.invalidate()
+        }
+    }
+
     private fun closeTabAt(i: Int) {
+        if (i !in tabs.indices) return
         if (tabs.size == 1) {
             val old = tabs[0]
             container.removeAllViews()
@@ -4074,11 +4334,14 @@ window.vxFeedErr=function(){
             cur = -1; newTab("home")
             return
         }
+        clearUndoTab()
         val wasCur = (i == cur)
         val w = tabs[i]
+        undoTab = w
+        undoTabIndex = i
+        undoTabWasCurrent = wasCur
         if (wasCur) container.removeAllViews()
         tabs.removeAt(i)
-        wipeIfIncognito(w); thumbs.remove(w); w.destroy()
         if (wasCur) {
             switchTo(minOf(i, tabs.size - 1))
         } else {
@@ -4086,5 +4349,6 @@ window.vxFeedErr=function(){
             tabsBtn.count = tabs.size
             tabsBtn.invalidate()
         }
+        showUndoTabSnackbar()
     }
 }
