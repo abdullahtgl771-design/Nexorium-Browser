@@ -2752,6 +2752,9 @@ class MainActivity : Activity() {
         dialog.show()
     }
     private fun showHome(w: WebView) {
+        // Keep the homepage clean while preserving normal page scroll indicators on websites.
+        w.isVerticalScrollBarEnabled = false
+        w.isHorizontalScrollBarEnabled = false
         w.loadDataWithBaseURL(homeUrl, homeHtml(), "text/html", "utf-8", homeUrl)
     }
 
@@ -4090,6 +4093,8 @@ window.vxFeedErr=function(){
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+                view.isVerticalScrollBarEnabled = !url.startsWith(homeUrl)
+                view.isHorizontalScrollBarEnabled = false
                 if (view === tabs.getOrNull(cur)) {
                     mediaPlaying = false
                     urlBar.text = display(url)
