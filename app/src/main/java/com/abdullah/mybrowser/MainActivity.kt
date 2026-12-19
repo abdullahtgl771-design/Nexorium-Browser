@@ -2836,14 +2836,10 @@ body[data-theme="light"] #discoverCard .it{background:rgba(255,255,255,.18)}
 @keyframes sp{to{transform:rotate(360deg)}}
 .spin svg{animation:sp .9s linear infinite}
 .it{display:block;padding:14px 2px;border-top:1px solid var(--divider);color:var(--text);text-decoration:none}
-.it{display:flex;align-items:center;gap:12px;padding:12px 0;text-decoration:none;color:inherit}
-.itbody{flex:1;min-width:0}
 .it b{display:block;font-weight:500;font-size:15.5px;line-height:1.4}
-.news-thumb{width:104px;height:76px;flex:0 0 104px;object-fit:cover;border-radius:12px;background:var(--surface)}
 .meta{margin-top:9px;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:8px}
 .meta span:nth-child(2){flex:1}
-.av{width:22px;height:22px;flex:0 0 22px;overflow:hidden;border-radius:50%;background:rgba(154,134,255,.18);color:var(--accent2);display:flex;align-items:center;justify-content:center;font-size:11px}
-.av img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+.av{width:20px;height:20px;border-radius:50%;background:rgba(154,134,255,.18);color:var(--accent2);display:flex;align-items:center;justify-content:center;font-size:11px}
 .shr{display:flex;width:30px;height:24px;align-items:center;justify-content:flex-end;font-style:normal}
 @keyframes sh{0%{opacity:.35}50%{opacity:.7}100%{opacity:.35}}
 .sk{height:56px;border-radius:12px;background:var(--surface);margin:10px 0;animation:sh 1.3s infinite}
@@ -2909,24 +2905,20 @@ function ago(ms){
 }
 var SHARE='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round"><circle cx="6" cy="12" r="2.4"/><circle cx="18" cy="6" r="2.4"/><circle cx="18" cy="18" r="2.4"/><path d="M8.2 11L15.8 7M8.2 13L15.8 17"/></svg>';
 window.vxFeed=function(json){
-  var items; try{items=JSON.parse(json);}catch(e){return;}
-  var f=document.getElementById('feed'); f.innerHTML='';
-  var rf=document.getElementById('rf'); if(rf)rf.classList.remove('spin');
+  var items;
+  try{ items=JSON.parse(json); }catch(e){ return; }
+  var f=document.getElementById('feed');
+  f.innerHTML='';
+  var rf=document.getElementById('rf'); if(rf) rf.classList.remove('spin');
   items.forEach(function(x){
-    var a=document.createElement('a');a.className='it';a.href=x.l;
-    var body=document.createElement('div');body.className='itbody';
-    var b=document.createElement('b');b.textContent=x.t;body.appendChild(b);
-    var m=document.createElement('div');m.className='meta';
-    var av=document.createElement('span');av.className='av';
-    if(x.so){var logo=document.createElement('img');logo.alt='';logo.loading='lazy';logo.referrerPolicy='no-referrer';logo.src=x.so;logo.onerror=function(){logo.remove();av.textContent=(x.s||'?').charAt(0).toUpperCase();};av.appendChild(logo);}
-    else av.textContent=(x.s||'?').charAt(0).toUpperCase();
-    m.appendChild(av);
-    var sp=document.createElement('span');sp.textContent=(x.s||'')+(x.m?' · '+ago(x.m):'');m.appendChild(sp);
-    var sh=document.createElement('i');sh.className='shr';sh.innerHTML=SHARE;
-    sh.onclick=function(ev){ev.preventDefault();ev.stopPropagation();location.href='aether://share?u='+encodeURIComponent(x.l);};
-    m.appendChild(sh);body.appendChild(m);a.appendChild(body);
-    if(x.im){var thumb=document.createElement('img');thumb.className='news-thumb';thumb.alt='';thumb.loading='lazy';thumb.referrerPolicy='no-referrer';thumb.src=x.im;thumb.onerror=function(){thumb.remove();};a.appendChild(thumb);}
-    f.appendChild(a);
+    var a=document.createElement('a'); a.className='it'; a.href=x.l;
+    var b=document.createElement('b'); b.textContent=x.t; a.appendChild(b);
+    var m=document.createElement('div'); m.className='meta';
+    var av=document.createElement('span'); av.className='av'; av.textContent=(x.s||'?').charAt(0).toUpperCase(); m.appendChild(av);
+    var sp=document.createElement('span'); sp.textContent=(x.s||'')+(x.m?' \u00b7 '+ago(x.m):''); m.appendChild(sp);
+    var sh=document.createElement('i'); sh.className='shr'; sh.innerHTML=SHARE;
+    sh.onclick=function(ev){ ev.preventDefault(); ev.stopPropagation(); location.href='aether://share?u='+encodeURIComponent(x.l); };
+    m.appendChild(sh); a.appendChild(m); f.appendChild(a);
   });
 };
 window.vxFeedErr=function(){
@@ -2994,41 +2986,30 @@ window.vxFeedErr=function(){
         parser.setInput(ByteArrayInputStream(data), "UTF-8")
         val arr = JSONArray()
         val fmt = SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", Locale.ENGLISH)
-        var inItem = false
-        var title = ""; var link = ""; var date = ""; var src = ""
-        var image = ""; var sourceLogo = ""
+        var inItem = false; var title = ""; var link = ""; var date = ""; var src = ""
         var ev = parser.eventType
         while (ev != XmlPullParser.END_DOCUMENT && arr.length() < 14) {
             if (ev == XmlPullParser.START_TAG) {
-                val tag = parser.name.substringAfter(':')
-                when (tag.lowercase(Locale.ROOT)) {
-                    "item" -> { inItem = true; title = ""; link = ""; date = ""; src = ""; image = ""; sourceLogo = "" }
-                    "title" -> if (inItem) title = parser.nextText()
-                    "link" -> if (inItem) link = parser.nextText()
-                    "pubdate" -> if (inItem) date = parser.nextText()
-                    "source" -> if (inItem) {
-                        src = parser.nextText()
-                        sourceLogo = parser.getAttributeValue(null, "url") ?: ""
-                    }
-                    "thumbnail", "content" -> if (inItem && image.isEmpty()) image = parser.getAttributeValue(null, "url") ?: ""
-                    "enclosure" -> if (inItem && image.isEmpty()) {
-                        val type = parser.getAttributeValue(null, "type").orEmpty()
-                        val url = parser.getAttributeValue(null, "url").orEmpty()
-                        if (type.startsWith("image/")) image = url
-                    }
+                when (parser.name) {
+                    "item" -> { inItem = true; title = ""; link = ""; date = ""; src = "" }
+                    "title" -> { if (inItem) title = parser.nextText() }
+                    "link" -> { if (inItem) link = parser.nextText() }
+                    "pubDate" -> { if (inItem) date = parser.nextText() }
+                    "source" -> { if (inItem) src = parser.nextText() }
                 }
-            } else if (ev == XmlPullParser.END_TAG && parser.name.substringAfter(':').equals("item", true)) {
+            } else if (ev == XmlPullParser.END_TAG && parser.name == "item") {
                 inItem = false
                 var t = title; var s = src
                 val cut = t.lastIndexOf(" - ")
-                if (cut > 0) { if (s.isEmpty()) s = t.substring(cut + 3); t = t.substring(0, cut) }
+                if (cut > 0) {
+                    if (s.isEmpty()) s = t.substring(cut + 3)
+                    t = t.substring(0, cut)
+                }
                 var ms = 0L
-                try { ms = fmt.parse(date)?.time ?: 0L } catch (_: Exception) {}
+                try { ms = fmt.parse(date)?.time ?: 0L } catch (e: Exception) {}
                 if (t.isNotEmpty() && link.isNotEmpty()) {
                     val o = JSONObject()
                     o.put("t", t); o.put("s", s); o.put("l", link); o.put("m", ms)
-                    if (image.startsWith("https://") || image.startsWith("http://")) o.put("im", image)
-                    if (sourceLogo.startsWith("https://") || sourceLogo.startsWith("http://")) o.put("so", sourceLogo)
                     arr.put(o)
                 }
             }
