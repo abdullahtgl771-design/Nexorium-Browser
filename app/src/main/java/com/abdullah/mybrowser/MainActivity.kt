@@ -1013,10 +1013,25 @@ class MainActivity : Activity() {
         if (d.id < 0) {
             val local = java.io.File(d.path)
             if (local.exists() && local.isFile) {
-                toast("This saved item is not managed by Android Downloads")
+                val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(
+                    local.extension.lowercase(Locale.ROOT)
+                ) ?: "*/*"
+                try {
+                    val uri = androidx.core.content.FileProvider.getUriForFile(
+                        this, "$packageName.fileprovider", local
+                    )
+                    val view = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, mime)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(Intent.createChooser(view, "Open with"))
+                } catch (e: Exception) {
+                    toast("No compatible app found to open this file")
+                }
             } else toast("File info missing")
             return
         }
+
         val st = queryDl(d.id)
         if (st == null || st[0].toInt() != DownloadManager.STATUS_SUCCESSFUL) {
             toast("File is not ready")
@@ -1029,17 +1044,22 @@ class MainActivity : Activity() {
             return
         }
 
-        val isApk = d.name.endsWith(".apk", true)
+        val ext = d.name.substringAfterLast('.', "").lowercase(Locale.ROOT)
+        val isApk = ext == "apk"
+        val splitPackage = ext == "apkm" || ext == "xapk" || ext == "apks"
         val detectedMime = dm.getMimeTypeForDownloadedFile(d.id)
-        val mime = if (isApk) "application/vnd.android.package-archive"
-            else detectedMime?.takeIf { it != "application/octet-stream" && it != "*/*" }
-                ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(d.name.substringAfterLast('.', "").lowercase(Locale.ROOT))
+        val mime = when {
+            isApk -> "application/vnd.android.package-archive"
+            splitPackage -> "application/octet-stream"
+            else -> detectedMime?.takeIf { it != "application/octet-stream" && it != "*/*" }
+                ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
                 ?: "*/*"
+        }
 
         if (isApk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
             AlertDialog.Builder(this)
                 .setTitle("Allow app installation")
-                .setMessage("Android needs permission to install APK files opened from Nexorium Browser. Allow installs from this source, then tap the APK again.")
+                .setMessage("Allow Nexorium Browser to install APK files, then tap the APK again.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Settings") { _, _ ->
                     try {
@@ -1052,16 +1072,39 @@ class MainActivity : Activity() {
             return
         }
 
-        // ACTION_VIEW with the APK MIME type is the most widely supported
-        // hand-off to Android's package installer for DownloadManager content URIs.
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, mime)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
         try {
-            startActivity(intent)
+            if (isApk) {
+                // APK files should be handed directly to Android's package installer.
+                val install = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+                    setData(uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                try {
+                    startActivity(install)
+                } catch (_: android.content.ActivityNotFoundException) {
+                    val view = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, mime)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(Intent.createChooser(view, "Install APK"))
+                }
+            } else {
+                // Bundle formats (APKM/XAPK/APKS) need a dedicated installer;
+                // ordinary files are offered to installed compatible apps.
+                val view = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, mime)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startActivity(Intent.createChooser(view, if (splitPackage) "Open app bundle with" else "Open with"))
+            }
         } catch (e: Exception) {
-            toast(if (isApk) "Unable to start Android package installer" else "No app found to open this file")
+            toast(
+                when {
+                    isApk -> "Unable to open Android package installer"
+                    splitPackage -> "Install a compatible APKM/XAPK installer to open this file"
+                    else -> "No compatible app found to open this file"
+                }
+            )
         }
     }
 
