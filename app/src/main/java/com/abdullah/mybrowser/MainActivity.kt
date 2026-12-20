@@ -2782,6 +2782,7 @@ class MainActivity : Activity() {
         } else ""
         val homeBgMime = if (useBuiltInHomeBg) "image/svg+xml" else "image/jpeg"
         val discoverDisplay = if (prefs.getBoolean("discover_enabled", true)) "block" else "none"
+        val feedLangLabel = if (feedIdx == 0) "ENG" else "BAN"
         val searchWidgetStyle = prefs.getString("search_widget_style", "glass") ?: "glass"
         val searchVoice = prefs.getBoolean("search_widget_voice", true)
         val searchLens = prefs.getBoolean("search_widget_lens", true)
@@ -2851,6 +2852,7 @@ body[data-theme="light"] #discoverCard .it{background:rgba(255,255,255,.18)}
 .ch b{flex:1;font-weight:500;font-size:19px}
 .ib{display:flex;flex:0 0 40px;align-items:center;justify-content:center;width:40px;height:40px;min-width:40px;padding:0;margin:0;color:var(--muted);text-decoration:none;box-sizing:border-box;background:transparent!important;border:0!important;border-radius:50%;outline:none!important;box-shadow:none!important;-webkit-appearance:none;appearance:none;-webkit-tap-highlight-color:transparent}
 .ib:focus,.ib:focus-visible,.ib:active{background:transparent!important;outline:none!important;box-shadow:none!important}
+.ib.lang-toggle{font-size:12px;font-weight:700;letter-spacing:.35px}
 .ib svg{display:block;width:20px;height:20px;flex:none;transform:none;pointer-events:none}
 @keyframes sp{to{transform:rotate(360deg)}}
 .spin svg{animation:sp .9s linear infinite}
@@ -2892,7 +2894,7 @@ $greetDiv
 <svg width="26" height="26" viewBox="0 0 24 24"><path d="M12 2c1 3-1 4.5-2.5 6.5C8 10.5 7 12 7 14.5A5 5 0 0 0 17 14.5c0-2-1-3.2-2-4.5 0 1.2-.6 2-1.4 2.4C14 9.5 13.5 5 12 2z" fill="url(#fl)"/></svg>
 <b>Discover</b>
 <a class="ib" id="rf" href="nexorium://feed" onclick="this.classList.add('spin')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></a>
-<a class="ib" href="nexorium://feedlang"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg></a>
+<a class="ib lang-toggle" id="feedlang" href="nexorium://feedlang">$feedLangLabel</a>
 </div>
 <div id="feed"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
 </div>
@@ -2987,6 +2989,7 @@ window.vxFeedErr=function(){
         feedIdx = (feedIdx + 1) % feeds.size
         prefs.edit().putInt("feed", feedIdx).apply()
         toast("Discover: " + feeds[feedIdx].first)
+        feedJs("var b=document.getElementById('feedlang');if(b)b.textContent=" + JSONObject.quote(if (feedIdx == 0) "ENG" else "BAN"))
         loadFeed(true)
     }
 
