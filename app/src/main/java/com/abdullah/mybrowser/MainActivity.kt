@@ -1220,10 +1220,19 @@ class MainActivity : Activity() {
         title.textSize = 22f
         title.setTextColor(cText)
         title.setPadding(dp(6), 0, 0, 0)
+        val sort = TextView(this).apply {
+            text = "Sort"
+            textSize = 13f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(cAccent)
+            setPadding(dp(8), 0, dp(8), 0)
+        }
         val trash = IconView(this, 24)
         val close = IconView(this, 7)
         close.setOnClickListener { closeOverlay() }
         head.addView(title, lp(0, wc, 1f))
+        head.addView(sort, lp(wc, dp(44)))
         head.addView(trash, lp(dp(44), dp(44)))
         head.addView(close, lp(dp(44), dp(44)))
 
@@ -1259,6 +1268,13 @@ class MainActivity : Activity() {
         barBg.addView(fillV, lp(0, dp(6), uf))
         barBg.addView(View(this), lp(0, dp(6), 1.02f - uf))
         storage.addView(sText)
+        val speedText = TextView(this).apply {
+            text = "Total speed: —"
+            textSize = 12f
+            setTextColor(cAccent)
+            setPadding(0, dp(2), 0, 0)
+        }
+        storage.addView(speedText)
         val locText = TextView(this)
         locText.text = "Saved in: " + dlPath
         locText.textSize = 12f
@@ -1270,6 +1286,7 @@ class MainActivity : Activity() {
         storage.addView(barBg, sbl)
 
         var searchQuery = ""
+        var sortMode = 0
         val searchBox = EditText(this)
         searchBox.hint = "Search downloads"
         searchBox.setSingleLine(true)
@@ -1310,7 +1327,14 @@ class MainActivity : Activity() {
             list.removeAllViews()
             rows.clear()
             for ((i, c) in chipViews.withIndex()) styleTab(c, i == fcat)
-            val items = downloadHist.filter { matchesDownloadFilter(it, fcat) && (searchQuery.isEmpty() || it.name.contains(searchQuery, true)) }
+            val filteredItems = downloadHist.filter { matchesDownloadFilter(it, fcat) && (searchQuery.isEmpty() || it.name.contains(searchQuery, true)) }
+            val items = when (sortMode) {
+                1 -> filteredItems.sortedBy { it.ms }
+                2 -> filteredItems.sortedBy { it.name.lowercase(Locale.ROOT) }
+                3 -> filteredItems.sortedByDescending { it.name.lowercase(Locale.ROOT) }
+                4 -> filteredItems.sortedByDescending { it.id.takeIf { id -> id >= 0 }?.let { id -> queryDl(id)?.getOrNull(2) } ?: 0L }
+                else -> filteredItems.sortedByDescending { it.ms }
+            }
             if (items.isEmpty()) {
                 val tv = TextView(this)
                 tv.text = "No downloads yet"
@@ -1337,6 +1361,17 @@ class MainActivity : Activity() {
                 fcat = i
                 refresh()
             }
+        }
+        sort.setOnClickListener {
+            val popup = android.widget.PopupMenu(this, sort)
+            val choices = arrayOf("Newest first", "Oldest first", "Name A–Z", "Name Z–A", "Largest first")
+            for (choice in choices) popup.menu.add(choice)
+            popup.setOnMenuItemClickListener { item ->
+                sortMode = choices.indexOf(item.title.toString())
+                refresh()
+                true
+            }
+            popup.show()
         }
         trash.setOnClickListener {
             AlertDialog.Builder(this)
@@ -1365,6 +1400,7 @@ class MainActivity : Activity() {
             override fun run() {
                 if (gen != overlayGen || overlay.visibility != View.VISIBLE) return
                 var changed = false
+                var totalSpeed = 0L
                 for (d in downloadHist) {
                     val r = rows[d.id] ?: continue
                     val st = queryDl(d.id)
@@ -1379,11 +1415,13 @@ class MainActivity : Activity() {
                         var speed = 0L
                         if (prev != null && now > prev[1]) speed = ((st[1] - prev[0]) * 1000L) / (now - prev[1])
                         if (speed < 0L) speed = 0L
+                        totalSpeed += speed
                         spd[d.id] = longArrayOf(st[1], now)
                         r.sub.text = dlSubtitle(d, st, fmt, speed)
                         r.bar.progress = dlPct(st)
                     }
                 }
+                speedText.text = if (totalSpeed > 0L) "Total speed: " + Formatter.formatFileSize(this@MainActivity, totalSpeed) + "/s" else "Total speed: —"
                 if (changed) refresh()
                 handler.postDelayed(this, 1000L)
             }
