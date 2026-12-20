@@ -4160,6 +4160,18 @@ window.vxFeedErr=function(){
         if (Build.VERSION.SDK_INT >= 31) mainFrame?.setRenderEffect(null)
     }
 
+    private fun navigateToolboxBack() {
+        if (toolboxPopup?.isShowing != true) return
+        if (toolboxBackStack.isNotEmpty()) {
+            val previous = toolboxBackStack.removeLast()
+            toolboxCurrentPageKey = previous.first
+            toolboxCurrentPage = previous.second
+            toolboxCurrentPage?.invoke()
+        } else {
+            dismissToolbox(true)
+        }
+    }
+
     private fun populateToolboxPage(title: String, subtitle: String, tools: List<Tool>, showBack: Boolean) {
         val col = toolboxContent ?: return
         col.removeAllViews()
