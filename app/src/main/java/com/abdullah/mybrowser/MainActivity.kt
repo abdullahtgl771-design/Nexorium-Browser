@@ -2229,8 +2229,9 @@ class MainActivity : Activity() {
         overlayMotion = null
         overlay.animate().cancel()
 
-        // Keep the browser page from showing through while the active-tab
-        // snapshot travels into its preview card.
+        // Animate a card-shaped crop of the active page, matching the actual
+        // CENTER_CROP preview. Moving the full portrait screenshot made it
+        // look like a second long webpage floating over the browser.
         page.alpha = if (bitmap != null) 0f else 1f
         overlay.setBackgroundColor(
             if (themeMode == "light") Color.parseColor("#F1F1F1")
@@ -2259,32 +2260,45 @@ class MainActivity : Activity() {
 
             val start = locationInOverlay(container)
             val end = locationInOverlay(target)
-            // Use one scale factor for both axes. FIT_CENTER preserves the
-            // WebView snapshot's aspect ratio instead of squeezing it to the
-            // card's different shape.
+            val targetAspect = target.width.toFloat() / target.height.toFloat()
+            val sourceAspect = bitmap.width.toFloat() / bitmap.height.toFloat()
+            val crop = if (sourceAspect > targetAspect) {
+                val cropWidth = (bitmap.height * targetAspect).toInt().coerceIn(1, bitmap.width)
+                Bitmap.createBitmap(bitmap, (bitmap.width - cropWidth) / 2, 0, cropWidth, bitmap.height)
+            } else {
+                val cropHeight = (bitmap.width / targetAspect).toInt().coerceIn(1, bitmap.height)
+                Bitmap.createBitmap(bitmap, 0, (bitmap.height - cropHeight) / 2, bitmap.width, cropHeight)
+            }
+
+            // Start as a wide card-shaped crop centered over the browser,
+            // then move and uniformly scale it into the real preview frame.
+            val startWidth = container.width
+            val startHeight = (startWidth / targetAspect).toInt().coerceAtLeast(1)
+            val startLeft = start.first
+            val startTop = start.second + (container.height - startHeight) / 2
             val fitScale = minOf(
-                target.width.toFloat() / container.width,
-                target.height.toFloat() / container.height
+                target.width.toFloat() / startWidth,
+                target.height.toFloat() / startHeight
             ).coerceAtMost(1f)
             val targetCenterX = end.first + target.width / 2f
             val targetCenterY = end.second + target.height / 2f
             val image = ImageView(this).apply {
-                setImageBitmap(bitmap)
-                scaleType = ImageView.ScaleType.FIT_CENTER
+                setImageBitmap(crop)
+                scaleType = ImageView.ScaleType.FIT_XY
                 pivotX = 0f
                 pivotY = 0f
                 elevation = dp(3).toFloat()
             }
-            val imageLp = FrameLayout.LayoutParams(container.width, container.height)
-            imageLp.leftMargin = start.first
-            imageLp.topMargin = start.second
+            val imageLp = FrameLayout.LayoutParams(startWidth, startHeight)
+            imageLp.leftMargin = startLeft
+            imageLp.topMargin = startTop
             overlay.addView(image, imageLp)
 
             page.animate().alpha(1f).setDuration(360L)
                 .setInterpolator(DecelerateInterpolator(1.5f)).start()
             image.animate()
-                .translationX(targetCenterX - (start.first + container.width * fitScale / 2f))
-                .translationY(targetCenterY - (start.second + container.height * fitScale / 2f))
+                .translationX(targetCenterX - (startLeft + startWidth * fitScale / 2f))
+                .translationY(targetCenterY - (startTop + startHeight * fitScale / 2f))
                 .scaleX(fitScale)
                 .scaleY(fitScale)
                 .setDuration(360L)
@@ -2293,6 +2307,7 @@ class MainActivity : Activity() {
                     if (gen != overlayGen) return@withEndAction
                     page.alpha = 1f
                     overlay.removeView(image)
+                    if (crop !== bitmap && !crop.isRecycled) crop.recycle()
                 }.start()
         }
     }
