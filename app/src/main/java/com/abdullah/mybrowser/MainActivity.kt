@@ -2224,11 +2224,19 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun closeOverlay() {
-        if (overlay.visibility != View.VISIBLE) { hideKeyboard(); return }
+    private fun closeOverlay(onClosed: (() -> Unit)? = null) {
+        if (overlay.visibility != View.VISIBLE) {
+            hideKeyboard()
+            onClosed?.invoke()
+            return
+        }
         val gen = ++overlayGen
         val child = overlay.getChildAt(0)
-        if (child == null) { overlay.visibility = View.GONE; return }
+        if (child == null) {
+            overlay.visibility = View.GONE
+            onClosed?.invoke()
+            return
+        }
         val anchor = overlayAnchor
         val pivot = overlayPivotFor(anchor, child)
         child.pivotX = pivot.first; child.pivotY = pivot.second
@@ -2242,6 +2250,7 @@ class MainActivity : Activity() {
                 hideKeyboard()
                 if (Build.VERSION.SDK_INT >= 31) mainFrame?.setRenderEffect(null)
                 backdropBlurRadius = 0f
+                onClosed?.invoke()
             }
         }
         if (overlayCloseDown) {
@@ -4299,7 +4308,7 @@ window.vxFeedErr=function(){
                 shape = GradientDrawable.OVAL
                 setColor(cAccent)
             }
-            setOnClickListener { closeOverlay(); newTab("home") }
+            setOnClickListener { closeOverlay { newTab("home") } }
         }
         val switcher = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -4328,17 +4337,18 @@ window.vxFeedErr=function(){
             setOnClickListener {
                 val popup = PopupMenu(this@MainActivity, this)
                 popup.menu.add("New tab").setOnMenuItemClickListener {
-                    closeOverlay(); newTab("home"); true
+                    closeOverlay { newTab("home") }; true
                 }
                 popup.menu.add("Close all tabs").setOnMenuItemClickListener {
-                    closeOverlay()
-                    clearUndoTab()
-                    val oldTabs = tabs.toList()
-                    tabs.clear()
-                    container.removeAllViews()
-                    oldTabs.forEach { old -> wipeIfIncognito(old); thumbs.remove(old); old.destroy() }
-                    cur = -1
-                    newTab("home")
+                    closeOverlay {
+                        clearUndoTab()
+                        val oldTabs = tabs.toList()
+                        tabs.clear()
+                        container.removeAllViews()
+                        oldTabs.forEach { old -> wipeIfIncognito(old); thumbs.remove(old); old.destroy() }
+                        cur = -1
+                        newTab("home")
+                    }
                     true
                 }
                 popup.show()
@@ -4477,8 +4487,7 @@ window.vxFeedErr=function(){
             setTextColor(if (selected) selectedText else cText)
             setOnClickListener {
                 closeTabAt(i)
-                closeOverlay()
-                handler.postDelayed({ if (!isFinishing) showTabsPage() }, 230L)
+                closeOverlay { if (!isFinishing) showTabsPage() }
             }
         }
         // Keep the favicon and title visually centered after the compact header change.
@@ -4508,7 +4517,7 @@ window.vxFeedErr=function(){
             topMargin = dp(4)
             bottomMargin = dp(4)
         })
-        card.setOnClickListener { closeOverlay(); switchTo(i) }
+        card.setOnClickListener { closeOverlay { switchTo(i) } }
         return card
     }
 
