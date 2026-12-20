@@ -151,6 +151,9 @@ class IconView(ctx: Context, private val kind: Int) : View(ctx) {
             34 -> { c.drawCircle(12f, 12f, 4f, p); c.drawLine(12f, 2f, 12f, 5f, p); c.drawLine(12f, 19f, 12f, 22f, p); c.drawLine(2f, 12f, 5f, 12f, p); c.drawLine(19f, 12f, 22f, 12f, p); c.drawLine(4.8f, 4.8f, 7f, 7f, p); c.drawLine(17f, 17f, 19.2f, 19.2f, p); c.drawLine(17f, 7f, 19.2f, 4.8f, p); c.drawLine(4.8f, 19.2f, 7f, 17f, p) }
             36 -> { c.drawRoundRect(8f, 3f, 21f, 16f, 2f, 2f, p); c.drawRoundRect(3f, 8f, 16f, 21f, 2f, 2f, p) }
             37 -> { path.moveTo(4f, 17f); path.lineTo(16.5f, 4.5f); path.quadTo(18f, 3f, 19.5f, 4.5f); path.lineTo(20f, 5f); path.quadTo(21.5f, 6.5f, 20f, 8f); path.lineTo(7.5f, 20.5f); path.lineTo(3f, 21f); path.close(); c.drawPath(path, p) }
+            38 -> { c.drawCircle(12f, 12f, 9f, p); c.drawLine(12f, 10.5f, 12f, 16.5f, p); c.drawCircle(12f, 7.2f, 0.8f, t) }
+            39 -> { c.drawCircle(10f, 10f, 7f, p); c.drawCircle(16.5f, 15.5f, 4f, p); c.drawCircle(8f, 7.5f, 1f, t); c.drawCircle(12f, 6.5f, 1f, t); c.drawCircle(6.5f, 11f, 1f, t) }
+            40 -> { path.moveTo(20f, 8f); path.lineTo(20f, 3f); path.lineTo(15f, 3f); c.drawPath(path, p); rect.set(3.5f, 4f, 20.5f, 21f); c.drawArc(rect, 205f, 290f, false, p) }
             35 -> { path.moveTo(17.5f, 3.5f); path.quadTo(8f, 4f, 8f, 12f); path.quadTo(8f, 20f, 17.5f, 20.5f); path.quadTo(12f, 23f, 6f, 19f); path.quadTo(1f, 12f, 6f, 5f); path.quadTo(11f, 1f, 17.5f, 3.5f); c.drawPath(path, p) }
         }
         c.restore()
@@ -429,6 +432,9 @@ class MainActivity : Activity() {
     private var overlayGen = 0
     private var toolboxPopup: PopupWindow? = null
     private var toolboxBackCallback: android.window.OnBackInvokedCallback? = null
+    private val toolboxBackStack = java.util.ArrayDeque<Pair<String, () -> Unit>>()
+    private var toolboxCurrentPage: (() -> Unit)? = null
+    private var toolboxCurrentPageKey: String? = null
     private var toolboxContent: LinearLayout? = null
     private var toolboxBackdrop: View? = null
     private var overlayAnchor: View? = null
@@ -669,8 +675,7 @@ class MainActivity : Activity() {
             exitFullscreen()
             return
         }
-        // Keep the toolbox open on system Back; use its visible close button to dismiss it.
-        if (toolboxPopup?.isShowing == true) return
+        if (toolboxPopup?.isShowing == true) { navigateToolboxBack(); return }
         if (overlay.visibility == View.VISIBLE) {
             closeOverlay()
             return
@@ -2816,13 +2821,15 @@ body[data-theme="oled"] .logo{text-shadow:none}
 .shortcut-icon{width:30px;height:30px;object-fit:contain;border-radius:50%;border:0;background:transparent}.shortcut-fallback{width:30px;height:30px;border-radius:50%;border:0;display:flex;align-items:center;justify-content:center;background:#000;color:white;font-weight:700}
 .sc{display:flex;flex-direction:column;align-items:center;gap:9px;color:var(--text);text-decoration:none;font-size:13px;font-weight:500;transition:transform .15s}
 .sc:active{opacity:.72}
-.sc i{width:60px;height:60px;border-radius:19px;display:flex;align-items:center;justify-content:center;background:#000;border:1px solid rgba(255,255,255,.42);box-shadow:0 6px 16px rgba(0,0,0,.16);overflow:hidden}
+.sc i{width:60px;height:60px;border-radius:19px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.22);box-shadow:0 5px 16px rgba(0,0,0,.12);backdrop-filter:blur(18px) saturate(1.25);-webkit-backdrop-filter:blur(18px) saturate(1.25);overflow:hidden}
 .sc svg{width:34px;height:34px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.10))}
 .sc:nth-child(1) .shortcut-icon{width:26px;height:26px}
-body[data-theme="light"] .sc i{background:#fff;border-color:#33313a;box-shadow:0 5px 14px rgba(0,0,0,.10)}
+body[data-theme="light"] .sc i{background:rgba(255,255,255,.58);border-color:rgba(45,38,65,.18);box-shadow:0 5px 14px rgba(0,0,0,.08);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2)}
+body[data-theme="oled"] .sc i{background:rgba(26,26,31,.64);border-color:rgba(255,255,255,.15);box-shadow:0 5px 16px rgba(0,0,0,.25)}
+body[data-theme="purple"] .sc i{background:rgba(112,98,145,.22);border-color:rgba(255,255,255,.20)}
 body[data-theme="light"] .sc .shortcut-icon{background:transparent}
 body[data-theme="light"] .sc .shortcut-fallback{background:#fff;color:#191625}
-body[data-theme="light"] .sc:nth-child(1) i,body[data-theme="light"] .sc:nth-child(2) i,body[data-theme="light"] .sc:nth-child(3) i,body[data-theme="light"] .sc:nth-child(4) i,body[data-theme="light"] .sc:nth-child(5) i,body[data-theme="light"] .sc:nth-child(6) i,body[data-theme="light"] .sc:nth-child(7) i,body[data-theme="light"] .sc:nth-child(8) i{background:#fff;border-color:#33313a}
+body[data-theme="light"] .sc:nth-child(1) i,body[data-theme="light"] .sc:nth-child(2) i,body[data-theme="light"] .sc:nth-child(3) i,body[data-theme="light"] .sc:nth-child(4) i,body[data-theme="light"] .sc:nth-child(5) i,body[data-theme="light"] .sc:nth-child(6) i,body[data-theme="light"] .sc:nth-child(7) i,body[data-theme="light"] .sc:nth-child(8) i{background:rgba(255,255,255,.58);border-color:rgba(45,38,65,.18)}
 .sc:nth-child(5) svg text{fill:#202124}
 .card{margin-top:30px;width:100%;max-width:520px;border-radius:26px;padding:6px 16px 12px}
 #discoverCard.glass{position:relative;overflow:hidden;background:rgba(24,22,32,.34);border:1px solid rgba(255,255,255,.20);backdrop-filter:blur(32px) saturate(1.4);-webkit-backdrop-filter:blur(32px) saturate(1.4);box-shadow:0 10px 30px rgba(0,0,0,.16)}
@@ -3294,87 +3301,181 @@ window.vxFeedErr=function(){
     }
 
     private fun showSearchWidgetSettings() {
-        val selected = when (prefs.getString("search_widget_style", "glass")) {
+        val values = arrayOf("glass", "solid", "minimal")
+        val names = arrayOf("Glass", "Solid", "Minimal")
+        val descriptions = arrayOf(
+            "Frosted surface with a soft blur",
+            "A clear, solid surface",
+            "Minimal and distraction-free"
+        )
+        var selected = when (prefs.getString("search_widget_style", "glass")) {
             "solid" -> 1
             "minimal" -> 2
             else -> 0
         }
-        val values = arrayOf("glass", "solid", "minimal")
-        val names = arrayOf("Glass", "Solid", "Minimal")
-        val descriptions = arrayOf("Soft blur with a translucent surface", "Clear filled surface with stronger contrast", "Clean and lightweight")
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(6), dp(18), dp(8))
+            setPadding(dp(18), dp(8), dp(18), dp(14))
         }
         root.addView(TextView(this).apply {
-            text = "Match your Aether homepage with a search bar style."
+            text = "Choose how the homepage search bar looks."
             textSize = 12.5f
             setTextColor(cGray)
-            setPadding(dp(2), 0, dp(2), dp(12))
+            setPadding(dp(2), 0, dp(2), dp(14))
         })
+
         val preview = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(12), dp(12), dp(12))
+            setPadding(dp(14), dp(10), dp(10), dp(10))
         }
-        val previewBg = glass(18, 0x45, 0x25)
-        preview.background = previewBg
         val previewText = TextView(this).apply {
             text = "Search the web..."
             textSize = 14f
             setTextColor(cGray)
         }
-        preview.addView(previewText, lp(0, dp(34), 1f))
-        preview.addView(TextView(this).apply { text = "🎙"; textSize = 18f; gravity = Gravity.CENTER }, lp(dp(34), dp(34)))
-        preview.addView(TextView(this).apply { text = "⌕"; textSize = 24f; gravity = Gravity.CENTER; setTextColor(cAccent) }, lp(dp(34), dp(34)))
+        preview.addView(previewText, lp(0, dp(42), 1f))
+        val mic = IconView(this, 5).apply { tint = cGray; ratio = 0.55f; isClickable = false }
+        val search = IconView(this, 6).apply { tint = cAccent; ratio = 0.55f; isClickable = false }
+        preview.addView(mic, lp(dp(38), dp(38)))
+        preview.addView(search, lp(dp(38), dp(38)))
         root.addView(preview, lp(mp, wc))
-        val dialog = AlertDialog.Builder(this).setTitle("Search Bar Widget").setView(root)
-            .setNegativeButton("Close", null).create()
+
+        root.addView(TextView(this).apply {
+            text = "STYLE"
+            textSize = 10.5f
+            letterSpacing = 1.2f
+            setTextColor(cGray)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(3), dp(18), 0, dp(7))
+        })
+
+        val rows = ArrayList<LinearLayout>()
+        val markers = ArrayList<TextView>()
+        fun updatePreview() {
+            preview.background = when (values[selected]) {
+                "solid" -> GradientDrawable().apply {
+                    setColor(if (themeMode == "light") Color.rgb(255,255,255) else if (themeMode == "oled") Color.rgb(24,24,28) else Color.rgb(55,49,69))
+                    cornerRadius = dp(18).toFloat()
+                    setStroke(dp(1), if (themeMode == "light") Color.argb(0x35,35,30,55) else Color.argb(0x38,255,255,255))
+                }
+                "minimal" -> GradientDrawable().apply {
+                    setColor(Color.TRANSPARENT)
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), if (themeMode == "light") Color.argb(0x28,35,30,55) else Color.argb(0x22,255,255,255))
+                }
+                else -> glass(18, 0x45, 0x25)
+            }
+            for (i in markers.indices) {
+                markers[i].text = if (selected == i) "✓" else ""
+                markers[i].setTextColor(if (selected == i) cAccent else cGray)
+                rows[i].background = GradientDrawable().apply {
+                    val accentFill = Color.argb(0x22, Color.red(cAccent), Color.green(cAccent), Color.blue(cAccent))
+                    setColor(if (selected == i) accentFill else if (themeMode == "light") Color.argb(0x35,255,255,255) else Color.argb(0x16,255,255,255))
+                    cornerRadius = dp(15).toFloat()
+                    setStroke(dp(1), if (selected == i) Color.argb(0x75, Color.red(cAccent), Color.green(cAccent), Color.blue(cAccent)) else if (themeMode == "light") Color.argb(0x25,35,30,55) else Color.argb(0x20,255,255,255))
+                }
+            }
+        }
+
         for (i in names.indices) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12), dp(10), dp(12), dp(10))
-                background = glass(16, 0x30, 0x16)
+                setPadding(dp(13), dp(10), dp(13), dp(10))
             }
-            val radio = TextView(this).apply {
-                text = if (selected == i) "●" else "○"
-                textSize = 19f
-                setTextColor(cAccent)
+            val marker = TextView(this).apply {
+                textSize = 18f
                 gravity = Gravity.CENTER
+                typeface = Typeface.DEFAULT_BOLD
             }
-            row.addView(radio, lp(dp(30), dp(34)))
-            val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), 0, 0, 0) }
-            labels.addView(TextView(this).apply { text = names[i]; textSize = 14f; setTextColor(cText); typeface = Typeface.DEFAULT_BOLD })
-            labels.addView(TextView(this).apply { text = descriptions[i]; textSize = 11f; setTextColor(cGray) })
+            markers.add(marker)
+            row.addView(marker, lp(dp(30), dp(36)))
+            val labels = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(8), 0, 0, 0)
+            }
+            labels.addView(TextView(this).apply {
+                text = names[i]
+                textSize = 14f
+                setTextColor(cText)
+                typeface = Typeface.DEFAULT_BOLD
+            })
+            labels.addView(TextView(this).apply {
+                text = descriptions[i]
+                textSize = 11f
+                setTextColor(cGray)
+                setPadding(0, dp(2), 0, 0)
+            })
             row.addView(labels, lp(0, wc, 1f))
-            val p = lp(mp, wc).apply { setMargins(0, dp(5), 0, dp(5)) }
-            root.addView(row, p)
+            rows.add(row)
+            root.addView(row, lp(mp, wc).apply { setMargins(0, dp(4), 0, dp(4)) })
             pressAnim(row)
             row.setOnClickListener {
+                selected = i
                 prefs.edit().putString("search_widget_style", values[i]).apply()
+                updatePreview()
                 refreshHomeIfVisible()
-                dialog.dismiss()
             }
         }
-        val voice = Switch(this).apply {
-            text = "Voice search button"
-            setTextColor(cText)
-            isChecked = prefs.getBoolean("search_widget_voice", true)
-            setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("search_widget_voice", checked).apply(); refreshHomeIfVisible() }
+
+        root.addView(TextView(this).apply {
+            text = "SEARCH BUTTONS"
+            textSize = 10.5f
+            letterSpacing = 1.2f
+            setTextColor(cGray)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(3), dp(18), 0, dp(6))
+        })
+        fun addSwitchRow(title: String, subtitle: String, key: String, defaultValue: Boolean) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(13), dp(8), dp(10), dp(8))
+                background = GradientDrawable().apply {
+                    setColor(if (themeMode == "light") Color.argb(0x45,255,255,255) else Color.argb(0x16,255,255,255))
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), if (themeMode == "light") Color.argb(0x25,35,30,55) else Color.argb(0x20,255,255,255))
+                }
+            }
+            val labels = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(2), dp(8), dp(2))
+            }
+            labels.addView(TextView(this).apply { text = title; textSize = 13f; setTextColor(cText); typeface = Typeface.DEFAULT_BOLD })
+            labels.addView(TextView(this).apply { text = subtitle; textSize = 10.5f; setTextColor(cGray); setPadding(0, dp(2), 0, 0) })
+            row.addView(labels, lp(0, wc, 1f))
+            val toggle = Switch(this).apply {
+                isChecked = prefs.getBoolean(key, defaultValue)
+                setOnCheckedChangeListener { _, checked ->
+                    prefs.edit().putBoolean(key, checked).apply()
+                    refreshHomeIfVisible()
+                }
+            }
+            row.addView(toggle, lp(wc, dp(48)))
+            root.addView(row, lp(mp, wc).apply { setMargins(0, dp(4), 0, dp(4)) })
         }
-        val lens = Switch(this).apply {
-            text = "Google Lens button"
-            setTextColor(cText)
-            isChecked = prefs.getBoolean("search_widget_lens", true)
-            setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("search_widget_lens", checked).apply(); refreshHomeIfVisible() }
+        addSwitchRow("Voice search", "Show the microphone button", "search_widget_voice", true)
+        addSwitchRow("Google Lens", "Show the Lens button", "search_widget_lens", true)
+        updatePreview()
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = false
+            isVerticalScrollBarEnabled = false
+            addView(root)
         }
-        root.addView(voice)
-        root.addView(lens)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Search Bar Widget")
+            .setView(scroll)
+            .setNegativeButton("Close", null)
+            .create()
         dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.drawable.dialog_holo_light_frame)
+        dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels - dp(36), dp(420)), dp(620))
     }
 
-    private fun showSearchWidgetButtons() {
+        private fun showSearchWidgetButtons() {
         showSearchWidgetSettings()
     }
 
@@ -3779,6 +3880,17 @@ window.vxFeedErr=function(){
     }
 
     private fun showAboutAether() {
+        val previousKey = toolboxCurrentPageKey
+        val previousPage = toolboxCurrentPage
+        if (previousKey != null && previousPage != null && previousKey != "About Aether") {
+            toolboxBackStack.addLast(previousKey to previousPage)
+        }
+        toolboxCurrentPageKey = "About Aether"
+        toolboxCurrentPage = { renderAboutAether() }
+        toolboxCurrentPage?.invoke()
+    }
+
+    private fun renderAboutAether() {
         val col = toolboxContent ?: return
         col.removeAllViews()
 
@@ -3789,7 +3901,7 @@ window.vxFeedErr=function(){
         }
         val back = IconView(this, 0).apply {
             tint = cGray
-            setOnClickListener { showToolbox() }
+            setOnClickListener { navigateToolboxBack() }
         }
         head.addView(back, lp(dp(40), dp(42)))
         val heading = TextView(this).apply {
@@ -3943,9 +4055,10 @@ window.vxFeedErr=function(){
 
     private fun showToolbox() {
         dismissToolbox()
-        val panel = ScrollView(this)
-        panel.isFillViewport = false
-        panel.isVerticalScrollBarEnabled = false
+        val panel = ScrollView(this).apply {
+            isFillViewport = false
+            isVerticalScrollBarEnabled = false
+        }
         val panelColors = when (themeMode) {
             "light" -> intArrayOf(Color.parseColor("#F7F6FA"), Color.parseColor("#EFEEF4"))
             "oled" -> intArrayOf(Color.parseColor("#18181B"), Color.parseColor("#09090B"))
@@ -3962,38 +4075,23 @@ window.vxFeedErr=function(){
         }
         toolboxContent = col
         panel.addView(col)
-        val tools = listOf(
-            Tool(28, "Homepage Settings", "Shortcuts, Discover & background") { showHomepageSettings() },
-            Tool(27, "Theme", "Purple, Light & OLED Dark") { showThemeDialog() },
-            Tool(21, "Reload", "Reload the current page") { dismissToolbox(); tabs.getOrNull(cur)?.reload() },
-            Tool(10, "Ad Blocker", "AdGuard DNS: " + onOff(adblock)) { adblock = !adblock; tabs[cur].reload(); dismissToolbox() },
-            Tool(11, "Incognito Mode", "Browse privately") { dismissToolbox(); newTab("home", true) },
-            Tool(13, "Screenshot", "Capture screen") { dismissToolbox(); screenshot() },
-            Tool(14, "Desktop Mode", "Desktop site: " + onOff(desktop)) { dismissToolbox(); toggleDesktop() },
-            Tool(15, "Downloads", "Progress and saved files") { dismissToolbox(); showDownloadsPage() },
-            Tool(16, "Share Page", "Share current page") { dismissToolbox(); sharePage() },
-            Tool(6, "Search Engine", engines[engineIdx].first + " · choose provider") { dismissToolbox(); showSearchEngineSettings() },
-            Tool(5, "Background Audio", if (backgroundAudioEnabled) "Enabled · keep audio playing in background" else "Disabled · tap to enable") { toggleBackgroundAudio() },
-            Tool(26, "Install and create shortcut", "Add this website to your home screen") { dismissToolbox(); installAndCreateShortcut() },
-            Tool(23, "History", "Websites and searches") { dismissToolbox(); showHistory(false) },
-            Tool(24, "Clear History", "Delete browsing data") { dismissToolbox(); showClearDialog() },
-            Tool(25, "Help & Feedback", "Help, bug reports & suggestions") { dismissToolbox(); showHelp() },
-            Tool(25, "About Aether", "App information, legal & privacy") { showAboutAether() }
-        )
-        populateToolboxPage("Aether Browser", "Quick tools & settings", tools, false)
+        toolboxBackStack.clear()
+        toolboxCurrentPageKey = "root"
+        toolboxCurrentPage = { renderToolboxRoot() }
+        renderToolboxRoot()
+
         val width = minOf(resources.displayMetrics.widthPixels - dp(28), dp(390))
         val height = minOf(resources.displayMetrics.heightPixels - tbH - dp(28), dp(660))
-        // A transparent activity-window backdrop handles outside taps with the same close motion.
         overlay.removeAllViews()
-        val backdrop = View(this)
-        backdrop.setBackgroundColor(Color.TRANSPARENT)
-        backdrop.setOnClickListener { dismissToolbox(true) }
+        val backdrop = View(this).apply {
+            setBackgroundColor(Color.TRANSPARENT)
+            setOnClickListener { dismissToolbox(true) }
+        }
         overlay.addView(backdrop, FrameLayout.LayoutParams(mp, mp))
         overlay.visibility = View.VISIBLE
         toolboxBackdrop = backdrop
 
         val popup = PopupWindow(panel, width, height, false)
-        // Keep Back handling in the Activity; outside taps are handled by the backdrop above.
         popup.isOutsideTouchable = false
         popup.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
         popup.elevation = dp(18).toFloat()
@@ -4004,6 +4102,9 @@ window.vxFeedErr=function(){
                 }
             }
             toolboxBackCallback = null
+            toolboxBackStack.clear()
+            toolboxCurrentPage = null
+            toolboxCurrentPageKey = null
             toolboxPopup = null
             toolboxContent = null
             toolboxBackdrop = null
@@ -4013,7 +4114,7 @@ window.vxFeedErr=function(){
         }
         toolboxPopup = popup
         if (Build.VERSION.SDK_INT >= 33) {
-            val callback = android.window.OnBackInvokedCallback { /* Intentionally keep the menu open. */ }
+            val callback = android.window.OnBackInvokedCallback { navigateToolboxBack() }
             toolboxBackCallback = callback
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
                 android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY,
@@ -4035,6 +4136,28 @@ window.vxFeedErr=function(){
         }
     }
 
+    private fun renderToolboxRoot() {
+        val tools = listOf(
+            Tool(28, "Homepage Settings", "Shortcuts, Discover & background") { showHomepageSettings() },
+            Tool(39, "Theme", "Purple, Light & OLED Dark") { showThemeDialog() },
+            Tool(40, "Reload", "Reload the current page") { dismissToolbox(); tabs.getOrNull(cur)?.reload() },
+            Tool(10, "Ad Blocker", "AdGuard DNS: " + onOff(adblock)) { adblock = !adblock; tabs[cur].reload(); dismissToolbox() },
+            Tool(11, "Incognito Mode", "Browse privately") { dismissToolbox(); newTab("home", true) },
+            Tool(13, "Screenshot", "Capture screen") { dismissToolbox(); screenshot() },
+            Tool(14, "Desktop Mode", "Desktop site: " + onOff(desktop)) { dismissToolbox(); toggleDesktop() },
+            Tool(15, "Downloads", "Progress and saved files") { dismissToolbox(); showDownloadsPage() },
+            Tool(16, "Share Page", "Share current page") { dismissToolbox(); sharePage() },
+            Tool(6, "Search Engine", engines[engineIdx].first + " · choose provider") { dismissToolbox(); showSearchEngineSettings() },
+            Tool(5, "Background Audio", if (backgroundAudioEnabled) "Enabled · keep audio playing in background" else "Disabled · tap to enable") { toggleBackgroundAudio() },
+            Tool(26, "Install and create shortcut", "Add this website to your home screen") { dismissToolbox(); installAndCreateShortcut() },
+            Tool(23, "History", "Websites and searches") { dismissToolbox(); showHistory(false) },
+            Tool(24, "Clear History", "Delete browsing data") { dismissToolbox(); showClearDialog() },
+            Tool(25, "Help & Feedback", "Help, bug reports & suggestions") { dismissToolbox(); showHelp() },
+            Tool(38, "About Aether", "App information, legal & privacy") { showAboutAether() }
+        )
+        populateToolboxPage("Aether Browser", "Quick tools & settings", tools, false)
+    }
+
     private fun dismissToolbox(animate: Boolean = false) {
         val popup = toolboxPopup ?: return
         val panel = popup.contentView
@@ -4053,13 +4176,25 @@ window.vxFeedErr=function(){
         if (Build.VERSION.SDK_INT >= 31) mainFrame?.setRenderEffect(null)
     }
 
+    private fun navigateToolboxBack() {
+        if (toolboxPopup?.isShowing != true) return
+        if (toolboxBackStack.isNotEmpty()) {
+            val previous = toolboxBackStack.removeLast()
+            toolboxCurrentPageKey = previous.first
+            toolboxCurrentPage = previous.second
+            toolboxCurrentPage?.invoke()
+        } else {
+            dismissToolbox(true)
+        }
+    }
+
     private fun populateToolboxPage(title: String, subtitle: String, tools: List<Tool>, showBack: Boolean) {
         val col = toolboxContent ?: return
         col.removeAllViews()
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(2), dp(2), dp(2), dp(12)) }
         if (showBack) {
             val back = IconView(this, 0).apply { tint = cGray }
-            back.setOnClickListener { showToolbox() }
+            back.setOnClickListener { navigateToolboxBack() }
             head.addView(back, lp(dp(40), dp(42)))
         } else {
             val logoId = resources.getIdentifier("logo", "drawable", packageName)
@@ -4084,7 +4219,14 @@ window.vxFeedErr=function(){
     }
 
     private fun showToolboxSubpage(title: String, subtitle: String, tools: List<Tool>) {
-        populateToolboxPage(title, subtitle, tools, true)
+        val previousKey = toolboxCurrentPageKey
+        val previousPage = toolboxCurrentPage
+        if (previousKey != null && previousPage != null && previousKey != title) {
+            toolboxBackStack.addLast(previousKey to previousPage)
+        }
+        toolboxCurrentPageKey = title
+        toolboxCurrentPage = { populateToolboxPage(title, subtitle, tools, true) }
+        toolboxCurrentPage?.invoke()
         toolboxContent?.post { toolboxPopup?.contentView?.requestLayout() }
     }
 
