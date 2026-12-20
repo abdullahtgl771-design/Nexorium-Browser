@@ -4450,7 +4450,7 @@ window.vxFeedErr=function(){
     }
 
     private fun showTabsPage() {
-        tabs.getOrNull(cur)?.let { captureThumb(it) }
+        tabs.getOrNull(cur)?.let { if (!thumbs.containsKey(it)) captureThumb(it) }
         val light = themeMode == "light"
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
