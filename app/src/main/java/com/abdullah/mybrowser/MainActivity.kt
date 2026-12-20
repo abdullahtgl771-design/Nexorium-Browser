@@ -468,7 +468,8 @@ class MainActivity : Activity() {
         override fun onReceive(context: Context?, intent: Intent?) {
             val action = intent?.getStringExtra(MediaPlaybackService.EXTRA_CONTROL) ?: return
             val js = if (action == "play") "document.querySelectorAll('video,audio').forEach(m=>{if(m.paused)m.play().catch(()=>{})})" else "document.querySelectorAll('video,audio').forEach(m=>m.pause())"
-            tabs.getOrNull(cur)?.evaluateJavascript(js, null)
+            // Media keys must control playback even when the playing page is in a background tab.
+            tabs.toList().forEach { web -> try { web.evaluateJavascript(js, null) } catch (_: Exception) { } }
         }
     }
     private var feedIdx = 0
@@ -1010,7 +1011,10 @@ class MainActivity : Activity() {
 
     private fun openDownloaded(d: DownloadItem) {
         if (d.id < 0) {
-            toast("File info missing")
+            val local = java.io.File(d.path)
+            if (local.exists() && local.isFile) {
+                toast("This saved item is not managed by Android Downloads")
+            } else toast("File info missing")
             return
         }
         val st = queryDl(d.id)
@@ -1186,7 +1190,16 @@ class MainActivity : Activity() {
         row.addView(badge, bl)
         row.addView(col, lp(0, wc, 1f))
         row.addView(del, lp(dp(40), dp(40)))
-        row.setOnClickListener { openDownloaded(d) }
+        row.setOnClickListener {
+            val current = if (d.id >= 0) queryDl(d.id) else null
+            val code = current?.getOrNull(0)?.toInt() ?: -1
+            if (code == DownloadManager.STATUS_RUNNING || code == DownloadManager.STATUS_PENDING ||
+                code == DownloadManager.STATUS_PAUSED || code == DownloadManager.STATUS_FAILED) {
+                showDownloadActions(d, onChange)
+            } else {
+                openDownloaded(d)
+            }
+        }
         row.setOnLongClickListener {
             showDownloadActions(d, onChange)
             true
@@ -5306,7 +5319,6 @@ window.vxFeedErr=function(){
 
     override fun onDestroy() {
         if (prefBool("auto_clear_history", false)) { webHist.clear(); searchHist.clear(); saveWebHist(); saveSearchHist() }
-        if (prefBool("auto_clear_history", false)) { webHist.clear(); searchHist.clear(); saveWebHist(); saveSearchHist() }
         if (mediaReceiverRegistered) {
             try { unregisterReceiver(mediaControlReceiver) } catch (_: Exception) { }
             mediaReceiverRegistered = false
@@ -5323,6 +5335,11 @@ window.vxFeedErr=function(){
         container.removeAllViews()
         cur = i
         container.addView(tabs[i], FrameLayout.LayoutParams(mp, mp))
+        // Refresh the lock-screen media session when returning to a tab that is already playing.
+        tabs[i].evaluateJavascript(
+            "(()=>{const a=[...document.querySelectorAll('video,audio')];const p=a.filter(m=>!m.paused&&!m.ended);if(window.NexoriumMedia)NexoriumMedia.onMediaState(p.length>0,document.title||location.hostname,p.some(m=>m.tagName==='VIDEO'))})()",
+            null
+        )
         if (animate && prefBool("tab_animation", true)) animateIn(container)
         refreshVideoQuickButton()
         urlBar.text = display(tabs[i].url)
