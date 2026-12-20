@@ -1,4 +1,4 @@
-package com.aether.browser
+package com.nexorium.browser
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -17,9 +17,9 @@ import android.os.IBinder
 class MediaKeepAliveService : Service() {
 
     companion object {
-        private const val CH = "aether_media"
+        private const val CH = "nexorium_media"
         private const val NID = 4711
-        private const val ACTION_STOP = "aether.STOP_MEDIA"
+        private const val ACTION_STOP = "nexorium.STOP_MEDIA"
 
         // set by MainActivity; pauses every <video>/<audio> in every tab
         @JvmStatic
@@ -55,7 +55,7 @@ class MediaKeepAliveService : Service() {
 
         @Suppress("DEPRECATION")
         val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CH) else Notification.Builder(this)
-        b.setContentTitle("Aether")
+        b.setContentTitle("Nexorium")
             .setContentText("Playing in background")
             .setSmallIcon(android.R.drawable.ic_media_play)
             .setContentIntent(open)
