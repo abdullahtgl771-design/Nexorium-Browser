@@ -4314,12 +4314,12 @@ window.vxFeedErr=function(){
             count = tabs.size
             tint = cText
             background = GradientDrawable().apply {
-                cornerRadius = dp(12).toFloat()
+                shape = GradientDrawable.OVAL
                 setColor(if (light) Color.parseColor("#D2D2D2") else Color.parseColor("#3A3A3A"))
             }
             setOnClickListener { }
         }
-        switcher.addView(count, lp(dp(48), dp(48)))
+        switcher.addView(count, lp(dp(42), dp(42)))
         val more = TextView(this).apply {
             text = "⋮"
             textSize = 27f
@@ -4346,7 +4346,7 @@ window.vxFeedErr=function(){
         }
         head.addView(add, lp(dp(40), dp(40)))
         head.addView(View(this), lp(0, 1, 1f))
-        head.addView(switcher, lp(dp(50), dp(50)))
+        head.addView(switcher, lp(dp(46), dp(46)))
         head.addView(View(this), lp(0, 1, 1f))
         head.addView(more, lp(dp(30), dp(40)))
 
