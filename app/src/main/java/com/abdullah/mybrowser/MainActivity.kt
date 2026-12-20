@@ -998,13 +998,7 @@ class MainActivity : Activity() {
             else -> {
                 val totalTxt = if (st[2] > 0) Formatter.formatFileSize(this, st[2]) else "?"
                 val spTxt = if (speed > 0L) "  |  " + Formatter.formatFileSize(this, speed) + "/s" else ""
-                val remaining = if (speed > 0L && st[2] > st[1]) {
-                    val seconds = ((st[2] - st[1]) / speed).coerceAtLeast(1L)
-                    val eta = if (seconds >= 3600L) "${seconds / 3600}h ${(seconds % 3600) / 60}m"
-                        else if (seconds >= 60L) "${seconds / 60}m ${seconds % 60}s" else "${seconds}s"
-                    "  |  $eta left"
-                } else ""
-                "Downloading " + dlPct(st) + "%  |  " + Formatter.formatFileSize(this, st[1]) + " of " + totalTxt + spTxt + remaining
+                "Downloading " + dlPct(st) + "%  |  " + Formatter.formatFileSize(this, st[1]) + " of " + totalTxt + spTxt
             }
         }
     }
@@ -2768,26 +2762,64 @@ class MainActivity : Activity() {
         val uri = try { Uri.parse(target) } catch (_: Exception) { return false }
         val scheme = uri.scheme?.lowercase(Locale.ROOT)
         val canOpen = scheme == "http" || scheme == "https"
-        val title = if (isImage) "Image options" else "Link options"
-        val actions = if (isImage) {
+        val image = isImage
+        val actions = if (image) {
             buildList {
                 if (canOpen) { add("Open image"); add("Open image in new tab") }
-                add("Download image")
-                add("Share image")
-                add("Copy image address")
+                add("Download image"); add("Share image"); add("Copy image address")
             }
         } else {
             buildList {
                 if (canOpen) add("Open link in new tab")
-                add("Copy link")
-                add("Share link")
+                add("Copy link"); add("Share link")
                 if (canOpen) add("Download link")
             }
         }
-        AlertDialog.Builder(this)
-            .setTitle(title)
-            .setItems(actions.toTypedArray()) { _, which ->
-                when (actions[which]) {
+        val dialog = android.app.Dialog(this)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(18), dp(20), dp(12))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(24).toFloat()
+                setColor(if (isLightTheme()) Color.WHITE else Color.rgb(30, 30, 34))
+                setStroke(dp(1), Color.argb(45, cAccent ushr 16 and 255, cAccent ushr 8 and 255, cAccent and 255))
+            }
+        }
+        val title = TextView(this).apply {
+            text = if (image) "Image options" else "Link options"
+            textSize = 20f; typeface = Typeface.DEFAULT_BOLD
+            setTextColor(cText); setPadding(dp(2), dp(2), 0, dp(12))
+        }
+        panel.addView(title)
+        val glyphs = if (image) listOf("◉", "↗", "↓", "↗", "⧉") else listOf("↗", "⧉", "↗", "↓")
+        actions.forEachIndexed { index, action ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(11), dp(10), dp(11))
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(14).toFloat()
+                    setColor(Color.argb(if (isLightTheme()) 16 else 28,
+                        cAccent ushr 16 and 255, cAccent ushr 8 and 255, cAccent and 255))
+                }
+                isClickable = true; isFocusable = true
+            }
+            val mark = TextView(this).apply {
+                text = glyphs.getOrElse(index) { "•" }; textSize = 19f
+                gravity = Gravity.CENTER; setTextColor(cAccent)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.argb(35, cAccent ushr 16 and 255, cAccent ushr 8 and 255, cAccent and 255))
+                }
+            }
+            item.addView(mark, lp(dp(38), dp(38)))
+            val label = TextView(this).apply {
+                text = action; textSize = 15.5f; setTextColor(cText)
+                setPadding(dp(14), 0, 0, 0)
+            }
+            item.addView(label, lp(0, wc, 1f))
+            item.setOnClickListener {
+                dialog.dismiss()
+                when (action) {
                     "Open image" -> webView.loadUrl(target)
                     "Open image in new tab", "Open link in new tab" -> newTab(target)
                     "Download image" -> startDownload(target, webView.settings.userAgentString, null, "image/*")
@@ -2797,8 +2829,25 @@ class MainActivity : Activity() {
                     "Copy link" -> copyText("Link", target)
                 }
             }
-            .setNegativeButton("Cancel", null)
-            .show()
+            panel.addView(item, lp(mp, dp(54)))
+            if (index != actions.lastIndex) {
+                val gap = View(this); panel.addView(gap, lp(mp, dp(7)))
+            }
+        }
+        val cancel = TextView(this).apply {
+            text = "Cancel"; textSize = 14f; gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            setTextColor(cAccent); setPadding(dp(12), dp(14), dp(8), dp(4))
+            setOnClickListener { dialog.dismiss() }
+        }
+        panel.addView(cancel, lp(mp, dp(42)))
+        dialog.setContentView(panel)
+        dialog.window?.let { w ->
+            w.setBackgroundDrawableResource(android.R.color.transparent)
+            w.setLayout((resources.displayMetrics.widthPixels - dp(44)).coerceAtMost(dp(440)), wc)
+        }
+        dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels - dp(44)).coerceAtMost(dp(440)), wc)
         return true
     }
 
@@ -5340,9 +5389,34 @@ window.vxFeedErr=function(){
         w.setDownloadListener { dlUrl, userAgent, contentDisposition, mime, _ ->
             startDownload(dlUrl, userAgent, contentDisposition, mime)
         }
+        var lastTouchX = 0f
+        var lastTouchY = 0f
+        w.setOnTouchListener { _, event ->
+            if (event.action == MotionEvent.ACTION_DOWN || event.action == MotionEvent.ACTION_MOVE) {
+                lastTouchX = event.x; lastTouchY = event.y
+            }
+            false
+        }
         w.setOnLongClickListener {
             val hit = w.hitTestResult
-            showWebLongPressMenu(w, hit.type, hit.extra)
+            val fallbackType = hit.type
+            val fallbackTarget = hit.extra
+            val x = lastTouchX
+            val y = lastTouchY
+            // Resolve the actual element under the finger so nested text/icons inside anchors work too.
+            val js = "(function(){var e=document.elementFromPoint($x,$y);if(!e)return '';var a=e.closest&&e.closest('a[href]');if(a&&a.href)return 'L|'+a.href;var im=e.closest&&e.closest('img[src]');if(im&&im.src)return 'I|'+im.src;return '';})()"
+            w.evaluateJavascript(js) { raw ->
+                val resolved = try { org.json.JSONTokener(raw ?: "\"\"").nextValue() as? String } catch (_: Exception) { null }
+                if (!resolved.isNullOrBlank()) {
+                    val isImg = resolved.startsWith("I|")
+                    showWebLongPressMenu(w,
+                        if (isImg) WebView.HitTestResult.IMAGE_TYPE else WebView.HitTestResult.ANCHOR_TYPE,
+                        resolved.substring(2))
+                } else {
+                    showWebLongPressMenu(w, fallbackType, fallbackTarget)
+                }
+            }
+            true
         }
         applyPrivacySettings(w)
 
