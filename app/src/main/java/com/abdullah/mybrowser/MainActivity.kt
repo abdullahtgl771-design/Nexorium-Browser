@@ -3776,6 +3776,123 @@ window.vxFeedErr=function(){
         menuBtn.visibility = if (prefBool("toolbar_menu", true)) View.VISIBLE else View.GONE
     }
 
+    private fun showAboutAether() {
+        val col = toolboxContent ?: return
+        col.removeAllViews()
+
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(2), dp(2), dp(12))
+        }
+        val back = IconView(this, 0).apply {
+            tint = cGray
+            setOnClickListener { showToolbox() }
+        }
+        head.addView(back, lp(dp(40), dp(42)))
+        val heading = TextView(this).apply {
+            text = "About Aether"
+            textSize = 18f
+            setTextColor(cText)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(10), 0, 0, 0)
+        }
+        head.addView(heading, lp(0, wc, 1f))
+        val close = IconView(this, 7).apply {
+            tint = cGray
+            setOnClickListener { dismissToolbox(true) }
+        }
+        head.addView(close, lp(dp(38), dp(40)))
+        col.addView(head)
+
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(14), dp(8), dp(22))
+        }
+        val logoId = resources.getIdentifier("logo", "drawable", packageName)
+        if (logoId != 0) {
+            val logo = ImageView(this).apply {
+                setImageResource(logoId)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "Aether Browser"
+            }
+            hero.addView(logo, lp(dp(112), dp(112)))
+        }
+        val appName = TextView(this).apply {
+            text = "Aether Browser"
+            textSize = 21f
+            setTextColor(cText)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, dp(4))
+        }
+        hero.addView(appName)
+        val versionText = try {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            val versionCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+            "Version " + (info.versionName ?: "Unknown") + "  ·  Version code " + versionCode
+        } catch (_: Exception) {
+            "Version information unavailable"
+        }
+        val version = TextView(this).apply {
+            text = versionText
+            textSize = 12f
+            setTextColor(cGray)
+            gravity = Gravity.CENTER
+        }
+        hero.addView(version)
+        col.addView(hero, lp(mp, wc))
+
+        val items = listOf(
+            Tool(14, "Operating system", "Android version and device information") { showOperatingSystemInfo() },
+            Tool(25, "Legal information", "Important legal notices") { showLegalInformation() },
+            Tool(10, "Privacy policy", "How Aether Browser handles your privacy") {
+                dismissToolbox()
+                newTab("https://aether-admin-abdullah-hossain.vercel.app/privacy-policy.html")
+            }
+        )
+        for (item in items) {
+            val row = tile(item, true)
+            val params = lp(mp, wc)
+            params.setMargins(0, dp(4), 0, dp(4))
+            col.addView(row, params)
+        }
+        toolboxContent?.post { toolboxPopup?.contentView?.requestLayout() }
+    }
+
+    private fun showOperatingSystemInfo() {
+        val details = buildString {
+            append("Operating system: Android ")
+            append(Build.VERSION.RELEASE ?: "Unknown")
+            append("\\nAndroid version: ")
+            append(Build.VERSION.RELEASE ?: "Unknown")
+            append("\\nAPI level: ")
+            append(Build.VERSION.SDK_INT)
+            append("\\nSecurity patch: ")
+            append(if (Build.VERSION.SDK_INT >= 23) Build.VERSION.SECURITY_PATCH else "Unavailable")
+            append("\\nDevice: ")
+            append(Build.MANUFACTURER.orEmpty().replaceFirstChar { it.uppercase(Locale.ROOT) })
+            append(" ")
+            append(Build.MODEL ?: "Unknown")
+            append("\\nBuild: ")
+            append(Build.DISPLAY ?: "Unknown")
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Operating system")
+            .setMessage(details)
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
+    private fun showLegalInformation() {
+        AlertDialog.Builder(this)
+            .setTitle("Legal information")
+            .setMessage("Aether Browser is a web browser. Websites, services, trademarks, and content accessed through the browser belong to their respective owners. Aether Browser does not own or control third-party websites or their content. You are responsible for complying with applicable laws and the terms of the websites you visit.")
+            .setPositiveButton("OK", null)
+            .show()
+    }
+
     private fun showToolbox() {
         dismissToolbox()
         val panel = ScrollView(this)
@@ -3812,7 +3929,8 @@ window.vxFeedErr=function(){
             Tool(26, "Install and create shortcut", "Add this website to your home screen") { dismissToolbox(); installAndCreateShortcut() },
             Tool(23, "History", "Websites and searches") { dismissToolbox(); showHistory(false) },
             Tool(24, "Clear History", "Delete browsing data") { dismissToolbox(); showClearDialog() },
-            Tool(25, "Help & Feedback", "Help, bug reports & suggestions") { dismissToolbox(); showHelp() }
+            Tool(25, "Help & Feedback", "Help, bug reports & suggestions") { dismissToolbox(); showHelp() },
+            Tool(25, "About Aether", "App information, legal & privacy") { showAboutAether() }
         )
         populateToolboxPage("Aether Browser", "Quick tools & settings", tools, false)
         val width = minOf(resources.displayMetrics.widthPixels - dp(28), dp(390))
