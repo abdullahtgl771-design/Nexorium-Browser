@@ -1,4 +1,4 @@
-package com.aether.browser
+package com.nexorium.browser
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -318,7 +318,7 @@ class ScheduledDownloadReceiver : BroadcastReceiver() {
         val url = intent.getStringExtra("url") ?: return
         try {
             var name = URLUtil.guessFileName(url, null, "video/*")
-            val folder = intent.getStringExtra("folder") ?: "Aether"
+            val folder = intent.getStringExtra("folder") ?: "Nexorium"
             val directory = java.io.File(Environment.getExternalStorageDirectory(), "Download/$folder")
             val base = name.substringBeforeLast(".", name)
             val ext = name.substringAfterLast(".", "").takeIf { name.contains(".") }.orEmpty()
@@ -328,7 +328,7 @@ class ScheduledDownloadReceiver : BroadcastReceiver() {
             }
             val request = DownloadManager.Request(Uri.parse(url))
             request.setTitle(name)
-            request.setDescription("Scheduled by Aether Browser")
+            request.setDescription("Scheduled by Nexorium Browser")
             request.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             intent.getStringExtra("ua")?.let { request.addRequestHeader("User-Agent", it) }
             CookieManager.getInstance().getCookie(url)?.let { request.addRequestHeader("Cookie", it) }
@@ -381,7 +381,7 @@ class MainActivity : Activity() {
     private val cloudSyncRunnable = object : Runnable {
         override fun run() {
             if (isFinishing) return
-            syncAetherCloud()
+            syncNexoriumCloud()
             handler.postDelayed(this, 30_000L)
         }
     }
@@ -419,7 +419,7 @@ class MainActivity : Activity() {
     private var barRunnable: Runnable? = null
     private val speeds = floatArrayOf(0.5f, 1f, 1.25f, 1.5f, 2f)
     private val fits = arrayOf("Fit", "Fill", "Stretch")
-    private val dlFolder: String get() = prefs.getString("download_folder", "Aether") ?: "Aether"
+    private val dlFolder: String get() = prefs.getString("download_folder", "Nexorium") ?: "Nexorium"
     private val dlPath: String get() = "/storage/emulated/0/Download/" + dlFolder
     private val dnsCache = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
 
@@ -467,7 +467,7 @@ class MainActivity : Activity() {
     private val showGreeting = true
 
     private val feedbackUrl = "https://www.facebook.com/share/1CSSRcHBTv/"
-    private val homeUrl = "https://aether.local/"
+    private val homeUrl = "https://nexorium.local/"
     private val dohUrl: String get() = when (prefs.getString("secure_dns_provider", "adguard")) { "cloudflare" -> "https://cloudflare-dns.com/dns-query"; "google" -> "https://dns.google/dns-query"; else -> "https://dns.adguard-dns.com/dns-query" }
 
     private val engines = listOf(
@@ -525,8 +525,8 @@ class MainActivity : Activity() {
         maintenanceActive = prefs.getBoolean("aether_maintenance_active", false)
         requestNotificationPermissionOnLaunch()
         registerMediaReceiver()
-        applyMaintenanceState(maintenanceActive, prefs.getString("aether_maintenance_message", "Aether Browser is temporarily under maintenance.") ?: "Aether Browser is temporarily under maintenance.")
-        syncAetherCloud()
+        applyMaintenanceState(maintenanceActive, prefs.getString("aether_maintenance_message", "Nexorium Browser is temporarily under maintenance.") ?: "Nexorium Browser is temporarily under maintenance.")
+        syncNexoriumCloud()
         val launchUrl = intent?.data?.toString()
         if (!launchUrl.isNullOrBlank()) newTab(launchUrl) else restoreSession()
     }
@@ -547,21 +547,21 @@ class MainActivity : Activity() {
         tabs.forEach { it.onResume() }
         if (::prefs.isInitialized) {
             handler.removeCallbacks(cloudSyncRunnable)
-            syncAetherCloud()
+            syncNexoriumCloud()
             handler.postDelayed(cloudSyncRunnable, 30_000L)
         }
     }
 
-    private val aetherApiBase = "https://aether-admin-abdullah-hossain.vercel.app"
+    private val nexoriumApiBase = "https://nexorium-admin-abdullah-hossain.vercel.app"
 
-    private fun syncAetherCloud() {
+    private fun syncNexoriumCloud() {
         val now = System.currentTimeMillis()
         if (now - prefs.getLong("aether_last_sync", 0L) < 30 * 1000L) return
         prefs.edit().putLong("aether_last_sync", now).apply()
         Thread {
             var connection: HttpURLConnection? = null
             try {
-                connection = (URL("$aetherApiBase/api/public/config").openConnection() as HttpURLConnection).apply {
+                connection = (URL("$nexoriumApiBase/api/public/config").openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 6000
                     readTimeout = 6000
@@ -577,7 +577,7 @@ class MainActivity : Activity() {
                     prefs.edit().putBoolean("cloud_homepage_shortcuts_enabled", config.optBoolean("homepage_shortcuts", true)).apply()
                 }
                 val maintenance = root.optBoolean("maintenance", false)
-                val message = root.optString("maintenance_message", "Aether Browser is temporarily under maintenance.")
+                val message = root.optString("maintenance_message", "Nexorium Browser is temporarily under maintenance.")
                 runOnUiThread {
                     if (isFinishing) return@runOnUiThread
                     refreshHomeIfVisible()
@@ -589,7 +589,7 @@ class MainActivity : Activity() {
                             prefs.getString("aether_last_announcement", "") != announcementId) {
                             prefs.edit().putString("aether_last_announcement", announcementId).apply()
                             AlertDialog.Builder(this)
-                                .setTitle(announcement.optString("title", "Aether Browser announcement"))
+                                .setTitle(announcement.optString("title", "Nexorium Browser announcement"))
                                 .setMessage(announcement.optString("body", ""))
                                 .setPositiveButton("Got it", null)
                                 .show()
@@ -601,7 +601,7 @@ class MainActivity : Activity() {
                                 prefs.edit().putString("aether_last_release_prompt", releaseVersion).apply()
                                 val downloadUrl = release.optString("download_url", "")
                                 val builder = AlertDialog.Builder(this)
-                                    .setTitle("Aether Browser update · $releaseVersion")
+                                    .setTitle("Nexorium Browser update · $releaseVersion")
                                     .setMessage(release.optString("title", "A new version is available.") + "\n\n" + release.optString("notes", ""))
                                     .setNegativeButton("Later", null)
                                 if (downloadUrl.startsWith("https://")) {
@@ -1863,7 +1863,7 @@ class MainActivity : Activity() {
     private fun startVoice() {
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-        i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Search with Aether")
+        i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Search with Nexorium")
         try { startActivityForResult(i, 77) } catch (e: Exception) { toast("Voice search not available") }
     }
 
@@ -2018,7 +2018,7 @@ class MainActivity : Activity() {
             card.addView(logo, LinearLayout.LayoutParams(dp(82), dp(82)).apply { bottomMargin = dp(24) })
         }
         val tag = TextView(this).apply {
-            text = "AETHER BROWSER  •  SERVICE NOTICE"
+            text = "NEXORIUM BROWSER  •  SERVICE NOTICE"
             textSize = 10f
             letterSpacing = 0.16f
             gravity = Gravity.CENTER
@@ -2044,7 +2044,7 @@ class MainActivity : Activity() {
         card.addView(line, LinearLayout.LayoutParams(dp(112), dp(2)).apply { bottomMargin = dp(20) })
         val message = TextView(this).apply {
             this.tag = "maintenance-message"
-            text = "Aether Browser is temporarily under maintenance. Please try again soon."
+            text = "Nexorium Browser is temporarily under maintenance. Please try again soon."
             textSize = 15f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(213, 207, 229))
@@ -2073,7 +2073,7 @@ class MainActivity : Activity() {
             .apply()
         val layer = maintenanceLayer ?: return
         val label = layer.findViewWithTag<TextView>("maintenance-message")
-        label?.text = message.ifBlank { "Aether Browser is temporarily under maintenance. Please try again soon." }
+        label?.text = message.ifBlank { "Nexorium Browser is temporarily under maintenance. Please try again soon." }
         if (enabled) {
             layer.visibility = View.VISIBLE
             layer.bringToFront()
@@ -2296,7 +2296,7 @@ class MainActivity : Activity() {
         startActivity(Intent.createChooser(i, "Share"))
     }
 
-    private fun handleAether(u: String) {
+    private fun handleNexorium(u: String) {
         val uri = Uri.parse(u)
         when (uri.host) {
             "voice" -> startVoice()
@@ -2772,7 +2772,7 @@ class MainActivity : Activity() {
         return """
 <!DOCTYPE html><html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Aether</title>
+<title>Nexorium</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 body{font-family:sans-serif;color:var(--text);background:var(--bg);min-height:100vh;overflow-x:hidden}
@@ -2860,10 +2860,10 @@ body[data-theme="light"] #discoverCard .it{background:rgba(255,255,255,.18)}
 <div class="logo a1">AETHE<span>R</span></div>
 <div class="ul a1"></div>
 $greetDiv
-<div class="sb $searchWidgetStyle a3" onclick="location.href='aether://search'">
+<div class="sb $searchWidgetStyle a3" onclick="location.href='nexorium://search'">
 <svg width="26" height="26" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
 <span class="ph">Search or enter URL</span>
-<span class="ic" style="$voiceStyle" onclick="event.stopPropagation();location.href='aether://voice'"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--text)" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg></span>
+<span class="ic" style="$voiceStyle" onclick="event.stopPropagation();location.href='nexorium://voice'"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--text)" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg></span>
 <span class="dv" style="$dividerStyle"></span>
 <span class="ic" style="$lensStyle" onclick="event.stopPropagation();location.href='https://lens.google.com/'"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><circle cx="12" cy="12" r="3.5"/></svg></span>
 </div>
@@ -2872,8 +2872,8 @@ $greetDiv
 <div class="ch">
 <svg width="26" height="26" viewBox="0 0 24 24"><path d="M12 2c1 3-1 4.5-2.5 6.5C8 10.5 7 12 7 14.5A5 5 0 0 0 17 14.5c0-2-1-3.2-2-4.5 0 1.2-.6 2-1.4 2.4C14 9.5 13.5 5 12 2z" fill="url(#fl)"/></svg>
 <b>Discover</b>
-<a class="ib" id="rf" href="aether://feed" onclick="this.classList.add('spin')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></a>
-<a class="ib" href="aether://feedlang"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg></a>
+<a class="ib" id="rf" href="nexorium://feed" onclick="this.classList.add('spin')"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v5h-5"/></svg></a>
+<a class="ib" href="nexorium://feedlang"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="12" cy="19" r="1.9"/></svg></a>
 </div>
 <div id="feed"><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
 </div>
@@ -2917,7 +2917,7 @@ window.vxFeed=function(json){
     var av=document.createElement('span'); av.className='av'; av.textContent=(x.s||'?').charAt(0).toUpperCase(); m.appendChild(av);
     var sp=document.createElement('span'); sp.textContent=(x.s||'')+(x.m?' \u00b7 '+ago(x.m):''); m.appendChild(sp);
     var sh=document.createElement('i'); sh.className='shr'; sh.innerHTML=SHARE;
-    sh.onclick=function(ev){ ev.preventDefault(); ev.stopPropagation(); location.href='aether://share?u='+encodeURIComponent(x.l); };
+    sh.onclick=function(ev){ ev.preventDefault(); ev.stopPropagation(); location.href='nexorium://share?u='+encodeURIComponent(x.l); };
     m.appendChild(sh); a.appendChild(m); f.appendChild(a);
   });
 };
@@ -3175,7 +3175,7 @@ window.vxFeedErr=function(){
 
     private fun editSiteRule() {
         val h = hostOf(tabs[cur].url)
-        if (h == null || h == "aether.local") { toast("Open a site first"); return }
+        if (h == null || h == "nexorium.local") { toast("Open a site first"); return }
         showRuleEditor(h.removePrefix("www.").removePrefix("m."))
     }
 
@@ -3186,12 +3186,12 @@ window.vxFeedErr=function(){
             val bmp = Bitmap.createBitmap(w.width, w.height, Bitmap.Config.ARGB_8888)
             w.draw(Canvas(bmp))
             val cv = ContentValues()
-            cv.put(MediaStore.Images.Media.DISPLAY_NAME, "Aether_" + System.currentTimeMillis() + ".png")
+            cv.put(MediaStore.Images.Media.DISPLAY_NAME, "Nexorium_" + System.currentTimeMillis() + ".png")
             cv.put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-            if (Build.VERSION.SDK_INT >= 29) cv.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Aether")
+            if (Build.VERSION.SDK_INT >= 29) cv.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Nexorium")
             val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv) ?: return
             contentResolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            toast("Saved: Pictures/Aether")
+            toast("Saved: Pictures/Nexorium")
         } catch (e: Exception) { toast("Screenshot save failed") }
     }
 
@@ -3305,7 +3305,7 @@ window.vxFeedErr=function(){
             setPadding(dp(18), dp(6), dp(18), dp(8))
         }
         root.addView(TextView(this).apply {
-            text = "Match your Aether homepage with a search bar style."
+            text = "Match your Nexorium homepage with a search bar style."
             textSize = 12.5f
             setTextColor(cGray)
             setPadding(dp(2), 0, dp(2), dp(12))
@@ -3395,7 +3395,7 @@ window.vxFeedErr=function(){
             data = Uri.parse(url)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
-        val info = ShortcutInfo.Builder(this, "aether_" + url.hashCode())
+        val info = ShortcutInfo.Builder(this, "nexorium_" + url.hashCode())
             .setShortLabel(title.take(25))
             .setLongLabel(title)
             .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))
@@ -3446,7 +3446,7 @@ window.vxFeedErr=function(){
             setPadding(0, dp(16), 0, dp(6))
         })
         hero.addView(TextView(this).apply {
-            text = "Found a bug, need help, or have an idea to improve Aether? Send us a message."
+            text = "Found a bug, need help, or have an idea to improve Nexorium? Send us a message."
             textSize = 13f
             setTextColor(cGray)
             gravity = Gravity.CENTER
@@ -3455,7 +3455,7 @@ window.vxFeedErr=function(){
         page.addView(hero, heroParams)
         page.addView(tile(Tool(25, "Report a bug", "Tell us what went wrong") { closeOverlay(); newTab(feedbackUrl) }))
         page.addView(tile(Tool(16, "Share feedback", "Suggest a feature or improvement") { closeOverlay(); newTab(feedbackUrl) }))
-        page.addView(tile(Tool(6, "Contact developer", "Open the Aether support page") { closeOverlay(); newTab(feedbackUrl) }))
+        page.addView(tile(Tool(6, "Contact developer", "Open the Nexorium support page") { closeOverlay(); newTab(feedbackUrl) }))
         val scroll = ScrollView(this).apply { isFillViewport = true; addView(page) }
         openOverlay(scroll)
     }
@@ -3564,7 +3564,7 @@ window.vxFeedErr=function(){
                 val mode = Settings.Global.getString(contentResolver, "private_dns_mode") ?: "unknown"
                 val provider = Settings.Global.getString(contentResolver, "private_dns_specifier") ?: "Not specified"
                 AlertDialog.Builder(this).setTitle("Android Private DNS")
-                    .setMessage("Mode: " + mode + "\nProvider: " + provider + "\nAether DNS-over-HTTPS is separate from Android Private DNS.")
+                    .setMessage("Mode: " + mode + "\nProvider: " + provider + "\nNexorium DNS-over-HTTPS is separate from Android Private DNS.")
                     .setPositiveButton("OK", null).show()
             }.setNegativeButton("Close", null).show()
     }
@@ -3590,7 +3590,7 @@ window.vxFeedErr=function(){
         val clipboard = prefBool("clipboard_warn", true)
         val password = prefBool("password_warn", true)
         val fingerprint = prefBool("fingerprint_protection", false)
-        val script = "(function(){window.__aetherPrivacyGuards=1;" +
+        val script = "(function(){window.__nexoriumPrivacyGuards=1;" +
             "if(" + clipboard + "){try{if(navigator.clipboard&&navigator.clipboard.readText){const old=navigator.clipboard.readText.bind(navigator.clipboard);navigator.clipboard.readText=()=>confirm('Allow this website to read your clipboard?')?old():Promise.reject(new Error('Denied'));}}catch(e){}}" +
             "if(" + password + "&&location.protocol==='http:'){document.addEventListener('submit',e=>{if(e.target&&e.target.querySelector('input[type=password]')&&!confirm('This page is not secure. Send your password over HTTP?'))e.preventDefault();},true);}" +
             "if(" + fingerprint + "){try{Object.defineProperty(navigator,'hardwareConcurrency',{get:()=>4});Object.defineProperty(navigator,'deviceMemory',{get:()=>4});}catch(e){}}" +
@@ -3649,7 +3649,7 @@ window.vxFeedErr=function(){
 
     private fun captureVideoFrame() {
         if (!prefBool("video_screenshot", true)) { toast("Enable Video screenshot in settings"); return }
-        videoJs("try{var v=document.querySelector('video');if(v){var c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);if(window.AetherVideo)AetherVideo.saveFrame(c.toDataURL('image/png').split(',')[1]);}}catch(e){}")
+        videoJs("try{var v=document.querySelector('video');if(v){var c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);if(window.NexoriumVideo)NexoriumVideo.saveFrame(c.toDataURL('image/png').split(',')[1]);}}catch(e){}")
     }
 
     private fun saveVideoFrame(data: String?) {
@@ -3657,7 +3657,7 @@ window.vxFeedErr=function(){
             if (data.isNullOrBlank()) { toast("Video frame unavailable"); return }
             val bytes = Base64.decode(data, Base64.DEFAULT)
             val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: run { toast("Could not capture frame"); return }
-            MediaStore.Images.Media.insertImage(contentResolver, bitmap, "Aether video screenshot", "Captured in Aether Browser")
+            MediaStore.Images.Media.insertImage(contentResolver, bitmap, "Nexorium video screenshot", "Captured in Nexorium Browser")
             bitmap.recycle()
             toast("Video screenshot saved")
         } catch (_: Exception) { toast("This video does not allow frame capture") }
@@ -3669,7 +3669,7 @@ window.vxFeedErr=function(){
         AlertDialog.Builder(this).setTitle("Video volume boost")
             .setItems(options) { _, which ->
                 val gain = floatArrayOf(1f, 1.5f, 2f)[which]
-                videoJs("try{var v=document.querySelector('video');if(v){if(!v.__aetherGain){var c=new (window.AudioContext||window.webkitAudioContext)();var src=c.createMediaElementSource(v);var g=c.createGain();src.connect(g);g.connect(c.destination);v.__aetherGain=g;v.__aetherAudioContext=c;}v.__aetherGain.gain.value=" + gain + ";v.__aetherAudioContext.resume();}}catch(e){}")
+                videoJs("try{var v=document.querySelector('video');if(v){if(!v.__nexoriumGain){var c=new (window.AudioContext||window.webkitAudioContext)();var src=c.createMediaElementSource(v);var g=c.createGain();src.connect(g);g.connect(c.destination);v.__nexoriumGain=g;v.__nexoriumAudioContext=c;}v.__nexoriumGain.gain.value=" + gain + ";v.__nexoriumAudioContext.resume();}}catch(e){}")
                 if (which > 0) toast("Volume boost may be blocked by protected players")
             }.show()
     }
@@ -3680,7 +3680,7 @@ window.vxFeedErr=function(){
             .setItems(options) { _, which ->
                 val size = arrayOf("16px", "22px", "30px", "24px")[which]
                 val bg = if (which == 3) "rgba(0,0,0,.92)" else "rgba(0,0,0,.68)"
-                videoJs("var id='aether-cue-style';var s=document.getElementById(id)||document.createElement('style');s.id=id;s.textContent='video::cue{font-size:" + size + ";background-color:" + bg + ";color:#fff;text-shadow:none}';document.head.appendChild(s)")
+                videoJs("var id='nexorium-cue-style';var s=document.getElementById(id)||document.createElement('style');s.id=id;s.textContent='video::cue{font-size:" + size + ";background-color:" + bg + ";color:#fff;text-shadow:none}';document.head.appendChild(s)")
             }.show()
     }
 
@@ -3702,7 +3702,7 @@ window.vxFeedErr=function(){
                 val start = a.text.toString().toFloatOrNull()
                 val end = b.text.toString().toFloatOrNull()
                 if (start != null && end != null && end > start) {
-                    videoJs("var v=document.querySelector('video');if(v){if(v.__aetherAB)clearInterval(v.__aetherAB);v.currentTime=" + start + ";v.__aetherAB=setInterval(()=>{if(v.currentTime>=" + end + ")v.currentTime=" + start + "},120)}")
+                    videoJs("var v=document.querySelector('video');if(v){if(v.__nexoriumAB)clearInterval(v.__nexoriumAB);v.currentTime=" + start + ";v.__nexoriumAB=setInterval(()=>{if(v.currentTime>=" + end + ")v.currentTime=" + start + "},120)}")
                 } else toast("Enter valid A and B times")
             }.setNegativeButton("Cancel", null).show()
     }
@@ -3740,7 +3740,7 @@ window.vxFeedErr=function(){
     }
 
     private fun showDownloadFolderDialog() {
-        val folders = arrayOf("Aether", "Movies/Aether", "Documents/Aether", "Pictures/Aether", "Music/Aether")
+        val folders = arrayOf("Nexorium", "Movies/Nexorium", "Documents/Nexorium", "Pictures/Nexorium", "Music/Nexorium")
         val current = folders.indexOf(dlFolder).coerceAtLeast(0)
         AlertDialog.Builder(this).setTitle("Download folder")
             .setSingleChoiceItems(folders, current) { d, which ->
@@ -3814,7 +3814,7 @@ window.vxFeedErr=function(){
             Tool(24, "Clear History", "Delete browsing data") { dismissToolbox(); showClearDialog() },
             Tool(25, "Help & Feedback", "Help, bug reports & suggestions") { dismissToolbox(); showHelp() }
         )
-        populateToolboxPage("Aether Browser", "Quick tools & settings", tools, false)
+        populateToolboxPage("Nexorium Browser", "Quick tools & settings", tools, false)
         val width = minOf(resources.displayMetrics.widthPixels - dp(28), dp(390))
         val height = minOf(resources.displayMetrics.heightPixels - tbH - dp(28), dp(660))
         // A transparent activity-window backdrop handles outside taps with the same close motion.
@@ -4214,7 +4214,7 @@ window.vxFeedErr=function(){
         w.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val u = request.url.toString()
-                if (u.startsWith("aether://")) { handleAether(u); return true }
+                if (u.startsWith("nexorium://")) { handleNexorium(u); return true }
                 if (request.isForMainFrame && prefBool("https_only", false) && request.url.scheme == "http") {
                     view.loadUrl(request.url.buildUpon().scheme("https").build().toString())
                     return true
@@ -4227,7 +4227,7 @@ window.vxFeedErr=function(){
                     val sch = request.url.scheme
                     val host = request.url.host ?: ""
                     val isIp = host.all { it.isDigit() || it == '.' || it == ':' }
-                    if ((sch == "http" || sch == "https") && host.isNotEmpty() && host != "aether.local" && !isIp) {
+                    if ((sch == "http" || sch == "https") && host.isNotEmpty() && host != "nexorium.local" && !isIp) {
                         val trackers = listOf("facebook.net", "connect.facebook.net", "googletagmanager.com", "hotjar.com", "mixpanel.com", "segment.io", "scorecardresearch.com", "quantserve.com", "clarity.ms")
                         if ((adblock && blocked.any { host == it || host.endsWith(".$it") }) || (prefBool("tracker_blocking", true) && trackers.any { host == it || host.endsWith(".$it") }) || (adblock && dohBlocked(host))) {
                             return WebResourceResponse("text/plain", "utf-8", ByteArrayInputStream(ByteArray(0)))
@@ -4273,12 +4273,12 @@ window.vxFeedErr=function(){
                     if (w === tabs.getOrNull(cur)) onWebMediaState(playing, title, hasVideo)
                 }
             }
-        }, "AetherMedia")
+        }, "NexoriumMedia")
         w.addJavascriptInterface(object {
             @JavascriptInterface fun onVideoFound(url: String?) { runOnUiThread { if (w === tabs.getOrNull(cur)) { detectedVideoUrl = url; refreshVideoQuickButton() } } }
             @JavascriptInterface fun saveFrame(data: String?) { runOnUiThread { saveVideoFrame(data) } }
             @JavascriptInterface fun onQueueFound(json: String?) { runOnUiThread { try { mediaQueue.clear(); val a = JSONArray(json ?: "[]"); for (i in 0 until a.length()) mediaQueue.add(a.getString(i)) } catch (_: Exception) {} } }
-        }, "AetherVideo")
+        }, "NexoriumVideo")
 
         w.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, newProgress: Int) {
@@ -4361,11 +4361,11 @@ window.vxFeedErr=function(){
 
     private fun installMediaMonitor(web: WebView) {
         val script = """(function(){
-          if(window.__aetherMediaMonitor)return; window.__aetherMediaMonitor=true;
+          if(window.__nexoriumMediaMonitor)return; window.__nexoriumMediaMonitor=true;
           const collect=root=>{let found=[...root.querySelectorAll('video,audio')];root.querySelectorAll('*').forEach(el=>{if(el.shadowRoot)found=found.concat(collect(el.shadowRoot))});return found};
-          const report=()=>{try{const all=collect(document);const active=all.filter(m=>!m.paused&&!m.ended);const video=active.some(m=>m.tagName==='VIDEO');if(window.AetherMedia)AetherMedia.onMediaState(active.length>0,document.title||location.hostname,video)}catch(e){}};
-          const bind=m=>{if(m.__aetherBound)return;m.__aetherBound=true;['play','playing','pause','ended','emptied','loadedmetadata'].forEach(e=>m.addEventListener(e,report,true));};
-          const videoScan=()=>{try{const vs=collect(document).filter(m=>m.tagName==='VIDEO');const urls=[...new Set(vs.map(v=>v.currentSrc||v.src||'').filter(u=>/^https?:/.test(u)))];if(window.AetherVideo){if(urls.length)AetherVideo.onVideoFound(urls[0]);AetherVideo.onQueueFound(JSON.stringify(urls));}}catch(e){}};
+          const report=()=>{try{const all=collect(document);const active=all.filter(m=>!m.paused&&!m.ended);const video=active.some(m=>m.tagName==='VIDEO');if(window.NexoriumMedia)NexoriumMedia.onMediaState(active.length>0,document.title||location.hostname,video)}catch(e){}};
+          const bind=m=>{if(m.__nexoriumBound)return;m.__nexoriumBound=true;['play','playing','pause','ended','emptied','loadedmetadata'].forEach(e=>m.addEventListener(e,report,true));};
+          const videoScan=()=>{try{const vs=collect(document).filter(m=>m.tagName==='VIDEO');const urls=[...new Set(vs.map(v=>v.currentSrc||v.src||'').filter(u=>/^https?:/.test(u)))];if(window.NexoriumVideo){if(urls.length)NexoriumVideo.onVideoFound(urls[0]);NexoriumVideo.onQueueFound(JSON.stringify(urls));}}catch(e){}};
           const scan=()=>{collect(document).forEach(bind);report();if(true)videoScan()};
           new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true});document.addEventListener('visibilitychange',report,true);scan();setInterval(scan,1200);
         })();""";
