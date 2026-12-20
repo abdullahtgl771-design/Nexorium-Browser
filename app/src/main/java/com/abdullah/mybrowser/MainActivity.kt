@@ -4346,7 +4346,13 @@ window.vxFeedErr=function(){
                 }
                 popup.menu.add("Close all tabs").setOnMenuItemClickListener {
                     val dialog = AlertDialog.Builder(this@MainActivity)
-                        .setTitle("Close all tabs?")
+                        .setCustomTitle(TextView(this@MainActivity).apply {
+                            text = "Close all tabs?"
+                            textSize = 20f
+                            setTypeface(typeface, android.graphics.Typeface.BOLD)
+                            setTextColor(Color.WHITE)
+                            setPadding(dp(24), dp(18), dp(24), dp(4))
+                        })
                         .setMessage("All open tabs will be closed.")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Close all") { _, _ ->
@@ -4368,8 +4374,6 @@ window.vxFeedErr=function(){
                                 setColor(Color.rgb(62, 62, 62))
                             }
                         )
-                        dialog.findViewById<TextView>(android.R.id.alertTitle)
-                            ?.setTextColor(Color.WHITE)
                         dialog.findViewById<TextView>(android.R.id.message)
                             ?.setTextColor(Color.WHITE)
                         dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(Color.WHITE)
