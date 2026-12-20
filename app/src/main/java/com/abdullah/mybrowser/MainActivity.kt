@@ -1193,8 +1193,13 @@ class MainActivity : Activity() {
         t2.text = dlSubtitle(d, st, fmt, 0L)
         t2.textSize = 12f
         t2.setTextColor(cGray)
-        t2.maxLines = 1
+        // Keep the complete live status visible; allow it to wrap instead of truncating with "..."
+        t2.isSingleLine = false
+        t2.maxLines = 2
         t2.ellipsize = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            t2.breakStrategy = android.text.Layout.BREAK_STRATEGY_SIMPLE
+        }
         val pb = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
         pb.max = 100
         pb.progressTintList = ColorStateList.valueOf(cAccent)
