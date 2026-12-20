@@ -997,7 +997,13 @@ class MainActivity : Activity() {
             else -> {
                 val totalTxt = if (st[2] > 0) Formatter.formatFileSize(this, st[2]) else "?"
                 val spTxt = if (speed > 0L) "  |  " + Formatter.formatFileSize(this, speed) + "/s" else ""
-                "Downloading " + dlPct(st) + "%  |  " + Formatter.formatFileSize(this, st[1]) + " of " + totalTxt + spTxt
+                val remaining = if (speed > 0L && st[2] > st[1]) {
+                    val seconds = ((st[2] - st[1]) / speed).coerceAtLeast(1L)
+                    val eta = if (seconds >= 3600L) "${seconds / 3600}h ${(seconds % 3600) / 60}m"
+                        else if (seconds >= 60L) "${seconds / 60}m ${seconds % 60}s" else "${seconds}s"
+                    "  |  $eta left"
+                } else ""
+                "Downloading " + dlPct(st) + "%  |  " + Formatter.formatFileSize(this, st[1]) + " of " + totalTxt + spTxt + remaining
             }
         }
     }
@@ -1086,6 +1092,49 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun showDownloadActions(d: DownloadItem, onChange: () -> Unit) {
+        val st = if (d.id >= 0) queryDl(d.id) else null
+        val status = st?.getOrNull(0)?.toInt() ?: -1
+        val running = status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PENDING ||
+            status == DownloadManager.STATUS_PAUSED
+        val completed = status == DownloadManager.STATUS_SUCCESSFUL
+        val actions = when {
+            running -> arrayOf("Cancel download", "Copy link", "Share link")
+            completed -> arrayOf("Open file", "Copy link", "Share link", "Remove from list")
+            else -> arrayOf("Retry download", "Copy link", "Share link", "Remove from list")
+        }
+        AlertDialog.Builder(this)
+            .setTitle(d.name)
+            .setItems(actions) { _, which ->
+                when (actions[which]) {
+                    "Cancel download" -> {
+                        if (d.id >= 0) (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).remove(d.id)
+                        downloadHist.remove(d)
+                        saveDownloads()
+                        onChange()
+                    }
+                    "Retry download" -> {
+                        enqueueDownload(d.url, null, null, uniqueDownloadName(d.name))
+                        onChange()
+                    }
+                    "Open file" -> openDownloaded(d)
+                    "Copy link" -> {
+                        val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("Download URL", d.url))
+                        toast("Link copied")
+                    }
+                    "Share link" -> shareText(d.url)
+                    "Remove from list" -> {
+                        downloadHist.remove(d)
+                        saveDownloads()
+                        onChange()
+                    }
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
     private fun dlRow(
         d: DownloadItem,
         st: LongArray?,
@@ -1146,6 +1195,10 @@ class MainActivity : Activity() {
         row.addView(col, lp(0, wc, 1f))
         row.addView(del, lp(dp(40), dp(40)))
         row.setOnClickListener { openDownloaded(d) }
+        row.setOnLongClickListener {
+            showDownloadActions(d, onChange)
+            true
+        }
         pressAnim(row)
 
         if (d.id >= 0) rows[d.id] = DlRow(pb, t2)
