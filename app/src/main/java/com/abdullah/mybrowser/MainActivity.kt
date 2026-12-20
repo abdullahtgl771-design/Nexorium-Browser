@@ -1940,7 +1940,6 @@ class MainActivity : Activity() {
                 prefs.edit().putInt("custom_accent_color", colors[which].second).apply()
                 applyAccentColor()
                 dialog.dismiss()
-                showAccentColorDialog()
             }
             .setNeutralButton("Reset") { _, _ ->
                 prefs.edit().remove("custom_accent_color").apply()
@@ -3269,6 +3268,7 @@ class MainActivity : Activity() {
         val homeBgMime = if (useBuiltInHomeBg) "image/svg+xml" else "image/jpeg"
         val discoverDisplay = if (prefs.getBoolean("discover_enabled", true)) "block" else "none"
         val homeBlurPx = (prefs.getInt("home_blur_intensity", 40).coerceIn(0, 100) * 0.48f).toInt()
+        val homeAccent = String.format(Locale.ROOT, "#%06X", 0xFFFFFF and cAccent)
         val feedLangLabel = if (feedIdx == 0) "ENG" else "BAN"
         val searchWidgetStyle = prefs.getString("search_widget_style", "glass") ?: "glass"
         val searchVoice = prefs.getBoolean("search_widget_voice", true)
@@ -3285,7 +3285,7 @@ class MainActivity : Activity() {
 body{font-family:sans-serif;color:var(--text);background:var(--bg);min-height:100vh;overflow-x:hidden}
 
 
-:root{--bg:#07070c;--text:#fff;--muted:#a9a9c4;--surface:rgba(255,255,255,.08);--border:rgba(255,255,255,.15);--accent:#9a86ff;--accent2:#b18cff;--divider:rgba(255,255,255,.08)}
+:root{--bg:#07070c;--text:#fff;--muted:#a9a9c4;--surface:rgba(255,255,255,.08);--border:rgba(255,255,255,.15);--accent:$homeAccent;--accent2:$homeAccent;--divider:rgba(255,255,255,.08)}
 body[data-theme="light"]{--bg:#f6f5fa;--text:#191625;--muted:#393642;--surface:rgba(255,255,255,.78);--border:rgba(35,30,55,.14);--accent:#45434b;--accent2:#625f68;--divider:rgba(35,30,55,.12)}
 body[data-theme="oled"]{--bg:#000;--text:#f6f4ff;--muted:#bcbcc7;--surface:#101014;--border:rgba(255,255,255,.13);--accent:#bcbcc7;--accent2:#e0e0e6;--divider:rgba(255,255,255,.1)}
 body[data-theme="light"] .waves,body[data-theme="oled"] .waves,body.has-home-bg .waves{display:none}
