@@ -2206,7 +2206,9 @@ class MainActivity : Activity() {
     }
 
     private fun openOverlay(v: View, anchor: View? = null, startScale: Float = if (anchor != null) 0.14f else 0.96f) {
-        // Never replace an overlay while its previous open/close transition is still on screen.
+        // Animate the full-screen overlay layer, never the page content itself.
+        // Scaling a complex page (WebViews, previews, text) caused it to appear as a
+        // detached miniature while the browser underneath remained visible.
         if (overlay.visibility == View.VISIBLE) return
         overlayClosing = false
         overlayCloseDown = false
@@ -2215,27 +2217,32 @@ class MainActivity : Activity() {
         overlayStartScale = startScale
         overlayMotion?.cancel()
         overlayMotion = null
+        overlay.animate().cancel()
+        overlay.scaleX = 1f
+        overlay.scaleY = 1f
+        overlay.alpha = 1f
+        overlay.translationX = 0f
+        overlay.translationY = 0f
         overlay.removeAllViews()
         overlay.addView(v, FrameLayout.LayoutParams(mp, mp))
         overlay.visibility = View.VISIBLE
         animateBackdropBlur(true)
-        v.post {
-            // A posted start can run after a fast close or another navigation action.
+        overlay.post {
             if (gen != overlayGen || overlay.getChildAt(0) !== v || overlay.visibility != View.VISIBLE) return@post
-            val pivot = overlayPivotFor(anchor, v)
-            v.pivotX = pivot.first; v.pivotY = pivot.second
-            v.scaleX = startScale
-            v.scaleY = startScale
-            v.alpha = if (anchor != null) 0.22f else 0f
-            v.translationX = 0f
-            v.translationY = if (anchor != null) dp(7).toFloat() else dp(10).toFloat()
-            runParallelOverlayAnimation(v, true, anchor != null, startScale) {
+            val pivot = overlayPivotFor(anchor, overlay)
+            overlay.pivotX = pivot.first; overlay.pivotY = pivot.second
+            overlay.scaleX = startScale
+            overlay.scaleY = startScale
+            overlay.alpha = if (anchor != null) 0.22f else 0f
+            overlay.translationX = 0f
+            overlay.translationY = if (anchor != null) dp(7).toFloat() else dp(10).toFloat()
+            runParallelOverlayAnimation(overlay, true, anchor != null, startScale) {
                 if (gen == overlayGen && overlay.getChildAt(0) === v) {
-                    v.scaleX = 1f
-                    v.scaleY = 1f
-                    v.alpha = 1f
-                    v.translationX = 0f
-                    v.translationY = 0f
+                    overlay.scaleX = 1f
+                    overlay.scaleY = 1f
+                    overlay.alpha = 1f
+                    overlay.translationX = 0f
+                    overlay.translationY = 0f
                 }
             }
         }
@@ -2261,13 +2268,18 @@ class MainActivity : Activity() {
             return
         }
         val anchor = overlayAnchor
-        val pivot = overlayPivotFor(anchor, child)
-        child.pivotX = pivot.first; child.pivotY = pivot.second
+        val pivot = overlayPivotFor(anchor, overlay)
+        overlay.pivotX = pivot.first; overlay.pivotY = pivot.second
         animateBackdropBlur(false)
         val finishClose = {
             if (gen == overlayGen) {
                 overlay.visibility = View.GONE
                 overlay.removeAllViews()
+                overlay.scaleX = 1f
+                overlay.scaleY = 1f
+                overlay.alpha = 1f
+                overlay.translationX = 0f
+                overlay.translationY = 0f
                 overlayAnchor = null
                 overlayCloseDown = false
                 overlayClosing = false
@@ -2280,12 +2292,12 @@ class MainActivity : Activity() {
         }
         if (overlayCloseDown) {
             overlayMotion?.cancel()
-            child.animate().cancel()
-            child.animate().alpha(0f).translationY(dp(34).toFloat())
+            overlay.animate().cancel()
+            overlay.animate().alpha(0f).translationY(dp(34).toFloat())
                 .setDuration(240L).setInterpolator(AccelerateInterpolator(1.15f))
                 .withEndAction { finishClose() }.start()
         } else {
-            runParallelOverlayAnimation(child, false, anchor != null, overlayStartScale) { finishClose() }
+            runParallelOverlayAnimation(overlay, false, anchor != null, overlayStartScale) { finishClose() }
         }
     }
 
