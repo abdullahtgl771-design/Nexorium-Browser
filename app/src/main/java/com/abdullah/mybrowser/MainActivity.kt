@@ -2761,7 +2761,12 @@ class MainActivity : Activity() {
     private fun homeHtml(): String {
         val greetDiv = if (showGreeting) "<div id=\"clock\" class=\"a2\"></div>" else ""
         val shortcutData = JSONObject.quote(homeShortcuts().toString())
-        val homeBg = prefs.getString("home_bg_data", null) ?: ""
+        val customHomeBg = prefs.getString("home_bg_data", null).orEmpty()
+        val useBuiltInHomeBg = customHomeBg.isBlank() && themeMode == "purple"
+        val homeBg = if (customHomeBg.isNotBlank()) customHomeBg else if (useBuiltInHomeBg) {
+            try { Base64.encodeToString(assets.open("homepage_dark_bg.svg").use { it.readBytes() }, Base64.NO_WRAP) } catch (_: Exception) { "" }
+        } else ""
+        val homeBgMime = if (useBuiltInHomeBg) "image/svg+xml" else "image/jpeg"
         val discoverDisplay = if (prefs.getBoolean("discover_enabled", true)) "block" else "none"
         val searchWidgetStyle = prefs.getString("search_widget_style", "glass") ?: "glass"
         val searchVoice = prefs.getBoolean("search_widget_voice", true)
@@ -2857,7 +2862,7 @@ body[data-theme="light"] #discoverCard .it{background:rgba(255,255,255,.18)}
 <path d="M-20,745 C130,700 250,790 420,730 L420,820 L-20,820 Z" fill="url(#g2)"/>
 </svg>
 <div class="wrap">
-<div class="logo a1">AETHE<span>R</span></div>
+<div class="logo a1">NEXO<span>RIUM</span></div>
 <div class="ul a1"></div>
 $greetDiv
 <div class="sb $searchWidgetStyle a3" onclick="location.href='nexorium://search'">
@@ -2881,7 +2886,7 @@ $greetDiv
 <script>
 window.vxSetTheme=function(t){document.body.setAttribute('data-theme',t||'purple');};
 window.vxSetDiscover=function(on){var d=document.getElementById('discoverCard');if(d)d.style.display=on?'block':'none';};
-(function(){var arr=[];try{arr=JSON.parse($shortcutData);}catch(e){}var grid=document.getElementById('shortcuts');arr.forEach(function(x){var a=document.createElement('a');a.className='sc';a.href=x.url;var i=document.createElement('i');i.className='glass';var im=document.createElement('img');im.className='shortcut-icon';try{im.src='https://www.google.com/s2/favicons?domain='+encodeURIComponent(new URL(x.url).hostname)+'&sz=128';}catch(e){}var fb=document.createElement('span');fb.className='shortcut-fallback';fb.textContent=(x.name||'?').charAt(0).toUpperCase();im.onerror=function(){im.replaceWith(fb);};i.appendChild(im);a.appendChild(i);var t=document.createElement('span');t.textContent=x.name;a.appendChild(t);grid.appendChild(a);});if('$homeBg'.length>0){document.body.classList.add('has-home-bg');document.body.style.setProperty('--home-bg','url("data:image/jpeg;base64,$homeBg")');}})();
+(function(){var arr=[];try{arr=JSON.parse($shortcutData);}catch(e){}var grid=document.getElementById('shortcuts');arr.forEach(function(x){var a=document.createElement('a');a.className='sc';a.href=x.url;var i=document.createElement('i');i.className='glass';var im=document.createElement('img');im.className='shortcut-icon';try{im.src='https://www.google.com/s2/favicons?domain='+encodeURIComponent(new URL(x.url).hostname)+'&sz=128';}catch(e){}var fb=document.createElement('span');fb.className='shortcut-fallback';fb.textContent=(x.name||'?').charAt(0).toUpperCase();im.onerror=function(){im.replaceWith(fb);};i.appendChild(im);a.appendChild(i);var t=document.createElement('span');t.textContent=x.name;a.appendChild(t);grid.appendChild(a);});if('$homeBg'.length>0){document.body.classList.add('has-home-bg');document.body.style.setProperty('--home-bg','url("data:$homeBgMime;base64,$homeBg")');}})();
 function greet(h){
   if(h>=5&&h<12) return 'Good morning';
   if(h>=12&&h<17) return 'Good afternoon';
@@ -3292,87 +3297,190 @@ window.vxFeedErr=function(){
     }
 
     private fun showSearchWidgetSettings() {
-        val selected = when (prefs.getString("search_widget_style", "glass")) {
+        val values = arrayOf("glass", "solid", "minimal")
+        val names = arrayOf("Glass", "Solid", "Minimal")
+        val descriptions = arrayOf(
+            "Frosted surface with a soft blur",
+            "A clear, solid surface",
+            "Minimal and distraction-free"
+        )
+        var selected = when (prefs.getString("search_widget_style", "glass")) {
             "solid" -> 1
             "minimal" -> 2
             else -> 0
         }
-        val values = arrayOf("glass", "solid", "minimal")
-        val names = arrayOf("Glass", "Solid", "Minimal")
-        val descriptions = arrayOf("Soft blur with a translucent surface", "Clear filled surface with stronger contrast", "Clean and lightweight")
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(6), dp(18), dp(8))
+            setPadding(dp(18), dp(8), dp(18), dp(14))
         }
         root.addView(TextView(this).apply {
-            text = "Match your Nexorium homepage with a search bar style."
+            text = "Choose how the homepage search bar looks."
             textSize = 12.5f
             setTextColor(cGray)
-            setPadding(dp(2), 0, dp(2), dp(12))
+            setPadding(dp(2), 0, dp(2), dp(14))
         })
+
         val preview = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(12), dp(12), dp(12))
+            setPadding(dp(14), dp(10), dp(10), dp(10))
         }
-        val previewBg = glass(18, 0x45, 0x25)
-        preview.background = previewBg
         val previewText = TextView(this).apply {
             text = "Search the web..."
             textSize = 14f
             setTextColor(cGray)
         }
-        preview.addView(previewText, lp(0, dp(34), 1f))
-        preview.addView(TextView(this).apply { text = "🎙"; textSize = 18f; gravity = Gravity.CENTER }, lp(dp(34), dp(34)))
-        preview.addView(TextView(this).apply { text = "⌕"; textSize = 24f; gravity = Gravity.CENTER; setTextColor(cAccent) }, lp(dp(34), dp(34)))
+        preview.addView(previewText, lp(0, dp(42), 1f))
+        val mic = IconView(this, 5).apply { tint = cGray; ratio = 0.55f; isClickable = false }
+        val search = IconView(this, 6).apply { tint = cAccent; ratio = 0.55f; isClickable = false }
+        preview.addView(mic, lp(dp(38), dp(38)))
+        preview.addView(search, lp(dp(38), dp(38)))
         root.addView(preview, lp(mp, wc))
-        val dialog = AlertDialog.Builder(this).setTitle("Search Bar Widget").setView(root)
-            .setNegativeButton("Close", null).create()
+
+        root.addView(TextView(this).apply {
+            text = "STYLE"
+            textSize = 10.5f
+            letterSpacing = 1.2f
+            setTextColor(cGray)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(3), dp(18), 0, dp(7))
+        })
+
+        val rows = ArrayList<LinearLayout>()
+        val markers = ArrayList<TextView>()
+        fun updatePreview() {
+            preview.background = when (values[selected]) {
+                "solid" -> GradientDrawable().apply {
+                    setColor(if (themeMode == "light") Color.rgb(255,255,255) else if (themeMode == "oled") Color.rgb(24,24,28) else Color.rgb(55,49,69))
+                    cornerRadius = dp(18).toFloat()
+                    setStroke(dp(1), if (themeMode == "light") Color.argb(0x35,35,30,55) else Color.argb(0x38,255,255,255))
+                }
+                "minimal" -> GradientDrawable().apply {
+                    setColor(Color.TRANSPARENT)
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), if (themeMode == "light") Color.argb(0x28,35,30,55) else Color.argb(0x22,255,255,255))
+                }
+                else -> glass(18, 0x45, 0x25)
+            }
+            for (i in markers.indices) {
+                markers[i].text = if (selected == i) "✓" else ""
+                markers[i].setTextColor(if (selected == i) cAccent else cGray)
+                rows[i].background = GradientDrawable().apply {
+                    val accentFill = Color.argb(0x22, Color.red(cAccent), Color.green(cAccent), Color.blue(cAccent))
+                    setColor(if (selected == i) accentFill else if (themeMode == "light") Color.argb(0x35,255,255,255) else Color.argb(0x16,255,255,255))
+                    cornerRadius = dp(15).toFloat()
+                    setStroke(dp(1), if (selected == i) Color.argb(0x75, Color.red(cAccent), Color.green(cAccent), Color.blue(cAccent)) else if (themeMode == "light") Color.argb(0x25,35,30,55) else Color.argb(0x20,255,255,255))
+                }
+            }
+        }
+
         for (i in names.indices) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12), dp(10), dp(12), dp(10))
-                background = glass(16, 0x30, 0x16)
+                setPadding(dp(13), dp(10), dp(13), dp(10))
             }
-            val radio = TextView(this).apply {
-                text = if (selected == i) "●" else "○"
-                textSize = 19f
-                setTextColor(cAccent)
+            val marker = TextView(this).apply {
+                textSize = 18f
                 gravity = Gravity.CENTER
+                typeface = Typeface.DEFAULT_BOLD
             }
-            row.addView(radio, lp(dp(30), dp(34)))
-            val labels = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), 0, 0, 0) }
-            labels.addView(TextView(this).apply { text = names[i]; textSize = 14f; setTextColor(cText); typeface = Typeface.DEFAULT_BOLD })
-            labels.addView(TextView(this).apply { text = descriptions[i]; textSize = 11f; setTextColor(cGray) })
+            markers.add(marker)
+            row.addView(marker, lp(dp(30), dp(36)))
+            val labels = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(8), 0, 0, 0)
+            }
+            labels.addView(TextView(this).apply {
+                text = names[i]
+                textSize = 14f
+                setTextColor(cText)
+                typeface = Typeface.DEFAULT_BOLD
+            })
+            labels.addView(TextView(this).apply {
+                text = descriptions[i]
+                textSize = 11f
+                setTextColor(cGray)
+                setPadding(0, dp(2), 0, 0)
+            })
             row.addView(labels, lp(0, wc, 1f))
-            val p = lp(mp, wc).apply { setMargins(0, dp(5), 0, dp(5)) }
-            root.addView(row, p)
+            rows.add(row)
+            root.addView(row, lp(mp, wc).apply { setMargins(0, dp(4), 0, dp(4)) })
             pressAnim(row)
             row.setOnClickListener {
+                selected = i
                 prefs.edit().putString("search_widget_style", values[i]).apply()
+                updatePreview()
                 refreshHomeIfVisible()
-                dialog.dismiss()
             }
         }
-        val voice = Switch(this).apply {
-            text = "Voice search button"
-            setTextColor(cText)
-            isChecked = prefs.getBoolean("search_widget_voice", true)
-            setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("search_widget_voice", checked).apply(); refreshHomeIfVisible() }
+
+        root.addView(TextView(this).apply {
+            text = "SEARCH BUTTONS"
+            textSize = 10.5f
+            letterSpacing = 1.2f
+            setTextColor(cGray)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(3), dp(18), 0, dp(6))
+        })
+        fun addSwitchRow(title: String, subtitle: String, key: String, defaultValue: Boolean) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(13), dp(8), dp(10), dp(8))
+                background = GradientDrawable().apply {
+                    setColor(if (themeMode == "light") Color.argb(0x45,255,255,255) else Color.argb(0x16,255,255,255))
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), if (themeMode == "light") Color.argb(0x25,35,30,55) else Color.argb(0x20,255,255,255))
+                }
+            }
+            val labels = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(2), dp(8), dp(2))
+            }
+            labels.addView(TextView(this).apply { text = title; textSize = 13f; setTextColor(cText); typeface = Typeface.DEFAULT_BOLD })
+            labels.addView(TextView(this).apply { text = subtitle; textSize = 10.5f; setTextColor(cGray); setPadding(0, dp(2), 0, 0) })
+            row.addView(labels, lp(0, wc, 1f))
+            val toggle = Switch(this).apply {
+                isChecked = prefs.getBoolean(key, defaultValue)
+                setOnCheckedChangeListener { _, checked ->
+                    prefs.edit().putBoolean(key, checked).apply()
+                    refreshHomeIfVisible()
+                }
+            }
+            row.addView(toggle, lp(wc, dp(48)))
+            root.addView(row, lp(mp, wc).apply { setMargins(0, dp(4), 0, dp(4)) })
         }
-        val lens = Switch(this).apply {
-            text = "Google Lens button"
-            setTextColor(cText)
-            isChecked = prefs.getBoolean("search_widget_lens", true)
-            setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("search_widget_lens", checked).apply(); refreshHomeIfVisible() }
+        addSwitchRow("Voice search", "Show the microphone button", "search_widget_voice", true)
+        addSwitchRow("Google Lens", "Show the Lens button", "search_widget_lens", true)
+        updatePreview()
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = false
+            isVerticalScrollBarEnabled = false
+            addView(root)
         }
-        root.addView(voice)
-        root.addView(lens)
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Search Bar Widget")
+            .setView(scroll)
+            .setNegativeButton("Close", null)
+            .create()
         dialog.show()
+        val dialogFill = when (themeMode) {
+            "light" -> Color.rgb(248, 247, 251)
+            "oled" -> Color.rgb(18, 18, 22)
+            else -> Color.rgb(37, 33, 48)
+        }
+        dialog.window?.setBackgroundDrawable(GradientDrawable().apply {
+            setColor(dialogFill)
+            cornerRadius = dp(22).toFloat()
+            setStroke(dp(1), if (themeMode == "light") Color.argb(0x35, 35, 30, 55) else Color.argb(0x35, 255, 255, 255))
+        })
+        dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels - dp(36), dp(420)), dp(620))
     }
 
-    private fun showSearchWidgetButtons() {
+        private fun showSearchWidgetButtons() {
         showSearchWidgetSettings()
     }
 
@@ -3776,6 +3884,180 @@ window.vxFeedErr=function(){
         menuBtn.visibility = if (prefBool("toolbar_menu", true)) View.VISIBLE else View.GONE
     }
 
+    private fun showAboutNexorium() {
+        val previousKey = toolboxCurrentPageKey
+        val previousPage = toolboxCurrentPage
+        if (previousKey != null && previousPage != null && previousKey != "About Nexorium") {
+            toolboxBackStack.addLast(previousKey to previousPage)
+        }
+        toolboxCurrentPageKey = "About Nexorium"
+        toolboxCurrentPage = { renderAboutNexorium() }
+        toolboxCurrentPage?.invoke()
+    }
+
+    private fun renderAboutNexorium() {
+        val col = toolboxContent ?: return
+        col.removeAllViews()
+
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(2), dp(2), dp(12))
+        }
+        val back = IconView(this, 0).apply {
+            tint = cGray
+            setOnClickListener { navigateToolboxBack() }
+        }
+        head.addView(back, lp(dp(40), dp(42)))
+        val heading = TextView(this).apply {
+            text = "About Nexorium"
+            textSize = 18f
+            setTextColor(cText)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(10), 0, 0, 0)
+        }
+        head.addView(heading, lp(0, wc, 1f))
+        val close = IconView(this, 7).apply {
+            tint = cGray
+            setOnClickListener { dismissToolbox(true) }
+        }
+        head.addView(close, lp(dp(38), dp(40)))
+        col.addView(head)
+
+        val hero = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(14), dp(8), dp(22))
+        }
+        val logoId = resources.getIdentifier("logo", "drawable", packageName)
+        if (logoId != 0) {
+            val logo = ImageView(this).apply {
+                setImageResource(logoId)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "Nexorium Browser"
+            }
+            hero.addView(logo, lp(dp(112), dp(112)))
+        }
+        val appName = TextView(this).apply {
+            text = "Nexorium Browser"
+            textSize = 21f
+            setTextColor(cText)
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, dp(4))
+        }
+        hero.addView(appName)
+        val versionText = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "Unknown"
+        } catch (_: Exception) {
+            "Unknown"
+        }
+        val version = TextView(this).apply {
+            text = versionText
+            textSize = 12f
+            setTextColor(cGray)
+            gravity = Gravity.CENTER
+        }
+        hero.addView(version)
+        col.addView(hero, lp(mp, wc))
+
+        val items = listOf(
+            Tool(14, "Operating system", "Android version and device information") { showOperatingSystemInfo() },
+            Tool(25, "Legal information", "Important legal notices") { showLegalInformation() },
+            Tool(10, "Privacy policy", "How Nexorium Browser handles your privacy") { showPrivacyPolicyPage() }
+        )
+        for (item in items) {
+            val row = tile(item, true)
+            val params = lp(mp, wc)
+            params.setMargins(0, dp(4), 0, dp(4))
+            col.addView(row, params)
+        }
+        toolboxContent?.post { toolboxPopup?.contentView?.requestLayout() }
+    }
+
+    private fun addAboutInfoCard(title: String, message: String) {
+        val col = toolboxContent ?: return
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = glass(18, 0x36, 0x20)
+        }
+        val heading = TextView(this).apply {
+            text = title
+            textSize = 14f
+            setTextColor(cAccent)
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val body = TextView(this).apply {
+            text = message
+            textSize = 13f
+            setTextColor(cText)
+            setLineSpacing(dp(3).toFloat(), 1f)
+            setPadding(0, dp(7), 0, 0)
+        }
+        card.addView(heading)
+        card.addView(body)
+        val params = lp(mp, wc)
+        params.setMargins(0, dp(5), 0, dp(5))
+        col.addView(card, params)
+    }
+
+    private fun showOperatingSystemInfo() {
+        showToolboxSubpage("Operating system", "Android and device information", emptyList())
+        addAboutInfoCard("Operating system", "Android " + (Build.VERSION.RELEASE ?: "Unknown"))
+        addAboutInfoCard("Android version", Build.VERSION.RELEASE ?: "Unknown")
+        addAboutInfoCard("API level", Build.VERSION.SDK_INT.toString())
+        addAboutInfoCard("Security patch", if (Build.VERSION.SDK_INT >= 23) Build.VERSION.SECURITY_PATCH else "Unavailable")
+        addAboutInfoCard(
+            "Device",
+            Build.MANUFACTURER.orEmpty().replaceFirstChar { it.uppercase(Locale.ROOT) } + " " + (Build.MODEL ?: "Unknown")
+        )
+        addAboutInfoCard("Build", Build.DISPLAY ?: "Unknown")
+        toolboxContent?.post { toolboxPopup?.contentView?.requestLayout() }
+    }
+
+    private fun showLegalInformation() {
+        showToolboxSubpage("Legal information", "Notices and terms", emptyList())
+        addAboutInfoCard(
+            "About Nexorium Browser",
+            "Nexorium Browser is a web browser provided for general browsing and access to online services."
+        )
+        addAboutInfoCard(
+            "Third-party content",
+            "Websites, services, trademarks, logos, and content accessed through Nexorium Browser belong to their respective owners. Nexorium Browser does not own or control third-party websites or their content."
+        )
+        addAboutInfoCard(
+            "Your responsibility",
+            "You are responsible for complying with applicable laws and the terms and policies of the websites and services you use."
+        )
+        toolboxContent?.post { toolboxPopup?.contentView?.requestLayout() }
+    }
+
+    private fun showPrivacyPolicyPage() {
+        showToolboxSubpage("Privacy policy", "Nexorium Browser privacy information", emptyList())
+        val col = toolboxContent ?: return
+        val web = WebView(this).apply {
+            setBackgroundColor(cBg)
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String) {
+                    val bg = String.format(Locale.US, "#%06X", 0xFFFFFF and cBg)
+                    val fg = String.format(Locale.US, "#%06X", 0xFFFFFF and cText)
+                    val accent = String.format(Locale.US, "#%06X", 0xFFFFFF and cAccent)
+                    val css = "html,body{background:$bg!important;color:$fg!important}body{padding:16px!important;box-sizing:border-box}body,body *{color:$fg!important}a,a *{color:$accent!important}section,article,main,header,footer,div{background-color:transparent!important}img{max-width:100%!important;height:auto!important}"
+                    val script = "var s=document.getElementById('aether-theme-style');if(!s){s=document.createElement('style');s.id='aether-theme-style';document.head.appendChild(s)}s.textContent=" + JSONObject.quote(css)
+                    view.evaluateJavascript(script, null)
+                }
+            }
+        }
+        col.addView(web, lp(mp, dp(500)))
+        web.loadUrl("https://nexorium-admin-abdullah-hossain.vercel.app/privacy-policy.html")
+        toolboxContent?.post { toolboxPopup?.contentView?.requestLayout() }
+    }
+
     private fun showToolbox() {
         dismissToolbox()
         val panel = ScrollView(this)
@@ -3813,6 +4095,7 @@ window.vxFeedErr=function(){
             Tool(23, "History", "Websites and searches") { dismissToolbox(); showHistory(false) },
             Tool(24, "Clear History", "Delete browsing data") { dismissToolbox(); showClearDialog() },
             Tool(25, "Help & Feedback", "Help, bug reports & suggestions") { dismissToolbox(); showHelp() }
+            Tool(38, "About Nexorium", "App information, legal & privacy") { showAboutNexorium() }
         )
         populateToolboxPage("Nexorium Browser", "Quick tools & settings", tools, false)
         val width = minOf(resources.displayMetrics.widthPixels - dp(28), dp(390))
@@ -3904,7 +4187,14 @@ window.vxFeedErr=function(){
     }
 
     private fun showToolboxSubpage(title: String, subtitle: String, tools: List<Tool>) {
-        populateToolboxPage(title, subtitle, tools, true)
+        val previousKey = toolboxCurrentPageKey
+        val previousPage = toolboxCurrentPage
+        if (previousKey != null && previousPage != null && previousKey != title) {
+            toolboxBackStack.addLast(previousKey to previousPage)
+        }
+        toolboxCurrentPageKey = title
+        toolboxCurrentPage = { populateToolboxPage(title, subtitle, tools, true) }
+        toolboxCurrentPage?.invoke()
         toolboxContent?.post { toolboxPopup?.contentView?.requestLayout() }
     }
 
@@ -3912,9 +4202,25 @@ window.vxFeedErr=function(){
         val card = LinearLayout(this); card.orientation = LinearLayout.HORIZONTAL
         card.gravity = Gravity.CENTER_VERTICAL
         card.setPadding(dp(12), dp(10), dp(10), dp(10))
-        card.background = glass(18, 0x36, 0x20)
+        val tileFill = when (themeMode) {
+            "light" -> Color.rgb(255, 255, 255)
+            "oled" -> Color.rgb(29, 29, 33)
+            else -> Color.rgb(57, 52, 68)
+        }
+        val tileStroke = if (themeMode == "light") Color.argb(0x28, 35, 30, 55)
+            else Color.argb(0x24, 255, 255, 255)
+        card.background = GradientDrawable().apply {
+            setColor(tileFill)
+            cornerRadius = dp(20).toFloat()
+            setStroke(dp(1), tileStroke)
+        }
+        card.elevation = 0f
         val iconBg = FrameLayout(this)
-        iconBg.background = glass(14, 0x40, 0x28)
+        iconBg.background = GradientDrawable().apply {
+            val iconTint = Color.argb(0x20, Color.red(cAccent), Color.green(cAccent), Color.blue(cAccent))
+            setColor(if (themeMode == "light") Color.rgb(241, 239, 247) else iconTint)
+            cornerRadius = dp(12).toFloat()
+        }
         val ic = IconView(this, tool.kind); ic.tint = cAccent; ic.ratio = 0.58f; ic.isClickable = false
         iconBg.addView(ic, FrameLayout.LayoutParams(mp, mp))
         val texts = LinearLayout(this); texts.orientation = LinearLayout.VERTICAL
