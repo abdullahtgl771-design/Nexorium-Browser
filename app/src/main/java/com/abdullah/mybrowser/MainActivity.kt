@@ -2236,7 +2236,11 @@ class MainActivity : Activity() {
         overlayMotion?.cancel()
         overlayMotion = null
         overlay.animate().cancel()
+        // Keep the browser page from showing through the transparent overview
+        // while the snapshot travels. The overlay gets an opaque theme-matched
+        // backing first; the actual tab grid fades in above it.
         page.alpha = if (bitmap != null) 0f else 1f
+        overlay.setBackgroundColor(if (themeMode == "light") Color.parseColor("#F1F1F1") else Color.parseColor("#121212"))
         overlay.alpha = 1f
         overlay.scaleX = 1f
         overlay.scaleY = 1f
@@ -2254,6 +2258,8 @@ class MainActivity : Activity() {
                 page.animate().alpha(1f).setDuration(180L).start()
                 return@post
             }
+            page.animate().alpha(1f).setDuration(360L)
+                .setInterpolator(DecelerateInterpolator(1.5f)).start()
             val start = locationInOverlay(container)
             val end = locationInOverlay(target)
             val image = ImageView(this).apply {
@@ -2301,6 +2307,7 @@ class MainActivity : Activity() {
                 if (gen != overlayGen) return@withEndAction
                 overlay.visibility = View.GONE
                 overlay.removeAllViews()
+                overlay.setBackgroundColor(Color.TRANSPARENT)
                 overlay.alpha = 1f
                 overlay.scaleX = 1f
                 overlay.scaleY = 1f
@@ -4766,6 +4773,7 @@ window.vxFeedErr=function(){
         if (gen != overlayGen) return
         overlay.visibility = View.GONE
         overlay.removeAllViews()
+        overlay.setBackgroundColor(Color.TRANSPARENT)
         overlay.alpha = 1f
         overlay.scaleX = 1f
         overlay.scaleY = 1f
