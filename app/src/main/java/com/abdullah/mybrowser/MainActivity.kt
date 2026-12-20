@@ -2285,6 +2285,11 @@ class MainActivity : Activity() {
             val image = ImageView(this).apply {
                 setImageBitmap(crop)
                 scaleType = ImageView.ScaleType.FIT_XY
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(20).toFloat()
+                    setColor(Color.TRANSPARENT)
+                }
+                clipToOutline = true
                 pivotX = 0f
                 pivotY = 0f
                 elevation = dp(3).toFloat()
@@ -4776,6 +4781,11 @@ window.vxFeedErr=function(){
             val image = ImageView(this).apply {
                 setImageBitmap(bitmap)
                 scaleType = ImageView.ScaleType.FIT_XY
+                background = GradientDrawable().apply {
+                    cornerRadius = dp(20).toFloat()
+                    setColor(Color.TRANSPARENT)
+                }
+                clipToOutline = true
                 pivotX = 0f
                 pivotY = 0f
                 elevation = dp(4).toFloat()
