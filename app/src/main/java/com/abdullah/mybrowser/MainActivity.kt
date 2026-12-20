@@ -955,16 +955,33 @@ class MainActivity : Activity() {
     private fun dlPct(st: LongArray): Int =
         if (st[2] > 0) (st[1] * 100 / st[2]).toInt().coerceIn(0, 100) else 0
 
-    // 1 video, 2 audio, 3 other
+    // 1 images, 2 videos, 3 documents, 4 APKs, 5 audio, 6 other
     private fun dlCat(name: String): Int {
-        val n = name.lowercase()
+        val n = name.lowercase(Locale.ROOT)
+        if (n.endsWith(".png") || n.endsWith(".jpg") || n.endsWith(".jpeg") || n.endsWith(".webp") ||
+            n.endsWith(".gif") || n.endsWith(".bmp") || n.endsWith(".svg") || n.endsWith(".heic")) return 1
         if (n.endsWith(".mp4") || n.endsWith(".mkv") || n.endsWith(".webm") || n.endsWith(".avi") ||
-            n.endsWith(".mov") || n.endsWith(".3gp") || n.endsWith(".m4v")
-        ) return 1
+            n.endsWith(".mov") || n.endsWith(".3gp") || n.endsWith(".m4v")) return 2
+        if (n.endsWith(".pdf") || n.endsWith(".doc") || n.endsWith(".docx") || n.endsWith(".xls") ||
+            n.endsWith(".xlsx") || n.endsWith(".ppt") || n.endsWith(".pptx") || n.endsWith(".txt") ||
+            n.endsWith(".csv") || n.endsWith(".zip") || n.endsWith(".rar") || n.endsWith(".7z")) return 3
+        if (n.endsWith(".apk") || n.endsWith(".apks") || n.endsWith(".xapk")) return 4
         if (n.endsWith(".mp3") || n.endsWith(".wav") || n.endsWith(".aac") || n.endsWith(".m4a") ||
-            n.endsWith(".ogg") || n.endsWith(".flac") || n.endsWith(".opus")
-        ) return 2
-        return 3
+            n.endsWith(".ogg") || n.endsWith(".flac") || n.endsWith(".opus")) return 5
+        return 6
+    }
+
+    private fun matchesDownloadFilter(item: DownloadItem, filter: Int): Boolean {
+        if (filter == 0) return true
+        if (filter >= 4) return dlCat(item.name) == filter - 3
+        if (item.id < 0) return false
+        val status = queryDl(item.id)?.getOrNull(0)?.toInt() ?: return filter == 3
+        return when (filter) {
+            1 -> status == DownloadManager.STATUS_RUNNING || status == DownloadManager.STATUS_PENDING || status == DownloadManager.STATUS_PAUSED
+            2 -> status == DownloadManager.STATUS_SUCCESSFUL
+            3 -> status == DownloadManager.STATUS_FAILED
+            else -> false
+        }
     }
 
     private fun dlSubtitle(d: DownloadItem, st: LongArray?, fmt: SimpleDateFormat, speed: Long): String {
@@ -1211,10 +1228,18 @@ class MainActivity : Activity() {
         val chipsRow = LinearLayout(this)
         chipsRow.orientation = LinearLayout.HORIZONTAL
         chipsRow.setPadding(0, dp(8), 0, dp(8))
-        for (n in arrayOf("All", "Videos", "Audio", "Other")) {
-            val c = pillTab(n)
-            chipViews.add(c)
-            chipsRow.addView(c, cellLp())
+        for (n in arrayOf("All", "Downloading", "Completed", "Failed", "Images", "Videos", "Documents", "APKs", "Audio", "Other")) {
+            val chip = pillTab(n)
+            chip.minWidth = dp(76)
+            chip.setPadding(dp(10), dp(10), dp(10), dp(10))
+            chipViews.add(chip)
+            val chipLp = lp(wc, dp(44))
+            chipLp.marginEnd = dp(6)
+            chipsRow.addView(chip, chipLp)
+        }
+        val chipScroll = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(chipsRow, ViewGroup.LayoutParams(wc, wc))
         }
 
         val sv = ScrollView(this)
@@ -1232,7 +1257,7 @@ class MainActivity : Activity() {
             list.removeAllViews()
             rows.clear()
             for ((i, c) in chipViews.withIndex()) styleTab(c, i == fcat)
-            val items = downloadHist.filter { (fcat == 0 || dlCat(it.name) == fcat) && (searchQuery.isEmpty() || it.name.contains(searchQuery, true)) }
+            val items = downloadHist.filter { matchesDownloadFilter(it, fcat) && (searchQuery.isEmpty() || it.name.contains(searchQuery, true)) }
             if (items.isEmpty()) {
                 val tv = TextView(this)
                 tv.text = "No downloads yet"
@@ -1277,7 +1302,7 @@ class MainActivity : Activity() {
         page.addView(head)
         page.addView(storage)
         page.addView(searchBox, lp(mp, dp(44)))
-        page.addView(chipsRow)
+        page.addView(chipScroll, lp(mp, dp(52)))
         page.addView(sv, lp(mp, 0, 1f))
         openOverlay(page)
 
