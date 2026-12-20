@@ -4760,31 +4760,37 @@ window.vxFeedErr=function(){
     private fun showUndoTabSnackbar() {
         val root = mainFrame ?: return
         undoTabSnackbar?.let { root.removeView(it) }
+        val closedTab = undoTab
+        val siteName = closedTab?.title?.takeIf { it.isNotBlank() }
+            ?: closedTab?.url?.let { hostOf(it) }?.takeIf { it.isNotBlank() }
+            ?: "Tab"
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(8), dp(10), dp(8))
-            background = glass(16, 0xF0, 0xE8)
+            setPadding(dp(16), dp(7), dp(8), dp(7))
+            background = glass(18, 0xF2, 0xEA)
             elevation = dp(10).toFloat()
         }
         val label = TextView(this).apply {
-            text = "Tab closed"
+            text = "Closed ($siteName)"
             textSize = 14f
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
             setTextColor(cText)
         }
         val undo = TextView(this).apply {
-            text = "UNDO"
+            text = "Undo"
             textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(cAccent)
             gravity = Gravity.CENTER
-            setPadding(dp(18), dp(10), dp(14), dp(10))
+            setPadding(dp(16), dp(9), dp(12), dp(9))
             setOnClickListener { restoreClosedTab() }
         }
         bar.addView(label, LinearLayout.LayoutParams(0, wc, 1f))
         bar.addView(undo, LinearLayout.LayoutParams(wc, wc))
-        val lp = FrameLayout.LayoutParams(wc, wc, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
-        lp.bottomMargin = dp(18)
+        val lp = FrameLayout.LayoutParams(mp, wc, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+        lp.setMargins(dp(16), 0, dp(16), dp(18))
         root.addView(bar, lp)
         undoTabSnackbar = bar
         bar.alpha = 0f
