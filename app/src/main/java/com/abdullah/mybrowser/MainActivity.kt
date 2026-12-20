@@ -442,6 +442,7 @@ class MainActivity : Activity() {
     private var backdropBlurMotion: android.animation.ValueAnimator? = null
     private var backdropBlurRadius = 0f
     private var overlayCloseDown = false
+    private var overlayClosing = false
     private var pendingPerm: PermissionRequest? = null
     private var pendingGeoOrigin: String? = null
     private var pendingGeoCb: GeolocationPermissions.Callback? = null
@@ -2205,15 +2206,22 @@ class MainActivity : Activity() {
     }
 
     private fun openOverlay(v: View, anchor: View? = null, startScale: Float = if (anchor != null) 0.14f else 0.96f) {
+        // Never replace an overlay while its previous open/close transition is still on screen.
+        if (overlay.visibility == View.VISIBLE) return
+        overlayClosing = false
         overlayCloseDown = false
-        overlayGen++
+        val gen = ++overlayGen
         overlayAnchor = anchor
         overlayStartScale = startScale
+        overlayMotion?.cancel()
+        overlayMotion = null
         overlay.removeAllViews()
         overlay.addView(v, FrameLayout.LayoutParams(mp, mp))
         overlay.visibility = View.VISIBLE
         animateBackdropBlur(true)
         v.post {
+            // A posted start can run after a fast close or another navigation action.
+            if (gen != overlayGen || overlay.getChildAt(0) !== v || overlay.visibility != View.VISIBLE) return@post
             val pivot = overlayPivotFor(anchor, v)
             v.pivotX = pivot.first; v.pivotY = pivot.second
             v.scaleX = startScale
@@ -2221,20 +2229,34 @@ class MainActivity : Activity() {
             v.alpha = if (anchor != null) 0.22f else 0f
             v.translationX = 0f
             v.translationY = if (anchor != null) dp(7).toFloat() else dp(10).toFloat()
-            runParallelOverlayAnimation(v, true, anchor != null, startScale)
+            runParallelOverlayAnimation(v, true, anchor != null, startScale) {
+                if (gen == overlayGen && overlay.getChildAt(0) === v) {
+                    v.scaleX = 1f
+                    v.scaleY = 1f
+                    v.alpha = 1f
+                    v.translationX = 0f
+                    v.translationY = 0f
+                }
+            }
         }
     }
 
     private fun closeOverlay(onClosed: (() -> Unit)? = null) {
+        if (overlayClosing) return
         if (overlay.visibility != View.VISIBLE) {
             hideKeyboard()
             onClosed?.invoke()
             return
         }
+        overlayClosing = true
         val gen = ++overlayGen
         val child = overlay.getChildAt(0)
         if (child == null) {
             overlay.visibility = View.GONE
+            overlayClosing = false
+            overlayAnchor = null
+            overlayMotion?.cancel()
+            overlayMotion = null
             onClosed?.invoke()
             return
         }
@@ -2248,6 +2270,7 @@ class MainActivity : Activity() {
                 overlay.removeAllViews()
                 overlayAnchor = null
                 overlayCloseDown = false
+                overlayClosing = false
                 hideKeyboard()
                 if (Build.VERSION.SDK_INT >= 31) mainFrame?.setRenderEffect(null)
                 backdropBlurRadius = 0f
