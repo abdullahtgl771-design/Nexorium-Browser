@@ -4068,7 +4068,7 @@ window.vxFeedErr=function(){
             }
         }
         col.addView(web, lp(mp, dp(500)))
-        web.loadUrl("https://nexorium-admin-abdullah-hossain.vercel.app/privacy-policy.html")
+        web.loadUrl("https://aether-admin-abdullah-hossain.vercel.app/privacy-policy.html")
         toolboxContent?.post { toolboxPopup?.contentView?.requestLayout() }
     }
 
