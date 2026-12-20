@@ -1001,14 +1001,48 @@ class MainActivity : Activity() {
             toast("File not found")
             return
         }
-        val mime = dm.getMimeTypeForDownloadedFile(d.id) ?: "*/*"
-        val i = Intent(Intent.ACTION_VIEW)
-        i.setDataAndType(uri, mime)
-        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+        val isApk = d.name.endsWith(".apk", true)
+        val detectedMime = dm.getMimeTypeForDownloadedFile(d.id)
+        val mime = if (isApk) "application/vnd.android.package-archive"
+            else detectedMime?.takeIf { it != "application/octet-stream" && it != "*/*" }
+                ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(d.name.substringAfterLast('.', "").lowercase(Locale.ROOT))
+                ?: "*/*"
+
+        if (isApk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+            AlertDialog.Builder(this)
+                .setTitle("Allow app installation")
+                .setMessage("Android needs permission to install APK files opened from Nexorium Browser. Allow installs from this source, then tap the APK again.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Settings") { _, _ ->
+                    try {
+                        startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+                    } catch (e: Exception) {
+                        toast("Could not open installation settings")
+                    }
+                }
+                .show()
+            return
+        }
+
+        val intent = Intent(if (isApk) Intent.ACTION_INSTALL_PACKAGE else Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mime)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (isApk) putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
+        }
         try {
-            startActivity(i)
+            startActivity(intent)
         } catch (e: Exception) {
-            toast("No app found to open this file")
+            if (isApk) {
+                try {
+                    startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                } catch (ignored: Exception) {
+                    toast("Unable to start Android package installer")
+                }
+            } else {
+                toast("No app found to open this file")
+            }
         }
     }
 
