@@ -4104,9 +4104,9 @@ window.vxFeedErr=function(){
         val head = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(7), 0, dp(3), 0)
+            setPadding(dp(9), 0, dp(5), 0)
             background = GradientDrawable().apply {
-                cornerRadius = dp(17).toFloat()
+                cornerRadius = dp(18).toFloat()
                 setColor(if (selected) cAccent else cardSurface)
             }
         }
@@ -4127,6 +4127,7 @@ window.vxFeedErr=function(){
         val title = TextView(this).apply {
             text = name
             textSize = 15f
+            gravity = Gravity.CENTER_VERTICAL
             setTextColor(if (selected) selectedText else cText)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -4144,8 +4145,8 @@ window.vxFeedErr=function(){
             }
         }
         head.addView(favicon, lp(dp(26), dp(26)))
-        head.addView(title, lp(0, dp(40), 1f))
-        head.addView(close, lp(dp(34), dp(40)))
+        head.addView(title, lp(0, dp(36), 1f))
+        head.addView(close, lp(dp(34), dp(36)))
 
         val preview = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
@@ -4160,7 +4161,7 @@ window.vxFeedErr=function(){
             clipToOutline = true
             addView(preview, FrameLayout.LayoutParams(mp, mp))
         }
-        card.addView(head, lp(mp, dp(40)))
+        card.addView(head, lp(mp, dp(36)))
         card.addView(previewFrame, lp(mp, dp(204)).apply { topMargin = dp(2) })
         card.setOnClickListener { closeOverlay(); switchTo(i) }
         return card
