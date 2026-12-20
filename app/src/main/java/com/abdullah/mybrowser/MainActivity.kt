@@ -3981,7 +3981,7 @@ window.vxFeedErr=function(){
             }
             setOnClickListener { }
         }
-        switcher.addView(count, lp(dp(38), dp(38)))
+        switcher.addView(count, lp(dp(44), dp(44)))
         val more = TextView(this).apply {
             text = "⋮"
             textSize = 27f
@@ -4008,7 +4008,7 @@ window.vxFeedErr=function(){
         }
         head.addView(add, lp(dp(40), dp(40)))
         head.addView(View(this), lp(0, 1, 1f))
-        head.addView(switcher, lp(dp(40), dp(40)))
+        head.addView(switcher, lp(dp(46), dp(46)))
         head.addView(View(this), lp(0, 1, 1f))
         head.addView(more, lp(dp(30), dp(40)))
 
@@ -4076,7 +4076,7 @@ window.vxFeedErr=function(){
             override fun afterTextChanged(s: Editable?) {}
         })
         sv.addView(col)
-        page.addView(head, lp(mp, dp(40)))
+        page.addView(head, lp(mp, dp(46)))
         page.addView(searchWrap, lp(mp, dp(44)).apply { topMargin = dp(8) })
         page.addView(sv, lp(mp, 0, 1f).apply { topMargin = dp(2) })
         openOverlay(page)
@@ -4159,12 +4159,12 @@ window.vxFeedErr=function(){
             clipToOutline = true
             addView(preview, FrameLayout.LayoutParams(mp, mp))
         }
-        card.addView(head, lp(mp, dp(44)))
-        card.addView(previewFrame, lp(mp, dp(196)).apply {
-            leftMargin = dp(5)
-            rightMargin = dp(5)
-            topMargin = dp(5)
-            bottomMargin = dp(5)
+        card.addView(head, lp(mp, dp(38)))
+        card.addView(previewFrame, lp(mp, dp(204)).apply {
+            leftMargin = dp(4)
+            rightMargin = dp(4)
+            topMargin = dp(4)
+            bottomMargin = dp(4)
         })
         card.setOnClickListener { closeOverlay(); switchTo(i) }
         return card
