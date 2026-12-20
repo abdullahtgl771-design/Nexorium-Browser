@@ -2496,6 +2496,57 @@ class MainActivity : Activity() {
         startActivity(Intent.createChooser(i, "Share"))
     }
 
+    private fun copyText(label: String, value: String) {
+        val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText(label, value))
+        toast("$label copied")
+    }
+
+    private fun showWebLongPressMenu(webView: WebView, hitType: Int, target: String?): Boolean {
+        if (target.isNullOrBlank()) return false
+        val isImage = hitType == WebView.HitTestResult.IMAGE_TYPE ||
+            hitType == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE
+        val isLink = hitType == WebView.HitTestResult.ANCHOR_TYPE ||
+            hitType == WebView.HitTestResult.SRC_ANCHOR_TYPE
+        if (!isImage && !isLink) return false
+
+        val uri = try { Uri.parse(target) } catch (_: Exception) { return false }
+        val scheme = uri.scheme?.lowercase(Locale.ROOT)
+        val canOpen = scheme == "http" || scheme == "https"
+        val title = if (isImage) "Image options" else "Link options"
+        val actions = if (isImage) {
+            buildList {
+                if (canOpen) { add("Open image"); add("Open image in new tab") }
+                add("Download image")
+                add("Share image")
+                add("Copy image address")
+            }
+        } else {
+            buildList {
+                if (canOpen) add("Open link in new tab")
+                add("Copy link")
+                add("Share link")
+                if (canOpen) add("Download link")
+            }
+        }
+        AlertDialog.Builder(this)
+            .setTitle(title)
+            .setItems(actions.toTypedArray()) { _, which ->
+                when (actions[which]) {
+                    "Open image" -> webView.loadUrl(target)
+                    "Open image in new tab", "Open link in new tab" -> newTab(target)
+                    "Download image" -> startDownload(target, webView.settings.userAgentString, null, "image/*")
+                    "Download link" -> startDownload(target, webView.settings.userAgentString, null, null)
+                    "Share image", "Share link" -> shareText(target)
+                    "Copy image address" -> copyText("Image address", target)
+                    "Copy link" -> copyText("Link", target)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+        return true
+    }
+
     private fun handleNexorium(u: String) {
         val uri = Uri.parse(u)
         when (uri.host) {
@@ -4989,11 +5040,7 @@ window.vxFeedErr=function(){
         }
         w.setOnLongClickListener {
             val hit = w.hitTestResult
-            val imageUrl = hit.extra
-            if ((hit.type == WebView.HitTestResult.IMAGE_TYPE || hit.type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) && !imageUrl.isNullOrBlank()) {
-                startDownload(imageUrl, w.settings.userAgentString, null, "image/*")
-                true
-            } else false
+            showWebLongPressMenu(w, hit.type, hit.extra)
         }
         applyPrivacySettings(w)
 
