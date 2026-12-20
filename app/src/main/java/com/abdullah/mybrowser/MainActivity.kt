@@ -4660,8 +4660,45 @@ window.vxFeedErr=function(){
             topMargin = dp(4)
             bottomMargin = dp(4)
         })
-        card.setOnClickListener { closeTabsOverview { switchTo(i, animate = false) } }
+        card.setOnClickListener { selectTabFromOverview(i) }
         return card
+    }
+
+    // Keep the overview opaque until the selected WebView is installed underneath it.
+    // Fading first exposes the old page and makes the tab card appear to overlap Home.
+    private fun selectTabFromOverview(index: Int) {
+        if (index !in tabs.indices || overlay.visibility != View.VISIBLE || overlayClosing) return
+        overlayClosing = true
+        val gen = ++overlayGen
+        overlayMotion?.cancel()
+        overlayMotion = null
+        overlay.animate().cancel()
+
+        switchTo(index, animate = false)
+        animateBackdropBlur(false)
+        overlay.animate()
+            .alpha(0f)
+            .setDuration(120L)
+            .setInterpolator(AccelerateInterpolator(1.1f))
+            .withEndAction {
+                if (gen != overlayGen) return@withEndAction
+                overlay.visibility = View.GONE
+                overlay.removeAllViews()
+                overlay.alpha = 1f
+                overlay.scaleX = 1f
+                overlay.scaleY = 1f
+                overlay.translationX = 0f
+                overlay.translationY = 0f
+                overlay.pivotX = overlay.width / 2f
+                overlay.pivotY = overlay.height / 2f
+                overlayAnchor = null
+                overlayCloseDown = false
+                overlayClosing = false
+                tabsOverviewRefresh = null
+                if (Build.VERSION.SDK_INT >= 31) mainFrame?.setRenderEffect(null)
+                backdropBlurRadius = 0f
+            }
+            .start()
     }
 
     @SuppressLint("SetJavaScriptEnabled")
