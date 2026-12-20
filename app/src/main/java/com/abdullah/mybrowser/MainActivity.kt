@@ -4088,7 +4088,9 @@ window.vxFeedErr=function(){
         val light = themeMode == "light"
         val cardSurface = if (light) Color.parseColor("#E4E4E4") else Color.parseColor("#383838")
         val previewSurface = if (light) Color.parseColor("#F8F8F8") else Color.parseColor("#171717")
-        val selectedText = if (Color.luminance(cAccent) > 0.55f) Color.parseColor("#172B55") else Color.WHITE
+        // Soft periwinkle selection tint matching the supplied Chrome tab reference.
+        val selectedTabTint = Color.parseColor("#B8C9FF")
+        val selectedText = Color.parseColor("#102D63")
         var name = if (shown(w.url).isEmpty()) "New tab" else if (!w.title.isNullOrBlank()) w.title!! else (hostOf(w.url) ?: "Tab")
         if (incog.contains(w)) name = "Incognito: " + name
 
@@ -4098,7 +4100,7 @@ window.vxFeedErr=function(){
             background = GradientDrawable().apply {
                 cornerRadius = dp(23).toFloat()
                 setColor(cardSurface)
-                if (selected) setStroke(dp(2), cAccent)
+                if (selected) setStroke(dp(2), selectedTabTint)
             }
         }
         val head = LinearLayout(this).apply {
@@ -4107,14 +4109,14 @@ window.vxFeedErr=function(){
             setPadding(dp(9), 0, dp(5), 0)
             background = GradientDrawable().apply {
                 cornerRadius = dp(18).toFloat()
-                setColor(if (selected) cAccent else cardSurface)
+                setColor(if (selected) selectedTabTint else cardSurface)
             }
         }
         val favicon = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(if (selected) selectedText else cAccent)
+                setColor(if (selected) Color.WHITE else cAccent)
             }
             clipToOutline = true
             val iconBitmap = w.favicon
