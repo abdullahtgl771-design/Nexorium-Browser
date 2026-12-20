@@ -360,6 +360,7 @@ class MainActivity : Activity() {
     private var undoTabWasCurrent = false
     private var undoTabTimeout: Runnable? = null
     private var undoTabSnackbar: View? = null
+    private var tabsOverviewRefresh: (() -> Unit)? = null
     private lateinit var pull: PullLayout
     private lateinit var container: FrameLayout
     private lateinit var overlay: FrameLayout
@@ -2250,6 +2251,7 @@ class MainActivity : Activity() {
                 hideKeyboard()
                 if (Build.VERSION.SDK_INT >= 31) mainFrame?.setRenderEffect(null)
                 backdropBlurRadius = 0f
+                tabsOverviewRefresh = null
                 onClosed?.invoke()
             }
         }
@@ -4424,13 +4426,13 @@ window.vxFeedErr=function(){
             orientation = LinearLayout.VERTICAL
             setPadding(0, dp(16), 0, dp(24))
         }
-        val allCards = tabs.indices.map { i ->
-            val w = tabs[i]
-            Pair(i, ((w.title ?: "") + " " + (hostOf(w.url) ?: "") + " " + (w.url ?: "")).lowercase(Locale.ROOT))
-        }
         fun renderCards(queryText: String = "") {
             col.removeAllViews()
-            val filtered = allCards.filter { it.second.contains(queryText.trim().lowercase(Locale.ROOT)) }
+            val currentCards = tabs.indices.map { i ->
+                val w = tabs[i]
+                Pair(i, ((w.title ?: "") + " " + (hostOf(w.url) ?: "") + " " + (w.url ?: "")).lowercase(Locale.ROOT))
+            }
+            val filtered = currentCards.filter { it.second.contains(queryText.trim().lowercase(Locale.ROOT)) }
             filtered.chunked(2).forEach { group ->
                 val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 group.forEach { item -> row.addView(tabCard(item.first), cellLp()) }
@@ -4449,6 +4451,11 @@ window.vxFeedErr=function(){
             }
         }
         renderCards()
+        tabsOverviewRefresh = {
+            renderCards(search.text.toString())
+            count.count = tabs.size
+            count.invalidate()
+        }
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { renderCards(s?.toString().orEmpty()) }
@@ -4518,7 +4525,7 @@ window.vxFeedErr=function(){
             setTextColor(if (selected) selectedText else cText)
             setOnClickListener {
                 closeTabAt(i)
-                closeOverlay { if (!isFinishing) showTabsPage() }
+                tabsOverviewRefresh?.invoke()
             }
         }
         // Keep the favicon and title visually centered after the compact header change.
