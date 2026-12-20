@@ -517,8 +517,8 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("vortex", MODE_PRIVATE)
         ensureFeatureDefaults()
-        themeMode = prefs.getString("theme", "purple") ?: "purple"
-        if (themeMode !in listOf("purple", "light", "oled")) themeMode = "purple"
+        themeMode = prefs.getString("theme", "oled") ?: "oled"
+        if (themeMode !in listOf("purple", "light", "oled")) themeMode = "oled"
         engineIdx = prefs.getInt("engine", 0).coerceIn(0, engines.size - 1)
         backgroundAudioEnabled = prefs.getBoolean("background_audio", true)
         feedIdx = prefs.getInt("feed", 0).coerceIn(0, feeds.size - 1)
@@ -2767,7 +2767,7 @@ class MainActivity : Activity() {
         val greetDiv = if (showGreeting) "<div id=\"clock\" class=\"a2\"></div>" else ""
         val shortcutData = JSONObject.quote(homeShortcuts().toString())
         val customHomeBg = prefs.getString("home_bg_data", null).orEmpty()
-        val useBuiltInHomeBg = customHomeBg.isBlank() && themeMode == "purple"
+        val useBuiltInHomeBg = customHomeBg.isBlank() && themeMode == "oled"
         val homeBg = if (customHomeBg.isNotBlank()) customHomeBg else if (useBuiltInHomeBg) {
             try { Base64.encodeToString(assets.open("homepage_dark_bg.svg").use { it.readBytes() }, Base64.NO_WRAP) } catch (_: Exception) { "" }
         } else ""
