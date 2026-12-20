@@ -2930,7 +2930,7 @@ class MainActivity : Activity() {
                 val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
                 val clipText = clipboard.primaryClip?.takeIf { it.itemCount > 0 }
                     ?.getItemAt(0)?.coerceToText(this)?.toString()?.trim().orEmpty()
-                if (clipText.matches(Regex("^https?://\\\\S+$", RegexOption.IGNORE_CASE))) {
+                if (clipText.matches(Regex("^https?://\\S+$", RegexOption.IGNORE_CASE))) {
                     val clipCard = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL
                         gravity = Gravity.CENTER_VERTICAL
