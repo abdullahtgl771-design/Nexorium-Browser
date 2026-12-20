@@ -3947,7 +3947,7 @@ window.vxFeedErr=function(){
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(if (light) Color.parseColor("#F1F1F1") else Color.parseColor("#121212"))
-            setPadding(dp(16), dp(18), dp(16), dp(8))
+            setPadding(dp(16), dp(10), dp(16), dp(8))
         }
 
         val head = LinearLayout(this).apply {
@@ -3970,7 +3970,7 @@ window.vxFeedErr=function(){
                 cornerRadius = dp(25).toFloat()
                 setColor(if (light) Color.parseColor("#E4E4E4") else Color.parseColor("#202020"))
             }
-            setPadding(dp(4), dp(4), dp(4), dp(4))
+            setPadding(dp(3), dp(3), dp(3), dp(3))
         }
         val count = IconView(this, 3).apply {
             count = tabs.size
@@ -3981,7 +3981,7 @@ window.vxFeedErr=function(){
             }
             setOnClickListener { }
         }
-        switcher.addView(count, lp(dp(42), dp(42)))
+        switcher.addView(count, lp(dp(38), dp(38)))
         val more = TextView(this).apply {
             text = "⋮"
             textSize = 27f
@@ -4008,7 +4008,7 @@ window.vxFeedErr=function(){
         }
         head.addView(add, lp(dp(44), dp(44)))
         head.addView(View(this), lp(0, 1, 1f))
-        head.addView(switcher, lp(dp(50), dp(50)))
+        head.addView(switcher, lp(dp(44), dp(44)))
         head.addView(View(this), lp(0, 1, 1f))
         head.addView(more, lp(dp(34), dp(46)))
 
@@ -4076,7 +4076,7 @@ window.vxFeedErr=function(){
             override fun afterTextChanged(s: Editable?) {}
         })
         sv.addView(col)
-        page.addView(head, lp(mp, dp(50)))
+        page.addView(head, lp(mp, dp(44)))
         page.addView(searchWrap, lp(mp, dp(46)).apply { topMargin = dp(10) })
         page.addView(sv, lp(mp, 0, 1f).apply { topMargin = dp(2) })
         openOverlay(page)
@@ -4143,8 +4143,8 @@ window.vxFeedErr=function(){
             }
         }
         head.addView(favicon, lp(dp(26), dp(26)))
-        head.addView(title, lp(0, dp(36), 1f))
-        head.addView(close, lp(dp(34), dp(36)))
+        head.addView(title, lp(0, dp(32), 1f))
+        head.addView(close, lp(dp(32), dp(32)))
 
         val preview = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
@@ -4159,12 +4159,12 @@ window.vxFeedErr=function(){
             clipToOutline = true
             addView(preview, FrameLayout.LayoutParams(mp, mp))
         }
-        card.addView(head, lp(mp, dp(52)))
-        card.addView(previewFrame, lp(mp, dp(204)).apply {
-            leftMargin = dp(8)
-            rightMargin = dp(8)
-            topMargin = dp(8)
-            bottomMargin = dp(8)
+        card.addView(head, lp(mp, dp(44)))
+        card.addView(previewFrame, lp(mp, dp(196)).apply {
+            leftMargin = dp(5)
+            rightMargin = dp(5)
+            topMargin = dp(5)
+            bottomMargin = dp(5)
         })
         card.setOnClickListener { closeOverlay(); switchTo(i) }
         return card
