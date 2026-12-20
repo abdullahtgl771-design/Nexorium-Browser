@@ -3944,71 +3944,66 @@ window.vxFeedErr=function(){
 
     private fun showTabsPage() {
         tabs.getOrNull(cur)?.let { captureThumb(it) }
+        val light = themeMode == "light"
+        val surface = if (light) Color.parseColor("#F0F0F3") else Color.parseColor("#252529")
+        val field = if (light) Color.parseColor("#E7E7EB") else Color.parseColor("#303035")
+        val muted = if (light) Color.parseColor("#777780") else Color.parseColor("#A5A5AE")
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = bgGradient()
-            setPadding(dp(16), 0, dp(16), dp(10))
+            setBackgroundColor(cBg)
+            setPadding(dp(14), 0, dp(14), dp(8))
         }
 
         val head = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(22), 0, dp(16))
+            setPadding(0, dp(12), 0, dp(10))
         }
-
-        val add = IconView(this, 9).apply {
-            tint = if (themeMode == "light") Color.WHITE else Color.BLACK
+        val add = TextView(this).apply {
+            text = "+"
+            textSize = 29f
+            gravity = Gravity.CENTER
+            setTextColor(if (light) Color.WHITE else Color.BLACK)
             background = GradientDrawable().apply {
-                cornerRadius = dp(20).toFloat()
+                cornerRadius = dp(12).toFloat()
                 setColor(cAccent)
             }
             setOnClickListener { closeOverlay(); newTab("home") }
         }
-
         val switcher = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            background = glass(28, 0x20, 0x14)
-            setPadding(dp(5), dp(5), dp(5), dp(5))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(11).toFloat()
+                setColor(field)
+            }
+            setPadding(dp(3), dp(3), dp(3), dp(3))
         }
         val count = IconView(this, 3).apply {
             count = tabs.size
-            tint = cText
-            background = if (!tabsListMode) glass(22, 0x36, 0x24) else null
-            setOnClickListener {
-                tabsListMode = false
-                showTabsPage()
-            }
+            tint = if (!tabsListMode) cAccent else muted
+            setOnClickListener { tabsListMode = false; showTabsPage() }
         }
         val grid = TextView(this).apply {
             text = "▦"
-            textSize = 23f
+            textSize = 20f
             gravity = Gravity.CENTER
-            setTextColor(if (!tabsListMode) cAccent else cGray)
-            background = if (!tabsListMode) glass(22, 0x36, 0x24) else null
-            setOnClickListener {
-                tabsListMode = false
-                showTabsPage()
-            }
+            setTextColor(if (!tabsListMode) cAccent else muted)
+            setOnClickListener { tabsListMode = false; showTabsPage() }
         }
         val list = TextView(this).apply {
             text = "☷"
-            textSize = 23f
+            textSize = 20f
             gravity = Gravity.CENTER
-            setTextColor(if (tabsListMode) cAccent else cGray)
-            background = if (tabsListMode) glass(22, 0x36, 0x24) else null
-            setOnClickListener {
-                tabsListMode = true
-                showTabsPage()
-            }
+            setTextColor(if (tabsListMode) cAccent else muted)
+            setOnClickListener { tabsListMode = true; showTabsPage() }
         }
-        switcher.addView(count, lp(dp(48), dp(44)))
-        switcher.addView(grid, lp(dp(44), dp(44)))
-        switcher.addView(list, lp(dp(44), dp(44)))
-
+        switcher.addView(count, lp(dp(40), dp(38)))
+        switcher.addView(grid, lp(dp(38), dp(38)))
+        switcher.addView(list, lp(dp(38), dp(38)))
         val more = TextView(this).apply {
             text = "⋮"
-            textSize = 27f
+            textSize = 25f
             gravity = Gravity.CENTER
             setTextColor(cText)
             setOnClickListener {
@@ -4022,11 +4017,7 @@ window.vxFeedErr=function(){
                     val oldTabs = tabs.toList()
                     tabs.clear()
                     container.removeAllViews()
-                    oldTabs.forEach { old ->
-                        wipeIfIncognito(old)
-                        thumbs.remove(old)
-                        old.destroy()
-                    }
+                    oldTabs.forEach { old -> wipeIfIncognito(old); thumbs.remove(old); old.destroy() }
                     cur = -1
                     newTab("home")
                     true
@@ -4034,40 +4025,38 @@ window.vxFeedErr=function(){
                 popup.show()
             }
         }
-
-        head.addView(add, lp(dp(64), dp(64)))
+        head.addView(add, lp(dp(46), dp(46)))
         head.addView(View(this), lp(0, 1, 1f))
-        head.addView(switcher, lp(wc, dp(54)))
-        head.addView(View(this), lp(0, 1, 1f))
-        head.addView(more, lp(dp(42), dp(54)))
+        head.addView(switcher, lp(wc, dp(44)))
+        head.addView(View(this), lp(dp(8), 1))
+        head.addView(more, lp(dp(38), dp(44)))
 
         val searchWrap = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = GradientDrawable().apply {
-                cornerRadius = dp(28).toFloat()
-                setColor(if (themeMode == "light") Color.parseColor("#E8E8EC") else Color.parseColor("#303033"))
+                cornerRadius = dp(13).toFloat()
+                setColor(field)
             }
-            setPadding(dp(18), 0, dp(16), 0)
+            setPadding(dp(12), 0, dp(12), 0)
         }
         val searchIcon = TextView(this).apply {
             text = "⌕"
-            textSize = 26f
+            textSize = 23f
             gravity = Gravity.CENTER
-            setTextColor(if (themeMode == "light") Color.parseColor("#66666D") else Color.parseColor("#BFC0C7"))
+            setTextColor(muted)
         }
         val search = EditText(this).apply {
             hint = "Search your tabs"
-            textSize = 17f
+            textSize = 14f
             setTextColor(cText)
-            setHintTextColor(if (themeMode == "light") Color.parseColor("#777780") else Color.parseColor("#BFC0C7"))
+            setHintTextColor(muted)
             setSingleLine(true)
             background = null
-            isSingleLine = true
             imeOptions = EditorInfo.IME_ACTION_SEARCH
-            setPadding(dp(8), 0, dp(4), 0)
+            setPadding(dp(7), 0, dp(4), 0)
         }
-        searchWrap.addView(searchIcon, lp(dp(30), mp))
+        searchWrap.addView(searchIcon, lp(dp(28), mp))
         searchWrap.addView(search, lp(0, mp, 1f))
 
         val sv = ScrollView(this).apply {
@@ -4076,12 +4065,11 @@ window.vxFeedErr=function(){
         }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(0), dp(16), dp(0), dp(24))
+            setPadding(0, dp(12), 0, dp(18))
         }
         val allCards = tabs.indices.map { i ->
             val w = tabs[i]
-            val searchable = ((w.title ?: "") + " " + (hostOf(w.url) ?: "") + " " + (w.url ?: "")).lowercase(Locale.ROOT)
-            Pair(i, searchable)
+            Pair(i, ((w.title ?: "") + " " + (hostOf(w.url) ?: "") + " " + (w.url ?: "")).lowercase(Locale.ROOT))
         }
         fun renderCards(queryText: String = "") {
             col.removeAllViews()
@@ -4091,10 +4079,9 @@ window.vxFeedErr=function(){
                 val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
                 group.forEach { item ->
                     val card = tabCard(item.first)
-                    val params = if (tabsListMode) LinearLayout.LayoutParams(mp, wc).apply {
-                        bottomMargin = dp(12)
-                    } else cellLp()
-                    row.addView(card, params)
+                    row.addView(card, if (tabsListMode) LinearLayout.LayoutParams(mp, dp(92)).apply {
+                        bottomMargin = dp(9)
+                    } else cellLp())
                 }
                 if (!tabsListMode && group.size == 1) row.addView(View(this), cellLp())
                 col.addView(row)
@@ -4104,8 +4091,8 @@ window.vxFeedErr=function(){
                     text = if (queryText.isBlank()) "No open tabs" else "No tabs found"
                     textSize = 14f
                     gravity = Gravity.CENTER
-                    setTextColor(cGray)
-                    setPadding(0, dp(48), 0, dp(48))
+                    setTextColor(muted)
+                    setPadding(0, dp(42), 0, dp(42))
                 }
                 col.addView(empty, lp(mp, wc))
             }
@@ -4113,99 +4100,118 @@ window.vxFeedErr=function(){
         renderCards()
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                renderCards(s?.toString().orEmpty())
-            }
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { renderCards(s?.toString().orEmpty()) }
             override fun afterTextChanged(s: Editable?) {}
         })
         sv.addView(col)
-        page.addView(head, lp(mp, wc))
-        val searchLp = lp(mp, dp(66))
-        page.addView(searchWrap, searchLp)
-        val scrollLp = lp(mp, 0, 1f).apply { topMargin = dp(2) }
-        page.addView(sv, scrollLp)
+        page.addView(head, lp(mp, dp(58)))
+        page.addView(searchWrap, lp(mp, dp(46)))
+        page.addView(sv, lp(mp, 0, 1f).apply { topMargin = dp(4) })
         openOverlay(page)
     }
 
     private fun tabCard(i: Int): View {
         val w = tabs[i]
         val selected = i == cur
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            minimumHeight = dp(210)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(24).toFloat()
-                setColor(if (themeMode == "light") Color.parseColor("#F0F0F3") else Color.parseColor("#29292C"))
-                setStroke(dp(if (selected) 2 else 1), if (selected) cAccent else Color.argb(0x22, 255, 255, 255))
-            }
-        }
-
-        val raw = w.title
-        val host = hostOf(w.url)
-        var name = if (shown(w.url).isEmpty()) "New tab" else if (!raw.isNullOrBlank()) raw else (host ?: "Tab")
+        val light = themeMode == "light"
+        val surface = if (light) Color.parseColor("#F0F0F3") else Color.parseColor("#252529")
+        val previewColor = if (light) Color.parseColor("#E1E1E5") else Color.parseColor("#17171A")
+        val textColor = cText
+        val nameRaw = w.title
+        var name = if (shown(w.url).isEmpty()) "New tab" else if (!nameRaw.isNullOrBlank()) nameRaw else (hostOf(w.url) ?: "Tab")
         if (incog.contains(w)) name = "Incognito: " + name
 
-        val head = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+        val card = LinearLayout(this).apply {
+            orientation = if (tabsListMode) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), 0, dp(2), 0)
+            setPadding(dp(6), dp(6), dp(6), dp(6))
             background = GradientDrawable().apply {
-                cornerRadius = dp(18).toFloat()
-                setColor(if (selected) cAccent else Color.TRANSPARENT)
+                cornerRadius = dp(14).toFloat()
+                setColor(surface)
+                setStroke(dp(if (selected) 2 else 1), if (selected) cAccent else if (light) Color.parseColor("#D8D8DE") else Color.parseColor("#39393F"))
             }
         }
-        val favicon = TextView(this).apply {
-            text = if (incog.contains(w)) "◈" else "◉"
-            textSize = 17f
-            gravity = Gravity.CENTER
-            setTextColor(if (selected && themeMode != "light") Color.BLACK else cText)
+        val iv = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundColor(previewColor)
         }
-        val tv = TextView(this).apply {
-            text = name
-            textSize = 14f
-            setTextColor(if (selected && themeMode != "light") Color.BLACK else cText)
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            setPadding(dp(8), 0, dp(2), 0)
+        thumbs[w]?.let { iv.setImageBitmap(it) }
+        if (tabsListMode) {
+            val preview = FrameLayout(this).apply {
+                background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(previewColor) }
+                clipToOutline = true
+                addView(iv, FrameLayout.LayoutParams(mp, mp))
+            }
+            card.addView(preview, lp(dp(76), dp(76)))
+            val details = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), 0, dp(4), 0)
+            }
+            val title = TextView(this).apply {
+                text = name
+                textSize = 14f
+                setTextColor(textColor)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            }
+            val subtitle = TextView(this).apply {
+                text = hostOf(w.url) ?: "New tab"
+                textSize = 11f
+                setTextColor(if (light) Color.DKGRAY else Color.LTGRAY)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            }
+            details.addView(title)
+            details.addView(subtitle)
+            card.addView(details, lp(0, mp, 1f))
+        } else {
+            val head = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(4), 0, 0, 0)
+            }
+            val favicon = TextView(this).apply {
+                text = if (incog.contains(w)) "◈" else "◉"
+                textSize = 15f
+                gravity = Gravity.CENTER
+                setTextColor(if (selected) cAccent else textColor)
+            }
+            val title = TextView(this).apply {
+                text = name
+                textSize = 12f
+                setTextColor(textColor)
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(dp(5), 0, dp(2), 0)
+            }
+            head.addView(favicon, lp(dp(22), dp(30)))
+            head.addView(title, lp(0, dp(30), 1f))
+            val preview = FrameLayout(this).apply {
+                background = GradientDrawable().apply { cornerRadius = dp(9).toFloat(); setColor(previewColor) }
+                clipToOutline = true
+                addView(iv, FrameLayout.LayoutParams(mp, mp))
+            }
+            card.addView(head, lp(mp, dp(30)))
+            card.addView(preview, lp(mp, dp(104)).apply { topMargin = dp(5) })
         }
-        val x = TextView(this).apply {
+        val close = TextView(this).apply {
             text = "×"
-            textSize = 27f
+            textSize = 23f
             gravity = Gravity.CENTER
-            setTextColor(if (selected && themeMode != "light") Color.BLACK else cText)
+            setTextColor(if (light) Color.parseColor("#65656D") else Color.parseColor("#C5C5CC"))
             setOnClickListener {
                 closeTabAt(i)
                 closeOverlay()
-                handler.postDelayed({
-                    if (!isFinishing) showTabsPage()
-                }, 230L)
+                handler.postDelayed({ if (!isFinishing) showTabsPage() }, 230L)
             }
         }
-        head.addView(favicon, lp(dp(26), dp(48)))
-        head.addView(tv, lp(0, dp(48), 1f))
-        head.addView(x, lp(dp(38), dp(48)))
-
-        val iv = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundColor(if (themeMode == "light") Color.parseColor("#E2E2E6") else Color.parseColor("#171719"))
+        if (tabsListMode) card.addView(close, lp(dp(34), dp(76)))
+        else {
+            val titleRow = card.getChildAt(0) as? LinearLayout
+            titleRow?.addView(close, lp(dp(30), dp(30)))
         }
-        thumbs[w]?.let { iv.setImageBitmap(it) }
-        val previewFrame = FrameLayout(this).apply {
-            background = GradientDrawable().apply {
-                cornerRadius = dp(17).toFloat()
-                setColor(if (themeMode == "light") Color.parseColor("#E2E2E6") else Color.parseColor("#171719"))
-            }
-            clipToOutline = true
-        }
-        previewFrame.addView(iv, FrameLayout.LayoutParams(mp, mp))
-        card.addView(head, lp(mp, dp(48)))
-        val previewHeight = if (tabsListMode) 190 else 170
-        val previewLp = lp(mp, dp(previewHeight)).apply { topMargin = dp(8) }
-        card.addView(previewFrame, previewLp)
-        pressAnim(card)
         card.setOnClickListener { closeOverlay(); switchTo(i) }
-        card.alpha = 1f
         return card
     }
 
