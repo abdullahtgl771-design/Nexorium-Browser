@@ -361,6 +361,7 @@ class MainActivity : Activity() {
     private var undoTabTimeout: Runnable? = null
     private var undoTabSnackbar: View? = null
     private var tabsOverviewRefresh: (() -> Unit)? = null
+    private val overviewCardPreviews = HashMap<WebView, View>()
     private lateinit var pull: PullLayout
     private lateinit var container: FrameLayout
     private lateinit var overlay: FrameLayout
@@ -2205,36 +2206,81 @@ class MainActivity : Activity() {
         animator.start()
     }
 
-    // Tab Overview has a dedicated transition. It must not share the generic overlay
-    // AnimatorSet because switching WebViews immediately after that animation caused
-    // two independent view trees to animate at once.
+    // Chrome-like tab entry: keep a crisp snapshot of the active page and
+    // move it into its real card position while the overview grid settles in.
+    private fun snapshotTab(view: WebView): Bitmap? {
+        if (view.width <= 0 || view.height <= 0) return null
+        return try {
+            Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also {
+                view.draw(Canvas(it))
+            }
+        } catch (_: Exception) { null }
+    }
+
+    private fun locationInOverlay(view: View): Pair<Int, Int> {
+        val viewPos = IntArray(2)
+        val overlayPos = IntArray(2)
+        view.getLocationOnScreen(viewPos)
+        overlay.getLocationOnScreen(overlayPos)
+        return Pair(viewPos[0] - overlayPos[0], viewPos[1] - overlayPos[1])
+    }
+
     private fun openTabsOverview(page: View) {
         if (overlay.visibility == View.VISIBLE) return
+        val active = tabs.getOrNull(cur)
+        val bitmap = active?.let { snapshotTab(it) }
         val gen = ++overlayGen
         overlayClosing = false
         overlayCloseDown = false
         overlayAnchor = null
-        overlayStartScale = 1f
         overlayMotion?.cancel()
         overlayMotion = null
         overlay.animate().cancel()
-        page.animate().cancel()
+        page.alpha = if (bitmap != null) 0f else 1f
+        overlay.alpha = 1f
         overlay.scaleX = 1f
         overlay.scaleY = 1f
-        overlay.pivotX = 0f
-        overlay.pivotY = 0f
         overlay.translationX = 0f
         overlay.translationY = 0f
-        overlay.alpha = 0f
         overlay.removeAllViews()
         overlay.addView(page, FrameLayout.LayoutParams(mp, mp))
         overlay.visibility = View.VISIBLE
         animateBackdropBlur(true)
-        overlay.animate().alpha(1f).setDuration(140L)
-            .setInterpolator(DecelerateInterpolator(1.2f))
-            .withEndAction {
-                if (gen == overlayGen && overlay.getChildAt(0) === page) overlay.alpha = 1f
-            }.start()
+
+        overlay.post {
+            if (gen != overlayGen || overlay.visibility != View.VISIBLE) return@post
+            val target = active?.let { overviewCardPreviews[it] }
+            if (bitmap == null || target == null || container.width <= 0 || container.height <= 0) {
+                page.animate().alpha(1f).setDuration(180L).start()
+                return@post
+            }
+            val start = locationInOverlay(container)
+            val end = locationInOverlay(target)
+            val image = ImageView(this).apply {
+                setImageBitmap(bitmap)
+                scaleType = ImageView.ScaleType.FIT_XY
+                pivotX = 0f
+                pivotY = 0f
+                elevation = dp(3).toFloat()
+            }
+            val imageLp = FrameLayout.LayoutParams(container.width, container.height)
+            imageLp.leftMargin = start.first
+            imageLp.topMargin = start.second
+            overlay.addView(image, imageLp)
+            image.animate()
+                .translationX((end.first - start.first).toFloat())
+                .translationY((end.second - start.second).toFloat())
+                .scaleX(target.width.toFloat() / container.width.coerceAtLeast(1))
+                .scaleY(target.height.toFloat() / container.height.coerceAtLeast(1))
+                .setDuration(360L)
+                .setInterpolator(DecelerateInterpolator(1.7f))
+                .withEndAction {
+                    if (gen != overlayGen) return@withEndAction
+                    page.alpha = 1f
+                    overlay.removeView(image)
+                    bitmap.recycle()
+                }.start()
+        }
     }
 
     private fun closeTabsOverview(onClosed: (() -> Unit)? = null) {
@@ -2266,6 +2312,7 @@ class MainActivity : Activity() {
                 overlayCloseDown = false
                 overlayClosing = false
                 tabsOverviewRefresh = null
+                overviewCardPreviews.clear()
                 if (Build.VERSION.SDK_INT >= 31) mainFrame?.setRenderEffect(null)
                 backdropBlurRadius = 0f
                 onClosed?.invoke()
@@ -4530,6 +4577,7 @@ window.vxFeedErr=function(){
         }
         fun renderCards(queryText: String = "") {
             col.removeAllViews()
+            overviewCardPreviews.clear()
             val currentCards = tabs.indices.map { i ->
                 val w = tabs[i]
                 Pair(i, ((w.title ?: "") + " " + (hostOf(w.url) ?: "") + " " + (w.url ?: "")).lowercase(Locale.ROOT))
@@ -4660,45 +4708,78 @@ window.vxFeedErr=function(){
             topMargin = dp(4)
             bottomMargin = dp(4)
         })
+        overviewCardPreviews[w] = previewFrame
         card.setOnClickListener { selectTabFromOverview(i) }
         return card
     }
 
-    // Keep the overview opaque until the selected WebView is installed underneath it.
-    // Fading first exposes the old page and makes the tab card appear to overlap Home.
+    // Reverse the same card-to-page motion when a tab is selected. The selected
+    // WebView is installed underneath the opaque overview before the snapshot expands.
     private fun selectTabFromOverview(index: Int) {
         if (index !in tabs.indices || overlay.visibility != View.VISIBLE || overlayClosing) return
+        val selected = tabs[index]
+        val target = overviewCardPreviews[selected]
+        val bitmap = snapshotTab(selected)
         overlayClosing = true
         val gen = ++overlayGen
         overlayMotion?.cancel()
         overlayMotion = null
         overlay.animate().cancel()
-
         switchTo(index, animate = false)
         animateBackdropBlur(false)
-        overlay.animate()
-            .alpha(0f)
-            .setDuration(120L)
-            .setInterpolator(AccelerateInterpolator(1.1f))
-            .withEndAction {
-                if (gen != overlayGen) return@withEndAction
-                overlay.visibility = View.GONE
-                overlay.removeAllViews()
-                overlay.alpha = 1f
-                overlay.scaleX = 1f
-                overlay.scaleY = 1f
-                overlay.translationX = 0f
-                overlay.translationY = 0f
-                overlay.pivotX = overlay.width / 2f
-                overlay.pivotY = overlay.height / 2f
-                overlayAnchor = null
-                overlayCloseDown = false
-                overlayClosing = false
-                tabsOverviewRefresh = null
-                if (Build.VERSION.SDK_INT >= 31) mainFrame?.setRenderEffect(null)
-                backdropBlurRadius = 0f
+
+        overlay.post {
+            if (gen != overlayGen || overlay.visibility != View.VISIBLE) return@post
+            if (bitmap == null || target == null || container.width <= 0 || container.height <= 0) {
+                finishTabsOverviewClose(gen)
+                return@post
             }
-            .start()
+            val start = locationInOverlay(target)
+            val end = locationInOverlay(container)
+            val image = ImageView(this).apply {
+                setImageBitmap(bitmap)
+                scaleType = ImageView.ScaleType.FIT_XY
+                pivotX = 0f
+                pivotY = 0f
+                elevation = dp(4).toFloat()
+            }
+            val imageLp = FrameLayout.LayoutParams(target.width.coerceAtLeast(1), target.height.coerceAtLeast(1))
+            imageLp.leftMargin = start.first
+            imageLp.topMargin = start.second
+            overlay.addView(image, imageLp)
+            image.animate()
+                .translationX((end.first - start.first).toFloat())
+                .translationY((end.second - start.second).toFloat())
+                .scaleX(container.width.toFloat() / target.width.coerceAtLeast(1))
+                .scaleY(container.height.toFloat() / target.height.coerceAtLeast(1))
+                .setDuration(340L)
+                .setInterpolator(DecelerateInterpolator(1.7f))
+                .withEndAction {
+                    if (gen != overlayGen) return@withEndAction
+                    bitmap.recycle()
+                    finishTabsOverviewClose(gen)
+                }.start()
+        }
+    }
+
+    private fun finishTabsOverviewClose(gen: Int) {
+        if (gen != overlayGen) return
+        overlay.visibility = View.GONE
+        overlay.removeAllViews()
+        overlay.alpha = 1f
+        overlay.scaleX = 1f
+        overlay.scaleY = 1f
+        overlay.translationX = 0f
+        overlay.translationY = 0f
+        overlay.pivotX = overlay.width / 2f
+        overlay.pivotY = overlay.height / 2f
+        overlayAnchor = null
+        overlayCloseDown = false
+        overlayClosing = false
+        tabsOverviewRefresh = null
+        overviewCardPreviews.clear()
+        if (Build.VERSION.SDK_INT >= 31) mainFrame?.setRenderEffect(null)
+        backdropBlurRadius = 0f
     }
 
     @SuppressLint("SetJavaScriptEnabled")
