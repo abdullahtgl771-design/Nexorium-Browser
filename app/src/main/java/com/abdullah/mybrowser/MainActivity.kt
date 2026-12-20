@@ -3210,10 +3210,10 @@ class MainActivity : Activity() {
         )
         showToolboxSubpage("Homepage Settings", "Personalize your start page", items)
     }
-    private fun showHomepageBlurDialog() {
-        val current = prefs.getInt("home_blur_intensity", 40).coerceIn(0, 100)
-        val content = LinearLayout(this).apply {
-            orientation = Lineaut(-1) })
+    private fun manageHomeShortcuts() {
+        val a = homeShortcuts()
+        val items = ArrayList<Tool>()
+        items.add(Tool(9, "Add shortcut", "Add a website to your homepage") { editHomeShortcut(-1) })
         for (i in 0 until a.length()) {
             val item = a.optJSONObject(i) ?: continue
             items.add(Tool(6, item.optString("name", "Website"), item.optString("url")) { editHomeShortcut(i) })
