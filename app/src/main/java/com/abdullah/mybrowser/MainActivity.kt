@@ -2188,33 +2188,25 @@ class MainActivity : Activity() {
     }
 
     private fun animateBackdropBlur(opening: Boolean) {
-        if (Build.VERSION.SDK_INT < 31) return
+        // Avoid per-frame full-screen RenderEffect updates; they stall mid-range GPUs.
         backdropBlurMotion?.cancel()
-        val from = backdropBlurRadius
-        val to = if (opening) 16f else 0f
-        val animator = android.animation.ValueAnimator.ofFloat(from, to)
-        animator.duration = if (opening) 340L else 220L
-        animator.interpolator = DecelerateInterpolator(1.5f)
-        animator.addUpdateListener {
-            val radius = it.animatedValue as Float
-            backdropBlurRadius = radius
-            mainFrame?.setRenderEffect(
-                if (radius > 0.15f) RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP) else null
-            )
-        }
-        backdropBlurMotion = animator
-        animator.start()
+        backdropBlurMotion = null
+        if (Build.VERSION.SDK_INT < 31) return
+        val radius = if (opening) 8f else 0f
+        backdropBlurRadius = radius
+        mainFrame?.setRenderEffect(
+            if (radius > 0f) RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.CLAMP) else null
+        )
     }
 
     // Chrome-like tab entry: keep a crisp snapshot of the active page and
     // move it into its real card position while the overview grid settles in.
     private fun snapshotTab(view: WebView): Bitmap? {
-        if (view.width <= 0 || view.height <= 0) return null
-        return try {
-            Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also {
-                view.draw(Canvas(it))
-            }
-        } catch (_: Exception) { null }
+        // Reuse the compact cached preview instead of drawing a full WebView on tap.
+        return thumbs[view] ?: run {
+            captureThumb(view)
+            thumbs[view]
+        }
     }
 
     private fun locationInOverlay(view: View): Pair<Int, Int> {
@@ -2284,7 +2276,6 @@ class MainActivity : Activity() {
                     if (gen != overlayGen) return@withEndAction
                     page.alpha = 1f
                     overlay.removeView(image)
-                    bitmap.recycle()
                 }.start()
         }
     }
@@ -4444,11 +4435,18 @@ window.vxFeedErr=function(){
     private fun captureThumb(w: WebView) {
         if (w.width <= 0 || w.height <= 0) return
         try {
-            val sc = 0.4f
-            val bmp = Bitmap.createBitmap((w.width * sc).toInt(), (w.height * sc).toInt(), Bitmap.Config.ARGB_8888)
-            val c = Canvas(bmp); c.scale(sc, sc); w.draw(c)
+            // Low-resolution RGB preview keeps tab switching responsive.
+            val sc = 0.24f
+            val bmp = Bitmap.createBitmap(
+                (w.width * sc).toInt().coerceAtLeast(1),
+                (w.height * sc).toInt().coerceAtLeast(1),
+                Bitmap.Config.RGB_565
+            )
+            val c = Canvas(bmp)
+            c.scale(sc, sc)
+            w.draw(c)
             thumbs[w] = bmp
-        } catch (e: Exception) {}
+        } catch (_: Exception) {}
     }
 
     private fun showTabsPage() {
@@ -4732,7 +4730,7 @@ window.vxFeedErr=function(){
         overlayMotion?.cancel()
         overlayMotion = null
         overlay.animate().cancel()
-        switchTo(index, animate = false)
+        switchTo(index, animate = false, capturePrevious = false)
         animateBackdropBlur(false)
 
         overlay.post {
@@ -4763,7 +4761,6 @@ window.vxFeedErr=function(){
                 .setInterpolator(DecelerateInterpolator(1.7f))
                 .withEndAction {
                     if (gen != overlayGen) return@withEndAction
-                    bitmap.recycle()
                     finishTabsOverviewClose(gen)
                 }.start()
         }
@@ -5000,9 +4997,9 @@ window.vxFeedErr=function(){
         super.onDestroy()
     }
 
-    private fun switchTo(i: Int, animate: Boolean = true) {
+    private fun switchTo(i: Int, animate: Boolean = true, capturePrevious: Boolean = true) {
         if (i !in tabs.indices) return
-        tabs.getOrNull(cur)?.let { captureThumb(it) }
+        if (capturePrevious && i != cur) tabs.getOrNull(cur)?.let { captureThumb(it) }
         container.animate().cancel()
         container.alpha = 1f
         container.removeAllViews()
@@ -5114,13 +5111,14 @@ window.vxFeedErr=function(){
         clearUndoTab()
         val wasCur = (i == cur)
         val w = tabs[i]
+        if (wasCur) captureThumb(w)
         undoTab = w
         undoTabIndex = i
         undoTabWasCurrent = wasCur
         if (wasCur) container.removeAllViews()
         tabs.removeAt(i)
         if (wasCur) {
-            switchTo(minOf(i, tabs.size - 1), animate = animateSwitch)
+            switchTo(minOf(i, tabs.size - 1), animate = animateSwitch, capturePrevious = false)
         } else {
             if (i < cur) cur--
             tabsBtn.count = tabs.size
