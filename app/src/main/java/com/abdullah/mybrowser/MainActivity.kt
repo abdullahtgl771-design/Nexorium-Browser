@@ -2205,7 +2205,74 @@ class MainActivity : Activity() {
         animator.start()
     }
 
-    private fun openOverlay(v: View, anchor: View? = null, startScale: Float = if (anchor != null) 0.14f else 0.96f) {
+    // Tab Overview has a dedicated transition. It must not share the generic overlay
+    // AnimatorSet because switching WebViews immediately after that animation caused
+    // two independent view trees to animate at once.
+    private fun openTabsOverview(page: View) {
+        if (overlay.visibility == View.VISIBLE) return
+        val gen = ++overlayGen
+        overlayClosing = false
+        overlayCloseDown = false
+        overlayAnchor = null
+        overlayStartScale = 1f
+        overlayMotion?.cancel()
+        overlayMotion = null
+        overlay.animate().cancel()
+        page.animate().cancel()
+        overlay.scaleX = 1f
+        overlay.scaleY = 1f
+        overlay.pivotX = 0f
+        overlay.pivotY = 0f
+        overlay.translationX = 0f
+        overlay.translationY = 0f
+        overlay.alpha = 0f
+        overlay.removeAllViews()
+        overlay.addView(page, FrameLayout.LayoutParams(mp, mp))
+        overlay.visibility = View.VISIBLE
+        animateBackdropBlur(true)
+        overlay.animate().alpha(1f).setDuration(140L)
+            .setInterpolator(DecelerateInterpolator(1.2f))
+            .withEndAction {
+                if (gen == overlayGen && overlay.getChildAt(0) === page) overlay.alpha = 1f
+            }.start()
+    }
+
+    private fun closeTabsOverview(onClosed: (() -> Unit)? = null) {
+        if (overlay.visibility != View.VISIBLE) {
+            onClosed?.invoke()
+            return
+        }
+        if (overlayClosing) return
+        overlayClosing = true
+        val gen = ++overlayGen
+        overlayMotion?.cancel()
+        overlayMotion = null
+        overlay.animate().cancel()
+        animateBackdropBlur(false)
+        overlay.animate().alpha(0f).setDuration(110L)
+            .setInterpolator(AccelerateInterpolator(1.1f))
+            .withEndAction {
+                if (gen != overlayGen) return@withEndAction
+                overlay.visibility = View.GONE
+                overlay.removeAllViews()
+                overlay.alpha = 1f
+                overlay.scaleX = 1f
+                overlay.scaleY = 1f
+                overlay.translationX = 0f
+                overlay.translationY = 0f
+                overlay.pivotX = overlay.width / 2f
+                overlay.pivotY = overlay.height / 2f
+                overlayAnchor = null
+                overlayCloseDown = false
+                overlayClosing = false
+                tabsOverviewRefresh = null
+                if (Build.VERSION.SDK_INT >= 31) mainFrame?.setRenderEffect(null)
+                backdropBlurRadius = 0f
+                onClosed?.invoke()
+            }.start()
+    }
+
+    private fun openOverlay(v: View, anchor: View? = null, startScale: Float = if (anchor != null) 0.14f else 0.96f)
         // Animate the full-screen overlay layer, never the page content itself.
         // Scaling a complex page (WebViews, previews, text) caused it to appear as a
         // detached miniature while the browser underneath remained visible.
@@ -4350,7 +4417,7 @@ window.vxFeedErr=function(){
                 shape = GradientDrawable.OVAL
                 setColor(cAccent)
             }
-            setOnClickListener { closeOverlay { newTab("home") } }
+            setOnClickListener { closeTabsOverview { newTab("home", animateSwitch = false) } }
         }
         val switcher = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -4379,7 +4446,7 @@ window.vxFeedErr=function(){
             setOnClickListener {
                 val popup = PopupMenu(this@MainActivity, this)
                 popup.menu.add("New tab").setOnMenuItemClickListener {
-                    closeOverlay { newTab("home") }; true
+                    closeTabsOverview { newTab("home", animateSwitch = false) }; true
                 }
                 popup.menu.add("Close all tabs").setOnMenuItemClickListener {
                     val dialog = AlertDialog.Builder(this@MainActivity)
@@ -4393,7 +4460,7 @@ window.vxFeedErr=function(){
                         .setMessage("All open tabs will be closed.")
                         .setNegativeButton("Cancel", null)
                         .setPositiveButton("Close all") { _, _ ->
-                            closeOverlay {
+                            closeTabsOverview {
                                 clearUndoTab()
                                 val oldTabs = tabs.toList()
                                 tabs.clear()
@@ -4504,7 +4571,7 @@ window.vxFeedErr=function(){
         // from the toolbar icon: that turns the entire grid into a tiny floating page
         // and exposes the Home screen underneath during the transition. Use a stable
         // full-screen fade/settle transition for this complex surface.
-        openOverlay(page, null, 1f)
+        openTabsOverview(page)
     }
 
     private fun tabCard(i: Int): View {
@@ -4562,7 +4629,7 @@ window.vxFeedErr=function(){
             gravity = Gravity.CENTER
             setTextColor(if (selected) selectedText else cText)
             setOnClickListener {
-                closeTabAt(i)
+                closeTabAt(i, animateSwitch = false)
                 tabsOverviewRefresh?.invoke()
             }
         }
@@ -4593,12 +4660,12 @@ window.vxFeedErr=function(){
             topMargin = dp(4)
             bottomMargin = dp(4)
         })
-        card.setOnClickListener { closeOverlay { switchTo(i) } }
+        card.setOnClickListener { closeTabsOverview { switchTo(i, animate = false) } }
         return card
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun newTab(url: String, incognito: Boolean = false, allowDuplicate: Boolean = false) {
+    private fun newTab(url: String, incognito: Boolean = false, allowDuplicate: Boolean = false, animateSwitch: Boolean = true) {
         if (!allowDuplicate && !incognito && url != "home") {
             val target = normalize(url)
             val existing = tabs.indexOfFirst { tab ->
@@ -4779,7 +4846,7 @@ window.vxFeedErr=function(){
         }
 
         tabs.add(w)
-        switchTo(tabs.size - 1)
+        switchTo(tabs.size - 1, animate = animateSwitch)
         if (url == "home") showHome(w) else w.loadUrl(normalize(url))
     }
 
@@ -4807,12 +4874,15 @@ window.vxFeedErr=function(){
         super.onDestroy()
     }
 
-    private fun switchTo(i: Int) {
+    private fun switchTo(i: Int, animate: Boolean = true) {
+        if (i !in tabs.indices) return
         tabs.getOrNull(cur)?.let { captureThumb(it) }
+        container.animate().cancel()
+        container.alpha = 1f
         container.removeAllViews()
         cur = i
         container.addView(tabs[i], FrameLayout.LayoutParams(mp, mp))
-        if (prefBool("tab_animation", true)) animateIn(container)
+        if (animate && prefBool("tab_animation", true)) animateIn(container)
         refreshVideoQuickButton()
         urlBar.text = display(tabs[i].url)
         tabsBtn.count = tabs.size
@@ -4905,14 +4975,14 @@ window.vxFeedErr=function(){
         }
     }
 
-    private fun closeTabAt(i: Int) {
+    private fun closeTabAt(i: Int, animateSwitch: Boolean = true) {
         if (i !in tabs.indices) return
         if (tabs.size == 1) {
             val old = tabs[0]
             container.removeAllViews()
             tabs.clear()
             wipeIfIncognito(old); thumbs.remove(old); old.destroy()
-            cur = -1; newTab("home")
+            cur = -1; newTab("home", animateSwitch = animateSwitch)
             return
         }
         clearUndoTab()
@@ -4924,7 +4994,7 @@ window.vxFeedErr=function(){
         if (wasCur) container.removeAllViews()
         tabs.removeAt(i)
         if (wasCur) {
-            switchTo(minOf(i, tabs.size - 1))
+            switchTo(minOf(i, tabs.size - 1), animate = animateSwitch)
         } else {
             if (i < cur) cur--
             tabsBtn.count = tabs.size
