@@ -1013,21 +1013,7 @@ class MainActivity : Activity() {
         if (d.id < 0) {
             val local = java.io.File(d.path)
             if (local.exists() && local.isFile) {
-                val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(
-                    local.extension.lowercase(Locale.ROOT)
-                ) ?: "*/*"
-                try {
-                    val uri = androidx.core.content.FileProvider.getUriForFile(
-                        this, "$packageName.fileprovider", local
-                    )
-                    val view = Intent(Intent.ACTION_VIEW).apply {
-                        setDataAndType(uri, mime)
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    }
-                    startActivity(Intent.createChooser(view, "Open with"))
-                } catch (e: Exception) {
-                    toast("No compatible app found to open this file")
-                }
+                toast("This saved item is not managed by Android Downloads")
             } else toast("File info missing")
             return
         }
