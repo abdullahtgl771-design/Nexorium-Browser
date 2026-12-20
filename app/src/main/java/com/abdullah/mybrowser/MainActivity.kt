@@ -3947,7 +3947,7 @@ window.vxFeedErr=function(){
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(if (light) Color.parseColor("#F1F1F1") else Color.parseColor("#121212"))
-            setPadding(dp(16), dp(10), dp(16), dp(8))
+            setPadding(dp(16), dp(6), dp(16), dp(8))
         }
 
         val head = LinearLayout(this).apply {
@@ -4006,11 +4006,11 @@ window.vxFeedErr=function(){
                 popup.show()
             }
         }
-        head.addView(add, lp(dp(44), dp(44)))
+        head.addView(add, lp(dp(40), dp(40)))
         head.addView(View(this), lp(0, 1, 1f))
-        head.addView(switcher, lp(dp(44), dp(44)))
+        head.addView(switcher, lp(dp(40), dp(40)))
         head.addView(View(this), lp(0, 1, 1f))
-        head.addView(more, lp(dp(34), dp(46)))
+        head.addView(more, lp(dp(30), dp(40)))
 
         val field = if (light) Color.parseColor("#DEDEDE") else Color.parseColor("#353535")
         val searchWrap = LinearLayout(this).apply {
@@ -4076,8 +4076,8 @@ window.vxFeedErr=function(){
             override fun afterTextChanged(s: Editable?) {}
         })
         sv.addView(col)
-        page.addView(head, lp(mp, dp(44)))
-        page.addView(searchWrap, lp(mp, dp(46)).apply { topMargin = dp(10) })
+        page.addView(head, lp(mp, dp(40)))
+        page.addView(searchWrap, lp(mp, dp(44)).apply { topMargin = dp(8) })
         page.addView(sv, lp(mp, 0, 1f).apply { topMargin = dp(2) })
         openOverlay(page)
     }
