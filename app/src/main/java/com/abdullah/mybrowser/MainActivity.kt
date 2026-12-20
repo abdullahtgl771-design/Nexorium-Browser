@@ -3471,7 +3471,16 @@ window.vxFeedErr=function(){
             .setNegativeButton("Close", null)
             .create()
         dialog.show()
-        dialog.window?.setBackgroundDrawableResource(android.R.drawable.dialog_holo_light_frame)
+        val dialogFill = when (themeMode) {
+            "light" -> Color.rgb(248, 247, 251)
+            "oled" -> Color.rgb(18, 18, 22)
+            else -> Color.rgb(37, 33, 48)
+        }
+        dialog.window?.setBackgroundDrawable(GradientDrawable().apply {
+            setColor(dialogFill)
+            cornerRadius = dp(22).toFloat()
+            setStroke(dp(1), if (themeMode == "light") Color.argb(0x35, 35, 30, 55) else Color.argb(0x35, 255, 255, 255))
+        })
         dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels - dp(36), dp(420)), dp(620))
     }
 
@@ -4117,7 +4126,7 @@ window.vxFeedErr=function(){
             val callback = android.window.OnBackInvokedCallback { navigateToolboxBack() }
             toolboxBackCallback = callback
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
-                android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY,
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,
                 callback
             )
         }
