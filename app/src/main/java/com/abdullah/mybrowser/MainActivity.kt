@@ -2219,6 +2219,8 @@ class MainActivity : Activity() {
 
     private fun openTabsOverview(page: View) {
         if (overlay.visibility == View.VISIBLE) return
+        val active = tabs.getOrNull(cur)
+        val bitmap = active?.let { snapshotTab(it) }
         val gen = ++overlayGen
         overlayClosing = false
         overlayCloseDown = false
@@ -2227,11 +2229,9 @@ class MainActivity : Activity() {
         overlayMotion = null
         overlay.animate().cancel()
 
-        // Do not stretch a full-page WebView snapshot into the much wider tab
-        // preview card: the changing aspect ratio makes the card contents look
-        // squeezed during entry. Reveal the real, correctly-sized cards instead.
-        page.alpha = 0f
-        page.translationY = dp(8).toFloat()
+        // Keep the browser page from showing through while the active-tab
+        // snapshot travels into its preview card.
+        page.alpha = if (bitmap != null) 0f else 1f
         overlay.setBackgroundColor(
             if (themeMode == "light") Color.parseColor("#F1F1F1")
             else Color.parseColor("#121212")
@@ -2248,13 +2248,52 @@ class MainActivity : Activity() {
 
         overlay.post {
             if (gen != overlayGen || overlay.visibility != View.VISIBLE) return@post
-            page.animate().cancel()
-            page.animate()
-                .alpha(1f)
-                .translationY(0f)
-                .setDuration(220L)
-                .setInterpolator(DecelerateInterpolator(1.5f))
-                .start()
+            val target = active?.let { overviewCardPreviews[it] }
+            if (bitmap == null || target == null ||
+                container.width <= 0 || container.height <= 0 ||
+                target.width <= 0 || target.height <= 0
+            ) {
+                page.animate().alpha(1f).setDuration(180L).start()
+                return@post
+            }
+
+            val start = locationInOverlay(container)
+            val end = locationInOverlay(target)
+            // Use one scale factor for both axes. FIT_CENTER preserves the
+            // WebView snapshot's aspect ratio instead of squeezing it to the
+            // card's different shape.
+            val fitScale = minOf(
+                target.width.toFloat() / container.width,
+                target.height.toFloat() / container.height
+            ).coerceAtMost(1f)
+            val targetCenterX = end.first + target.width / 2f
+            val targetCenterY = end.second + target.height / 2f
+            val image = ImageView(this).apply {
+                setImageBitmap(bitmap)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                pivotX = 0f
+                pivotY = 0f
+                elevation = dp(3).toFloat()
+            }
+            val imageLp = FrameLayout.LayoutParams(container.width, container.height)
+            imageLp.leftMargin = start.first
+            imageLp.topMargin = start.second
+            overlay.addView(image, imageLp)
+
+            page.animate().alpha(1f).setDuration(360L)
+                .setInterpolator(DecelerateInterpolator(1.5f)).start()
+            image.animate()
+                .translationX(targetCenterX - (start.first + container.width * fitScale / 2f))
+                .translationY(targetCenterY - (start.second + container.height * fitScale / 2f))
+                .scaleX(fitScale)
+                .scaleY(fitScale)
+                .setDuration(360L)
+                .setInterpolator(DecelerateInterpolator(1.7f))
+                .withEndAction {
+                    if (gen != overlayGen) return@withEndAction
+                    page.alpha = 1f
+                    overlay.removeView(image)
+                }.start()
         }
     }
 
