@@ -2781,7 +2781,7 @@ class MainActivity : Activity() {
             setPadding(dp(20), dp(18), dp(20), dp(12))
             background = GradientDrawable().apply {
                 cornerRadius = dp(24).toFloat()
-                setColor(if (isLightTheme()) Color.WHITE else Color.rgb(30, 30, 34))
+                setColor(if ((themeMode == "light")) Color.WHITE else Color.rgb(30, 30, 34))
                 setStroke(dp(1), Color.argb(45, cAccent ushr 16 and 255, cAccent ushr 8 and 255, cAccent and 255))
             }
         }
@@ -2798,7 +2798,7 @@ class MainActivity : Activity() {
                 setPadding(dp(10), dp(11), dp(10), dp(11))
                 background = GradientDrawable().apply {
                     cornerRadius = dp(14).toFloat()
-                    setColor(Color.argb(if (isLightTheme()) 16 else 28,
+                    setColor(Color.argb(if ((themeMode == "light")) 16 else 28,
                         cAccent ushr 16 and 255, cAccent ushr 8 and 255, cAccent and 255))
                 }
                 isClickable = true; isFocusable = true
