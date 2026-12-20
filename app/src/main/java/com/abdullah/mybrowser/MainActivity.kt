@@ -4340,15 +4340,37 @@ window.vxFeedErr=function(){
                     closeOverlay { newTab("home") }; true
                 }
                 popup.menu.add("Close all tabs").setOnMenuItemClickListener {
-                    closeOverlay {
-                        clearUndoTab()
-                        val oldTabs = tabs.toList()
-                        tabs.clear()
-                        container.removeAllViews()
-                        oldTabs.forEach { old -> wipeIfIncognito(old); thumbs.remove(old); old.destroy() }
-                        cur = -1
-                        newTab("home")
+                    val dialog = AlertDialog.Builder(this@MainActivity)
+                        .setTitle("Close all tabs?")
+                        .setMessage("All open tabs will be closed.")
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Close all") { _, _ ->
+                            closeOverlay {
+                                clearUndoTab()
+                                val oldTabs = tabs.toList()
+                                tabs.clear()
+                                container.removeAllViews()
+                                oldTabs.forEach { old -> wipeIfIncognito(old); thumbs.remove(old); old.destroy() }
+                                cur = -1
+                                newTab("home")
+                            }
+                        }
+                        .create()
+                    dialog.setOnShowListener {
+                        dialog.window?.setBackgroundDrawable(
+                            GradientDrawable().apply {
+                                cornerRadius = dp(22).toFloat()
+                                setColor(Color.rgb(62, 62, 62))
+                            }
+                        )
+                        dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)
+                            ?.setTextColor(Color.WHITE)
+                        dialog.findViewById<TextView>(android.R.id.message)
+                            ?.setTextColor(Color.WHITE)
+                        dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(Color.WHITE)
+                        dialog.getButton(AlertDialog.BUTTON_NEGATIVE)?.setTextColor(Color.WHITE)
                     }
+                    dialog.show()
                     true
                 }
                 popup.show()
