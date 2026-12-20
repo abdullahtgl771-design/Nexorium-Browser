@@ -1159,13 +1159,13 @@ class MainActivity : Activity() {
         t1.textSize = 15f
         t1.setTextColor(cText)
         t1.maxLines = 1
-        t1.ellipsize = TextUtils.TruncateAt.END
+        t1.ellipsize = null
         val t2 = TextView(this)
         t2.text = dlSubtitle(d, st, fmt, 0L)
         t2.textSize = 12f
         t2.setTextColor(cGray)
         t2.maxLines = 1
-        t2.ellipsize = TextUtils.TruncateAt.END
+        t2.ellipsize = null
         val pb = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
         pb.max = 100
         pb.progressTintList = ColorStateList.valueOf(cAccent)
@@ -1302,11 +1302,12 @@ class MainActivity : Activity() {
         val chipViews = ArrayList<TextView>()
         val chipsRow = LinearLayout(this)
         chipsRow.orientation = LinearLayout.HORIZONTAL
-        chipsRow.setPadding(0, dp(8), 0, dp(8))
+        chipsRow.gravity = Gravity.CENTER_VERTICAL
+        chipsRow.setPadding(0, dp(4), 0, dp(4))
         for (n in arrayOf("All", "Downloading", "Completed", "Failed", "Images", "Videos", "Documents", "APKs", "Audio", "Other")) {
             val chip = pillTab(n)
             chip.minWidth = dp(76)
-            chip.setPadding(dp(10), dp(10), dp(10), dp(10))
+            chip.setPadding(dp(12), dp(8), dp(12), dp(8))
             chipViews.add(chip)
             val chipLp = lp(wc, dp(44))
             chipLp.marginEnd = dp(6)
@@ -1314,7 +1315,9 @@ class MainActivity : Activity() {
         }
         val chipScroll = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
-            addView(chipsRow, ViewGroup.LayoutParams(wc, wc))
+            clipToPadding = false
+            clipChildren = false
+            addView(chipsRow, ViewGroup.LayoutParams(wc, dp(56)))
         }
 
         val sv = ScrollView(this)
@@ -1331,7 +1334,20 @@ class MainActivity : Activity() {
         fun refresh() {
             list.removeAllViews()
             rows.clear()
-            for ((i, c) in chipViews.withIndex()) styleTab(c, i == fcat)
+            for ((i, c) in chipViews.withIndex()) {
+                if (i == fcat) {
+                    c.background = GradientDrawable().apply {
+                        cornerRadius = dp(16).toFloat()
+                        setColor(if (themeMode == "light") Color.parseColor("#E8E8E8") else Color.parseColor("#25252A"))
+                    }
+                    c.setTextColor(cText)
+                    c.elevation = 0f
+                } else {
+                    c.background = null
+                    c.setTextColor(cGray)
+                    c.elevation = 0f
+                }
+            }
             val filteredItems = downloadHist.filter { matchesDownloadFilter(it, fcat) && (searchQuery.isEmpty() || it.name.contains(searchQuery, true)) }
             val items = when (sortMode) {
                 1 -> filteredItems.sortedBy { it.ms }
@@ -1395,43 +1411,53 @@ class MainActivity : Activity() {
         page.addView(head)
         page.addView(storage)
         page.addView(searchBox, lp(mp, dp(44)))
-        page.addView(chipScroll, lp(mp, dp(52)))
+        page.addView(chipScroll, lp(mp, dp(64)))
         page.addView(sv, lp(mp, 0, 1f))
         openOverlay(page)
 
-        // live progress while this page is open
+        // Poll DownloadManager off the UI thread for smoother, more frequent live stats.
         val gen = overlayGen
-        val tick = object : Runnable {
-            override fun run() {
-                if (gen != overlayGen || overlay.visibility != View.VISIBLE) return
-                var changed = false
+        Thread {
+            while (gen == overlayGen && overlay.visibility == View.VISIBLE && !isFinishing) {
+                val snapshot = downloadHist.toList()
+                val updates = ArrayList<Triple<DownloadItem, LongArray?, Long>>()
                 var totalSpeed = 0L
-                for (d in downloadHist) {
-                    val r = rows[d.id] ?: continue
+                var changed = false
+                for (d in snapshot) {
+                    if (!rows.containsKey(d.id) || d.id < 0) continue
                     val st = queryDl(d.id)
-                    val code = if (st != null) st[0].toInt() else -1
+                    val code = st?.getOrNull(0)?.toInt() ?: -1
                     if (code != (last[d.id] ?: -2)) {
                         changed = true
                         last[d.id] = code
                     }
+                    var speed = 0L
                     if (st != null) {
                         val now = System.currentTimeMillis()
                         val prev = spd[d.id]
-                        var speed = 0L
-                        if (prev != null && now > prev[1]) speed = ((st[1] - prev[0]) * 1000L) / (now - prev[1])
-                        if (speed < 0L) speed = 0L
-                        totalSpeed += speed
+                        if (prev != null && now > prev[1]) speed = (((st[1] - prev[0]).coerceAtLeast(0L) * 1000L) / (now - prev[1]))
                         spd[d.id] = longArrayOf(st[1], now)
-                        r.sub.text = dlSubtitle(d, st, fmt, speed)
-                        r.bar.progress = dlPct(st)
+                        if (code == DownloadManager.STATUS_RUNNING) totalSpeed += speed
                     }
+                    updates.add(Triple(d, st, speed))
                 }
-                speedText.text = if (totalSpeed > 0L) "Total speed: " + Formatter.formatFileSize(this@MainActivity, totalSpeed) + "/s" else "Total speed: —"
-                if (changed) refresh()
-                handler.postDelayed(this, 1000L)
+                val speedNow = totalSpeed
+                runOnUiThread {
+                    if (gen != overlayGen || overlay.visibility != View.VISIBLE) return@runOnUiThread
+                    for ((d, st, speed) in updates) {
+                        val r = rows[d.id] ?: continue
+                        r.sub.text = dlSubtitle(d, st, fmt, speed)
+                        r.bar.progress = st?.let { dlPct(it) } ?: 0
+                        val code = st?.getOrNull(0)?.toInt() ?: -1
+                        r.bar.visibility = if (code == DownloadManager.STATUS_RUNNING ||
+                            code == DownloadManager.STATUS_PENDING || code == DownloadManager.STATUS_PAUSED) View.VISIBLE else View.GONE
+                    }
+                    speedText.text = if (speedNow > 0L) "Total speed: " + Formatter.formatFileSize(this@MainActivity, speedNow) + "/s" else "Total speed: —"
+                    if (changed) refresh()
+                }
+                try { Thread.sleep(500L) } catch (_: InterruptedException) { break }
             }
-        }
-        handler.postDelayed(tick, 1000L)
+        }.start()
     }
 
 
