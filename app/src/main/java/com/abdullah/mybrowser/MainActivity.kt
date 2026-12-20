@@ -2272,7 +2272,7 @@ class MainActivity : Activity() {
             }.start()
     }
 
-    private fun openOverlay(v: View, anchor: View? = null, startScale: Float = if (anchor != null) 0.14f else 0.96f)
+    private fun openOverlay(v: View, anchor: View? = null, startScale: Float = if (anchor != null) 0.14f else 0.96f) {
         // Animate the full-screen overlay layer, never the page content itself.
         // Scaling a complex page (WebViews, previews, text) caused it to appear as a
         // detached miniature while the browser underneath remained visible.
