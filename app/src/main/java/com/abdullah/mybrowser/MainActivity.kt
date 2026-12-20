@@ -570,7 +570,7 @@ class MainActivity : Activity() {
                 val data = connection.inputStream.bufferedReader().use { it.readText() }
                 val root = JSONObject(data)
                 val config = root.optJSONObject("remote_config") ?: JSONObject()
-                if (config.has("homepage_discover")) {
+                if (config.has("homepage_discover") && !prefs.getBoolean("discover_user_override", false)) {
                     prefs.edit().putBoolean("discover_enabled", config.optBoolean("homepage_discover", true)).apply()
                 }
                 if (config.has("homepage_shortcuts")) {
@@ -2704,7 +2704,7 @@ class MainActivity : Activity() {
             Tool(28, "Manage shortcuts", "${homeShortcuts().length()} shortcuts · add, edit or remove") { manageHomeShortcuts() },
             Tool(30, "Search bar widget", "Change style and show or hide buttons") { showSearchWidgetSettings() },
             Tool(29, "Discover", if (discover) "Enabled · tap to turn off" else "Disabled · tap to turn on") {
-                prefs.edit().putBoolean("discover_enabled", !discover).apply()
+                prefs.edit().putBoolean("discover_enabled", !discover).putBoolean("discover_user_override", true).apply()
                 refreshHomeIfVisible()
                 showHomepageSettings()
             },
@@ -3954,13 +3954,11 @@ window.vxFeedErr=function(){
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val add = TextView(this).apply {
-            text = "+"
-            textSize = 34f
-            gravity = Gravity.CENTER
-            setTextColor(if (light) Color.WHITE else Color.BLACK)
+        val add = IconView(this, 9).apply {
+            ratio = 0.72f
+            tint = if (Color.luminance(cAccent) > 0.55f) Color.BLACK else Color.WHITE
             background = GradientDrawable().apply {
-                cornerRadius = dp(20).toFloat()
+                shape = GradientDrawable.OVAL
                 setColor(cAccent)
             }
             setOnClickListener { closeOverlay(); newTab("home") }
@@ -3983,15 +3981,7 @@ window.vxFeedErr=function(){
             }
             setOnClickListener { }
         }
-        val grid = TextView(this).apply {
-            text = "▦"
-            textSize = 25f
-            gravity = Gravity.CENTER
-            setTextColor(cText)
-            setOnClickListener { }
-        }
         switcher.addView(count, lp(dp(42), dp(42)))
-        switcher.addView(grid, lp(dp(42), dp(42)))
         val more = TextView(this).apply {
             text = "⋮"
             textSize = 27f
@@ -4016,9 +4006,9 @@ window.vxFeedErr=function(){
                 popup.show()
             }
         }
-        head.addView(add, lp(dp(42), dp(42)))
+        head.addView(add, lp(dp(44), dp(44)))
         head.addView(View(this), lp(0, 1, 1f))
-        head.addView(switcher, lp(wc, dp(50)))
+        head.addView(switcher, lp(dp(50), dp(50)))
         head.addView(View(this), lp(0, 1, 1f))
         head.addView(more, lp(dp(34), dp(46)))
 
@@ -4027,20 +4017,19 @@ window.vxFeedErr=function(){
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             background = GradientDrawable().apply {
-                cornerRadius = dp(28).toFloat()
+                cornerRadius = dp(26).toFloat()
                 setColor(field)
             }
-            setPadding(dp(16), 0, dp(14), 0)
+            setPadding(dp(13), 0, dp(14), 0)
         }
-        val searchIcon = TextView(this).apply {
-            text = "⌕"
-            textSize = 25f
-            gravity = Gravity.CENTER
-            setTextColor(if (light) Color.DKGRAY else Color.LTGRAY)
+        val searchIcon = IconView(this, 6).apply {
+            ratio = 0.72f
+            tint = if (light) Color.DKGRAY else Color.LTGRAY
+            isClickable = false
         }
         val search = EditText(this).apply {
             hint = "Search your tabs"
-            textSize = 17f
+            textSize = 16f
             setTextColor(cText)
             setHintTextColor(if (light) Color.DKGRAY else Color.LTGRAY)
             setSingleLine(true)
@@ -4048,7 +4037,7 @@ window.vxFeedErr=function(){
             imeOptions = EditorInfo.IME_ACTION_SEARCH
             setPadding(dp(8), 0, dp(4), 0)
         }
-        searchWrap.addView(searchIcon, lp(dp(30), mp))
+        searchWrap.addView(searchIcon, lp(dp(28), dp(42)))
         searchWrap.addView(search, lp(0, mp, 1f))
 
         val sv = ScrollView(this).apply { clipToPadding = false; isFillViewport = true }
@@ -4088,7 +4077,7 @@ window.vxFeedErr=function(){
         })
         sv.addView(col)
         page.addView(head, lp(mp, dp(50)))
-        page.addView(searchWrap, lp(mp, dp(42)).apply { topMargin = dp(10) })
+        page.addView(searchWrap, lp(mp, dp(46)).apply { topMargin = dp(10) })
         page.addView(sv, lp(mp, 0, 1f).apply { topMargin = dp(2) })
         openOverlay(page)
     }
@@ -4105,30 +4094,39 @@ window.vxFeedErr=function(){
 
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(4), dp(4), dp(4), dp(4))
+            setPadding(dp(3), dp(3), dp(3), dp(3))
             background = GradientDrawable().apply {
-                cornerRadius = dp(26).toFloat()
-                setColor(if (selected) cAccent else cardSurface)
+                cornerRadius = dp(23).toFloat()
+                setColor(cardSurface)
+                if (selected) setStroke(dp(2), cAccent)
             }
         }
         val head = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(5), 0, 0, 0)
+            setPadding(dp(7), 0, dp(3), 0)
+            background = GradientDrawable().apply {
+                cornerRadius = dp(17).toFloat()
+                setColor(if (selected) cAccent else cardSurface)
+            }
         }
         val favicon = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            w.favicon?.let { setImageBitmap(it) }
-            if (drawable == null) {
-                setImageDrawable(GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(if (selected) selectedText else cAccent)
-                })
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(if (selected) selectedText else cAccent)
+            }
+            clipToOutline = true
+            val iconBitmap = w.favicon
+            if (iconBitmap != null) {
+                setImageBitmap(iconBitmap)
+            } else {
+                try { setImageDrawable(packageManager.getApplicationIcon(packageName)) } catch (_: Exception) { }
             }
         }
         val title = TextView(this).apply {
             text = name
-            textSize = 16f
+            textSize = 15f
             setTextColor(if (selected) selectedText else cText)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
@@ -4136,7 +4134,7 @@ window.vxFeedErr=function(){
         }
         val close = TextView(this).apply {
             text = "×"
-            textSize = 29f
+            textSize = 25f
             gravity = Gravity.CENTER
             setTextColor(if (selected) selectedText else cText)
             setOnClickListener {
@@ -4145,9 +4143,9 @@ window.vxFeedErr=function(){
                 handler.postDelayed({ if (!isFinishing) showTabsPage() }, 230L)
             }
         }
-        head.addView(favicon, lp(dp(22), dp(32)))
+        head.addView(favicon, lp(dp(26), dp(26)))
         head.addView(title, lp(0, dp(40), 1f))
-        head.addView(close, lp(dp(36), dp(40)))
+        head.addView(close, lp(dp(34), dp(40)))
 
         val preview = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
