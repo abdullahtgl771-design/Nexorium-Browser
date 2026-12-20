@@ -428,6 +428,7 @@ class MainActivity : Activity() {
     private var forceFeed = false
     private var overlayGen = 0
     private var toolboxPopup: PopupWindow? = null
+    private var toolboxBackCallback: android.window.OnBackInvokedCallback? = null
     private var toolboxContent: LinearLayout? = null
     private var toolboxBackdrop: View? = null
     private var overlayAnchor: View? = null
@@ -668,7 +669,8 @@ class MainActivity : Activity() {
             exitFullscreen()
             return
         }
-        if (toolboxPopup?.isShowing == true) { dismissToolbox(true); return }
+        // Keep the toolbox open on system Back; use its visible close button to dismiss it.
+        if (toolboxPopup?.isShowing == true) return
         if (overlay.visibility == View.VISIBLE) {
             closeOverlay()
             return
@@ -3996,6 +3998,12 @@ window.vxFeedErr=function(){
         popup.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
         popup.elevation = dp(18).toFloat()
         popup.setOnDismissListener {
+            if (Build.VERSION.SDK_INT >= 33) {
+                toolboxBackCallback?.let { callback ->
+                    onBackInvokedDispatcher.unregisterOnBackInvokedCallback(callback)
+                }
+            }
+            toolboxBackCallback = null
             toolboxPopup = null
             toolboxContent = null
             toolboxBackdrop = null
@@ -4004,6 +4012,14 @@ window.vxFeedErr=function(){
             if (Build.VERSION.SDK_INT >= 31) mainFrame?.setRenderEffect(null)
         }
         toolboxPopup = popup
+        if (Build.VERSION.SDK_INT >= 33) {
+            val callback = android.window.OnBackInvokedCallback { /* Intentionally keep the menu open. */ }
+            toolboxBackCallback = callback
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY,
+                callback
+            )
+        }
         if (Build.VERSION.SDK_INT >= 31) mainFrame?.setRenderEffect(RenderEffect.createBlurEffect(dp(10).toFloat(), dp(10).toFloat(), Shader.TileMode.CLAMP))
         popup.showAsDropDown(menuBtn, -dp(8), dp(4), Gravity.END)
         panel.post {
@@ -4076,9 +4092,25 @@ window.vxFeedErr=function(){
         val card = LinearLayout(this); card.orientation = LinearLayout.HORIZONTAL
         card.gravity = Gravity.CENTER_VERTICAL
         card.setPadding(dp(12), dp(10), dp(10), dp(10))
-        card.background = glass(18, 0x36, 0x20)
+        val tileFill = when (themeMode) {
+            "light" -> Color.rgb(255, 255, 255)
+            "oled" -> Color.rgb(29, 29, 33)
+            else -> Color.rgb(57, 52, 68)
+        }
+        val tileStroke = if (themeMode == "light") Color.argb(0x28, 35, 30, 55)
+            else Color.argb(0x24, 255, 255, 255)
+        card.background = GradientDrawable().apply {
+            setColor(tileFill)
+            cornerRadius = dp(16).toFloat()
+            setStroke(dp(1), tileStroke)
+        }
+        card.elevation = 0f
         val iconBg = FrameLayout(this)
-        iconBg.background = glass(14, 0x40, 0x28)
+        iconBg.background = GradientDrawable().apply {
+            val iconTint = Color.argb(0x20, Color.red(cAccent), Color.green(cAccent), Color.blue(cAccent))
+            setColor(if (themeMode == "light") Color.rgb(241, 239, 247) else iconTint)
+            cornerRadius = dp(12).toFloat()
+        }
         val ic = IconView(this, tool.kind); ic.tint = cAccent; ic.ratio = 0.58f; ic.isClickable = false
         iconBg.addView(ic, FrameLayout.LayoutParams(mp, mp))
         val texts = LinearLayout(this); texts.orientation = LinearLayout.VERTICAL
