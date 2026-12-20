@@ -4142,6 +4142,9 @@ window.vxFeedErr=function(){
                 handler.postDelayed({ if (!isFinishing) showTabsPage() }, 230L)
             }
         }
+        // Keep the favicon and title visually centered after the compact header change.
+        favicon.translationY = dp(2).toFloat()
+        title.translationY = dp(2).toFloat()
         head.addView(favicon, lp(dp(26), dp(26)))
         head.addView(title, lp(0, dp(32), 1f))
         head.addView(close, lp(dp(32), dp(32)))
