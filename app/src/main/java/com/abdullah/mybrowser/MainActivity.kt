@@ -4417,7 +4417,8 @@ window.vxFeedErr=function(){
         page.addView(head, lp(mp, dp(50)))
         page.addView(searchWrap, lp(mp, dp(44)).apply { topMargin = dp(8) })
         page.addView(sv, lp(mp, 0, 1f).apply { topMargin = dp(2) })
-        openOverlay(page)
+        // Expand the tab overview from the toolbar tab button, then reverse to it on close.
+        openOverlay(page, tabsBtn, 0.12f)
     }
 
     private fun tabCard(i: Int): View {
