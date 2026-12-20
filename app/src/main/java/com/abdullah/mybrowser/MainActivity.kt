@@ -2924,6 +2924,50 @@ class MainActivity : Activity() {
             cardLp.setMargins(dp(10), dp(7), dp(10), dp(6))
             page.addView(siteCard, cardLp)
         }
+        // Offer a clipboard URL only when the user explicitly opens the address/search screen.
+        if (prefill.isBlank()) {
+            try {
+                val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                val clipText = clipboard.primaryClip?.takeIf { it.itemCount > 0 }
+                    ?.getItemAt(0)?.coerceToText(this)?.toString()?.trim().orEmpty()
+                if (clipText.matches(Regex("^https?://\\\\S+$", RegexOption.IGNORE_CASE))) {
+                    val clipCard = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = Gravity.CENTER_VERTICAL
+                        background = glass(18, 0x28, 0x14)
+                        setPadding(dp(12), dp(8), dp(8), dp(8))
+                    }
+                    val clipLabel = TextView(this).apply {
+                        text = "Link in clipboard  ·  " + clipText
+                        textSize = 12f
+                        setTextColor(cGray)
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.MIDDLE
+                    }
+                    val paste = TextView(this).apply {
+                        text = "Paste"
+                        textSize = 13f
+                        typeface = Typeface.DEFAULT_BOLD
+                        setTextColor(cAccent)
+                        gravity = Gravity.CENTER
+                        setPadding(dp(12), dp(8), dp(8), dp(8))
+                        setOnClickListener {
+                            et.setText(clipText)
+                            et.setSelection(et.text.length)
+                            et.requestFocus()
+                        }
+                    }
+                    clipCard.addView(clipLabel, LinearLayout.LayoutParams(0, wc, 1f))
+                    clipCard.addView(paste, lp(wc, dp(38)))
+                    val clipLp = lp(mp, wc)
+                    clipLp.setMargins(dp(8), dp(8), dp(8), dp(4))
+                    page.addView(clipCard, clipLp)
+                }
+            } catch (e: Exception) {
+                // Clipboard access is optional; keep address search available if unavailable.
+            }
+        }
+
         page.addView(sv, lp(mp, 0, 1f))
 
         et.setText(prefill)
