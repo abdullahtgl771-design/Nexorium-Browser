@@ -4745,7 +4745,7 @@ window.vxFeedErr=function(){
     private fun clearUndoTab() {
         undoTabTimeout?.let { handler.removeCallbacks(it) }
         undoTabTimeout = null
-        undoTabSnackbar?.let { mainFrame?.removeView(it) }
+        undoTabSnackbar?.let { (it.parent as? ViewGroup)?.removeView(it) }
         undoTabSnackbar = null
         undoTab?.let { old ->
             if (!tabs.contains(old)) {
@@ -4759,8 +4759,9 @@ window.vxFeedErr=function(){
     }
 
     private fun showUndoTabSnackbar() {
-        val root = mainFrame ?: return
-        undoTabSnackbar?.let { root.removeView(it) }
+        // Keep the Undo bar above both the browser content and full-screen overlays.
+        val root = appRoot ?: mainFrame ?: return
+        undoTabSnackbar?.let { (it.parent as? ViewGroup)?.removeView(it) }
         val closedTab = undoTab
         val siteName = closedTab?.title?.takeIf { it.isNotBlank() }
             ?: closedTab?.url?.let { hostOf(it) }?.takeIf { it.isNotBlank() }
@@ -4806,7 +4807,7 @@ window.vxFeedErr=function(){
         val closed = undoTab ?: return
         undoTabTimeout?.let { handler.removeCallbacks(it) }
         undoTabTimeout = null
-        undoTabSnackbar?.let { mainFrame?.removeView(it) }
+        undoTabSnackbar?.let { (it.parent as? ViewGroup)?.removeView(it) }
         undoTabSnackbar = null
         val index = undoTabIndex.coerceIn(0, tabs.size)
         tabs.add(index, closed)
