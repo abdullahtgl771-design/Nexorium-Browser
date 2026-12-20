@@ -4467,7 +4467,7 @@ window.vxFeedErr=function(){
                                 container.removeAllViews()
                                 oldTabs.forEach { old -> wipeIfIncognito(old); thumbs.remove(old); old.destroy() }
                                 cur = -1
-                                newTab("home")
+                                newTab("home", animateSwitch = false)
                             }
                         }
                         .create()
