@@ -151,6 +151,7 @@ class IconView(ctx: Context, private val kind: Int) : View(ctx) {
             34 -> { c.drawCircle(12f, 12f, 4f, p); c.drawLine(12f, 2f, 12f, 5f, p); c.drawLine(12f, 19f, 12f, 22f, p); c.drawLine(2f, 12f, 5f, 12f, p); c.drawLine(19f, 12f, 22f, 12f, p); c.drawLine(4.8f, 4.8f, 7f, 7f, p); c.drawLine(17f, 17f, 19.2f, 19.2f, p); c.drawLine(17f, 7f, 19.2f, 4.8f, p); c.drawLine(4.8f, 19.2f, 7f, 17f, p) }
             36 -> { c.drawRoundRect(8f, 3f, 21f, 16f, 2f, 2f, p); c.drawRoundRect(3f, 8f, 16f, 21f, 2f, 2f, p) }
             37 -> { path.moveTo(4f, 17f); path.lineTo(16.5f, 4.5f); path.quadTo(18f, 3f, 19.5f, 4.5f); path.lineTo(20f, 5f); path.quadTo(21.5f, 6.5f, 20f, 8f); path.lineTo(7.5f, 20.5f); path.lineTo(3f, 21f); path.close(); c.drawPath(path, p) }
+            38 -> { c.drawCircle(12f, 12f, 9f, p); c.drawCircle(12f, 7f, 1.15f, t); c.drawLine(12f, 10.5f, 12f, 17f, p) }
             35 -> { path.moveTo(17.5f, 3.5f); path.quadTo(8f, 4f, 8f, 12f); path.quadTo(8f, 20f, 17.5f, 20.5f); path.quadTo(12f, 23f, 6f, 19f); path.quadTo(1f, 12f, 6f, 5f); path.quadTo(11f, 1f, 17.5f, 3.5f); c.drawPath(path, p) }
         }
         c.restore()
@@ -672,7 +673,7 @@ class MainActivity : Activity() {
             exitFullscreen()
             return
         }
-        if (toolboxPopup?.isShowing == true) { dismissToolbox(true); return }
+        if (toolboxPopup?.isShowing == true) { navigateToolboxBack(); return }
         if (overlay.visibility == View.VISIBLE) {
             closeOverlay()
             return
@@ -3984,7 +3985,16 @@ window.vxFeedErr=function(){
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(14), dp(16), dp(14))
-            background = glass(18, 0x36, 0x20)
+            background = GradientDrawable().apply {
+                setColor(when (themeMode) {
+                    "light" -> Color.rgb(255, 255, 255)
+                    "oled" -> Color.rgb(29, 29, 33)
+                    else -> Color.rgb(57, 52, 68)
+                })
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), if (themeMode == "light") Color.argb(0x28, 35, 30, 55) else Color.argb(0x24, 255, 255, 255))
+            }
+            elevation = 0f
         }
         val heading = TextView(this).apply {
             text = title
@@ -4178,7 +4188,7 @@ window.vxFeedErr=function(){
         val head = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(2), dp(2), dp(2), dp(12)) }
         if (showBack) {
             val back = IconView(this, 0).apply { tint = cGray }
-            back.setOnClickListener { showToolbox() }
+            back.setOnClickListener { navigateToolboxBack() }
             head.addView(back, lp(dp(40), dp(42)))
         } else {
             val logoId = resources.getIdentifier("logo", "drawable", packageName)
