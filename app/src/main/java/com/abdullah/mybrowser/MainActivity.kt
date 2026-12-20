@@ -499,7 +499,7 @@ class MainActivity : Activity() {
         "oled" -> Color.parseColor("#B8B8C2")
         else -> Color.parseColor("#B2B0C2")
     }
-    private val cAccent: Int get() = when (themeMode) {
+    private val cAccent: Int get() = prefs.getInt("custom_accent_color", 0).takeIf { it != 0 } ?: when (themeMode) {
         "light" -> Color.parseColor("#202020")
         "oled" -> Color.parseColor("#B8B8C2")
         else -> Color.parseColor("#9A86FF")
@@ -1918,6 +1918,47 @@ class MainActivity : Activity() {
             if (shown(w.url).isEmpty()) w.evaluateJavascript("window.vxSetTheme&&window.vxSetTheme(" + JSONObject.quote(themeMode) + ")", null)
         }
         toast("Theme: " + when (mode) { "light" -> "Light"; "oled" -> "OLED Dark"; else -> "Purple" })
+    }
+
+    private fun showAccentColorDialog() {
+        val colors = listOf(
+            "Violet" to Color.rgb(154, 134, 255),
+            "Blue" to Color.rgb(70, 145, 255),
+            "Cyan" to Color.rgb(45, 190, 210),
+            "Mint" to Color.rgb(55, 190, 135),
+            "Green" to Color.rgb(100, 175, 85),
+            "Orange" to Color.rgb(245, 150, 65),
+            "Rose" to Color.rgb(235, 105, 145),
+            "Red" to Color.rgb(225, 75, 85)
+        )
+        val labels = colors.map { it.first }.toTypedArray()
+        val current = prefs.getInt("custom_accent_color", 0)
+        val selected = colors.indexOfFirst { it.second == current }
+        AlertDialog.Builder(this)
+            .setTitle("Accent color")
+            .setSingleChoiceItems(labels, selected) { dialog, which ->
+                prefs.edit().putInt("custom_accent_color", colors[which].second).apply()
+                applyAccentColor()
+                dialog.dismiss()
+                showAccentColorDialog()
+            }
+            .setNeutralButton("Reset") { _, _ ->
+                prefs.edit().remove("custom_accent_color").apply()
+                applyAccentColor()
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun applyAccentColor() {
+        if (::homeBtn.isInitialized) homeBtn.tint = cAccent
+        if (::plusBtn.isInitialized) plusBtn.tint = cAccent
+        if (::tabsBtn.isInitialized) tabsBtn.tint = cAccent
+        if (::menuBtn.isInitialized) menuBtn.tint = cAccent
+        if (::progress.isInitialized) progress.progressTintList = ColorStateList.valueOf(cAccent)
+        if (::pill.isInitialized) (pill.getChildAt(1) as? IconView)?.tint = cAccent
+        refreshHomeIfVisible()
+        toast("Accent color updated")
     }
 
     private fun showThemeDialog() {
@@ -4560,6 +4601,7 @@ window.vxFeedErr=function(){
         val tools = listOf(
             Tool(28, "Homepage Settings", "Shortcuts, Discover & background") { showHomepageSettings() },
             Tool(27, "Theme", "Purple, Light & OLED Dark") { showThemeDialog() },
+            Tool(34, "Accent color", "Customize browser highlight color") { showAccentColorDialog() },
             Tool(21, "Reload", "Reload the current page") { dismissToolbox(); tabs.getOrNull(cur)?.reload() },
             Tool(10, "Ad Blocker", "AdGuard DNS: " + onOff(adblock)) { adblock = !adblock; tabs[cur].reload(); dismissToolbox() },
             Tool(11, "Incognito Mode", "Browse privately") { dismissToolbox(); newTab("home", true) },
