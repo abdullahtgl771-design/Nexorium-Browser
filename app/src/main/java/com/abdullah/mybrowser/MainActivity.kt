@@ -4178,7 +4178,7 @@ window.vxFeedErr=function(){
                 closeTabAt(i)
                 closeOverlay()
                 handler.postDelayed({
-                    if (!isFinishing && overlay.visibility != View.VISIBLE) showTabsPage()
+                    if (!isFinishing) showTabsPage()
                 }, 230L)
             }
         }
