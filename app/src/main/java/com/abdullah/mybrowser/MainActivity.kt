@@ -3185,9 +3185,7 @@ class MainActivity : Activity() {
     private fun showHomepageSettings() {
         val discover = prefs.getBoolean("discover_enabled", true)
         val hasBg = !prefs.getString("home_bg_data", null).isNullOrEmpty()
-        val blurIntensity = prefs.getInt("home_blur_intensity", 40).coerceIn(0, 100)
         val items = listOf(
-            Tool(32, "Blur intensity", "$blurIntensity% · adjust homepage glass blur") { showHomepageBlurDialog() },
             Tool(28, "Manage shortcuts", "${homeShortcuts().length()} shortcuts · add, edit or remove") { manageHomeShortcuts() },
             Tool(30, "Search bar widget", "Change style and show or hide buttons") { showSearchWidgetSettings() },
             Tool(29, "Discover", if (discover) "Enabled · tap to turn off" else "Disabled · tap to turn on") {
@@ -3215,57 +3213,7 @@ class MainActivity : Activity() {
     private fun showHomepageBlurDialog() {
         val current = prefs.getInt("home_blur_intensity", 40).coerceIn(0, 100)
         val content = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(22), dp(8), dp(22), dp(4))
-        }
-        val value = TextView(this).apply {
-            text = "$current%"
-            textSize = 24f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(cText)
-        }
-        val preview = TextView(this).apply {
-            text = "Homepage glass preview"
-            textSize = 14f
-            gravity = Gravity.CENTER
-            setTextColor(cText)
-            background = glass(18, 0x38, 0x18)
-            setPadding(dp(18), dp(22), dp(18), dp(22))
-        }
-        val slider = SeekBar(this).apply { max = 100; progress = current }
-        slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                value.text = "$progress%"
-                preview.alpha = 0.72f + (progress / 100f) * 0.28f
-            }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
-        content.addView(value, lp(mp, dp(38)))
-        content.addView(slider, lp(mp, dp(42)))
-        content.addView(preview, lp(mp, wc))
-        val dialog = AlertDialog.Builder(this)
-            .setTitle("Homepage blur intensity")
-            .setView(content)
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Apply", null)
-            .create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                prefs.edit().putInt("home_blur_intensity", slider.progress).apply()
-                dialog.dismiss()
-                refreshHomeIfVisible()
-                showHomepageSettings()
-            }
-        }
-        dialog.show()
-    }
-
-    private fun manageHomeShortcuts() {
-        val a = homeShortcuts()
-        val items = ArrayList<Tool>()
-        items.add(Tool(9, "Add shortcut", "Add a website to your homepage") { editHomeShortcut(-1) })
+            orientation = Lineaut(-1) })
         for (i in 0 until a.length()) {
             val item = a.optJSONObject(i) ?: continue
             items.add(Tool(6, item.optString("name", "Website"), item.optString("url")) { editHomeShortcut(i) })
@@ -3305,7 +3253,7 @@ class MainActivity : Activity() {
         } else ""
         val homeBgMime = if (useBuiltInHomeBg) "image/svg+xml" else "image/jpeg"
         val discoverDisplay = if (prefs.getBoolean("discover_enabled", true)) "block" else "none"
-        val homeBlurPx = (prefs.getInt("home_blur_intensity", 40).coerceIn(0, 100) * 0.48f).toInt()
+        val homeBlurPx = 19
         val homeAccent = String.format(Locale.ROOT, "#%06X", 0xFFFFFF and cAccent)
         val feedLangLabel = if (feedIdx == 0) "ENG" else "BAN"
         val searchWidgetStyle = prefs.getString("search_widget_style", "glass") ?: "glass"
