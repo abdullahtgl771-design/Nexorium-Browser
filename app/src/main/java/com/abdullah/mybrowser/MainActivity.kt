@@ -3829,11 +3829,9 @@ window.vxFeedErr=function(){
         }
         hero.addView(appName)
         val versionText = try {
-            val info = packageManager.getPackageInfo(packageName, 0)
-            val versionCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
-            "Version " + (info.versionName ?: "Unknown") + "  ·  Version code " + versionCode
+            packageManager.getPackageInfo(packageName, 0).versionName ?: "Unknown"
         } catch (_: Exception) {
-            "Version information unavailable"
+            "Unknown"
         }
         val version = TextView(this).apply {
             text = versionText
@@ -3847,10 +3845,7 @@ window.vxFeedErr=function(){
         val items = listOf(
             Tool(14, "Operating system", "Android version and device information") { showOperatingSystemInfo() },
             Tool(25, "Legal information", "Important legal notices") { showLegalInformation() },
-            Tool(10, "Privacy policy", "How Aether Browser handles your privacy") {
-                dismissToolbox()
-                newTab("https://aether-admin-abdullah-hossain.vercel.app/privacy-policy.html")
-            }
+            Tool(10, "Privacy policy", "How Aether Browser handles your privacy") { showPrivacyPolicyPage() }
         )
         for (item in items) {
             val row = tile(item, true)
@@ -3861,36 +3856,87 @@ window.vxFeedErr=function(){
         toolboxContent?.post { toolboxPopup?.contentView?.requestLayout() }
     }
 
-    private fun showOperatingSystemInfo() {
-        val details = buildString {
-            append("Operating system: Android ")
-            append(Build.VERSION.RELEASE ?: "Unknown")
-            append("\\nAndroid version: ")
-            append(Build.VERSION.RELEASE ?: "Unknown")
-            append("\\nAPI level: ")
-            append(Build.VERSION.SDK_INT)
-            append("\\nSecurity patch: ")
-            append(if (Build.VERSION.SDK_INT >= 23) Build.VERSION.SECURITY_PATCH else "Unavailable")
-            append("\\nDevice: ")
-            append(Build.MANUFACTURER.orEmpty().replaceFirstChar { it.uppercase(Locale.ROOT) })
-            append(" ")
-            append(Build.MODEL ?: "Unknown")
-            append("\\nBuild: ")
-            append(Build.DISPLAY ?: "Unknown")
+    private fun addAboutInfoCard(title: String, message: String) {
+        val col = toolboxContent ?: return
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            background = glass(18, 0x36, 0x20)
         }
-        AlertDialog.Builder(this)
-            .setTitle("Operating system")
-            .setMessage(details)
-            .setPositiveButton("OK", null)
-            .show()
+        val heading = TextView(this).apply {
+            text = title
+            textSize = 14f
+            setTextColor(cAccent)
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val body = TextView(this).apply {
+            text = message
+            textSize = 13f
+            setTextColor(cText)
+            setLineSpacing(dp(3).toFloat(), 1f)
+            setPadding(0, dp(7), 0, 0)
+        }
+        card.addView(heading)
+        card.addView(body)
+        val params = lp(mp, wc)
+        params.setMargins(0, dp(5), 0, dp(5))
+        col.addView(card, params)
+    }
+
+    private fun showOperatingSystemInfo() {
+        showToolboxSubpage("Operating system", "Android and device information", emptyList())
+        addAboutInfoCard("Operating system", "Android " + (Build.VERSION.RELEASE ?: "Unknown"))
+        addAboutInfoCard("Android version", Build.VERSION.RELEASE ?: "Unknown")
+        addAboutInfoCard("API level", Build.VERSION.SDK_INT.toString())
+        addAboutInfoCard("Security patch", if (Build.VERSION.SDK_INT >= 23) Build.VERSION.SECURITY_PATCH else "Unavailable")
+        addAboutInfoCard(
+            "Device",
+            Build.MANUFACTURER.orEmpty().replaceFirstChar { it.uppercase(Locale.ROOT) } + " " + (Build.MODEL ?: "Unknown")
+        )
+        addAboutInfoCard("Build", Build.DISPLAY ?: "Unknown")
+        toolboxContent?.post { toolboxPopup?.contentView?.requestLayout() }
     }
 
     private fun showLegalInformation() {
-        AlertDialog.Builder(this)
-            .setTitle("Legal information")
-            .setMessage("Aether Browser is a web browser. Websites, services, trademarks, and content accessed through the browser belong to their respective owners. Aether Browser does not own or control third-party websites or their content. You are responsible for complying with applicable laws and the terms of the websites you visit.")
-            .setPositiveButton("OK", null)
-            .show()
+        showToolboxSubpage("Legal information", "Notices and terms", emptyList())
+        addAboutInfoCard(
+            "About Aether Browser",
+            "Aether Browser is a web browser provided for general browsing and access to online services."
+        )
+        addAboutInfoCard(
+            "Third-party content",
+            "Websites, services, trademarks, logos, and content accessed through Aether Browser belong to their respective owners. Aether Browser does not own or control third-party websites or their content."
+        )
+        addAboutInfoCard(
+            "Your responsibility",
+            "You are responsible for complying with applicable laws and the terms and policies of the websites and services you use."
+        )
+        toolboxContent?.post { toolboxPopup?.contentView?.requestLayout() }
+    }
+
+    private fun showPrivacyPolicyPage() {
+        showToolboxSubpage("Privacy policy", "Aether Browser privacy information", emptyList())
+        val col = toolboxContent ?: return
+        val web = WebView(this).apply {
+            setBackgroundColor(cBg)
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String) {
+                    val bg = String.format(Locale.US, "#%06X", 0xFFFFFF and cBg)
+                    val fg = String.format(Locale.US, "#%06X", 0xFFFFFF and cText)
+                    val accent = String.format(Locale.US, "#%06X", 0xFFFFFF and cAccent)
+                    val css = "html,body{background:$bg!important;color:$fg!important}body{padding:16px!important;box-sizing:border-box}body,body *{color:$fg!important}a,a *{color:$accent!important}section,article,main,header,footer,div{background-color:transparent!important}img{max-width:100%!important;height:auto!important}"
+                    val script = "var s=document.getElementById('aether-theme-style');if(!s){s=document.createElement('style');s.id='aether-theme-style';document.head.appendChild(s)}s.textContent=" + JSONObject.quote(css)
+                    view.evaluateJavascript(script, null)
+                }
+            }
+        }
+        col.addView(web, lp(mp, dp(500)))
+        web.loadUrl("https://aether-admin-abdullah-hossain.vercel.app/privacy-policy.html")
+        toolboxContent?.post { toolboxPopup?.contentView?.requestLayout() }
     }
 
     private fun showToolbox() {
