@@ -2821,15 +2821,15 @@ body[data-theme="oled"] .logo{text-shadow:none}
 .shortcut-icon{width:30px;height:30px;object-fit:contain;border-radius:50%;border:0;background:transparent}.shortcut-fallback{width:30px;height:30px;border-radius:50%;border:0;display:flex;align-items:center;justify-content:center;background:#000;color:white;font-weight:700}
 .sc{display:flex;flex-direction:column;align-items:center;gap:9px;color:var(--text);text-decoration:none;font-size:13px;font-weight:500;transition:transform .15s}
 .sc:active{opacity:.72}
-.sc i{width:60px;height:60px;border-radius:19px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.22);box-shadow:0 5px 16px rgba(0,0,0,.12);backdrop-filter:blur(18px) saturate(1.25);-webkit-backdrop-filter:blur(18px) saturate(1.25);overflow:hidden}
+.sc i{width:60px;height:60px;border-radius:19px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.36);border:1px solid rgba(255,255,255,.30);box-shadow:0 6px 18px rgba(0,0,0,.18);backdrop-filter:blur(28px) saturate(1.4);-webkit-backdrop-filter:blur(28px) saturate(1.4);overflow:hidden}
 .sc svg{width:34px;height:34px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.10))}
 .sc:nth-child(1) .shortcut-icon{width:26px;height:26px}
-body[data-theme="light"] .sc i{background:rgba(255,255,255,.58);border-color:rgba(45,38,65,.18);box-shadow:0 5px 14px rgba(0,0,0,.08);backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2)}
-body[data-theme="oled"] .sc i{background:rgba(26,26,31,.64);border-color:rgba(255,255,255,.15);box-shadow:0 5px 16px rgba(0,0,0,.25)}
-body[data-theme="purple"] .sc i{background:rgba(112,98,145,.22);border-color:rgba(255,255,255,.20)}
+body[data-theme="light"] .sc i{background:rgba(255,255,255,.76);border-color:rgba(45,38,65,.22);box-shadow:0 6px 16px rgba(0,0,0,.10);backdrop-filter:blur(28px) saturate(1.35);-webkit-backdrop-filter:blur(28px) saturate(1.35)}
+body[data-theme="oled"] .sc i{background:rgba(26,26,31,.82);border-color:rgba(255,255,255,.18);box-shadow:0 6px 18px rgba(0,0,0,.30);backdrop-filter:blur(28px) saturate(1.3);-webkit-backdrop-filter:blur(28px) saturate(1.3)}
+body[data-theme="purple"] .sc i{background:rgba(112,98,145,.46);border-color:rgba(255,255,255,.26);backdrop-filter:blur(28px) saturate(1.4);-webkit-backdrop-filter:blur(28px) saturate(1.4)}
 body[data-theme="light"] .sc .shortcut-icon{background:transparent}
 body[data-theme="light"] .sc .shortcut-fallback{background:#fff;color:#191625}
-body[data-theme="light"] .sc:nth-child(1) i,body[data-theme="light"] .sc:nth-child(2) i,body[data-theme="light"] .sc:nth-child(3) i,body[data-theme="light"] .sc:nth-child(4) i,body[data-theme="light"] .sc:nth-child(5) i,body[data-theme="light"] .sc:nth-child(6) i,body[data-theme="light"] .sc:nth-child(7) i,body[data-theme="light"] .sc:nth-child(8) i{background:rgba(255,255,255,.58);border-color:rgba(45,38,65,.18)}
+body[data-theme="light"] .sc:nth-child(1) i,body[data-theme="light"] .sc:nth-child(2) i,body[data-theme="light"] .sc:nth-child(3) i,body[data-theme="light"] .sc:nth-child(4) i,body[data-theme="light"] .sc:nth-child(5) i,body[data-theme="light"] .sc:nth-child(6) i,body[data-theme="light"] .sc:nth-child(7) i,body[data-theme="light"] .sc:nth-child(8) i{background:rgba(255,255,255,.76);border-color:rgba(45,38,65,.22)}
 .sc:nth-child(5) svg text{fill:#202124}
 .card{margin-top:30px;width:100%;max-width:520px;border-radius:26px;padding:6px 16px 12px}
 #discoverCard.glass{position:relative;overflow:hidden;background:rgba(24,22,32,.34);border:1px solid rgba(255,255,255,.20);backdrop-filter:blur(32px) saturate(1.4);-webkit-backdrop-filter:blur(32px) saturate(1.4);box-shadow:0 10px 30px rgba(0,0,0,.16)}
