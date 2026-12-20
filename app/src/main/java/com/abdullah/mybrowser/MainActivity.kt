@@ -4500,8 +4500,11 @@ window.vxFeedErr=function(){
         page.addView(head, lp(mp, dp(50)))
         page.addView(searchWrap, lp(mp, dp(44)).apply { topMargin = dp(8) })
         page.addView(sv, lp(mp, 0, 1f).apply { topMargin = dp(2) })
-        // Expand the tab overview from the toolbar tab button, then reverse to it on close.
-        openOverlay(page, tabsBtn, 0.12f)
+        // Tab Overview contains live WebView previews. Do not scale the full page
+        // from the toolbar icon: that turns the entire grid into a tiny floating page
+        // and exposes the Home screen underneath during the transition. Use a stable
+        // full-screen fade/settle transition for this complex surface.
+        openOverlay(page, null, 1f)
     }
 
     private fun tabCard(i: Int): View {
