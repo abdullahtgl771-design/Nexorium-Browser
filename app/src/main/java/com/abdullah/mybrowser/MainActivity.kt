@@ -4062,7 +4062,7 @@ window.vxFeedErr=function(){
                     val fg = String.format(Locale.US, "#%06X", 0xFFFFFF and cText)
                     val accent = String.format(Locale.US, "#%06X", 0xFFFFFF and cAccent)
                     val css = "html,body{background:$bg!important;color:$fg!important}body{padding:16px!important;box-sizing:border-box}body,body *{color:$fg!important}a,a *{color:$accent!important}section,article,main,header,footer,div{background-color:transparent!important}img{max-width:100%!important;height:auto!important}"
-                    val script = "var s=document.getElementById('aether-theme-style');if(!s){s=document.createElement('style');s.id='aether-theme-style';document.head.appendChild(s)}s.textContent=" + JSONObject.quote(css)
+                    val script = "var s=document.getElementById('nexorium-theme-style');if(!s){s=document.createElement('style');s.id='nexorium-theme-style';document.head.appendChild(s)}s.textContent=" + JSONObject.quote(css)
                     view.evaluateJavascript(script, null)
                 }
             }
