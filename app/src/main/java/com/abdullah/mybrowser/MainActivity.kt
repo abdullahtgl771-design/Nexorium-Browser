@@ -2219,8 +2219,6 @@ class MainActivity : Activity() {
 
     private fun openTabsOverview(page: View) {
         if (overlay.visibility == View.VISIBLE) return
-        val active = tabs.getOrNull(cur)
-        val bitmap = active?.let { snapshotTab(it) }
         val gen = ++overlayGen
         overlayClosing = false
         overlayCloseDown = false
@@ -2228,11 +2226,16 @@ class MainActivity : Activity() {
         overlayMotion?.cancel()
         overlayMotion = null
         overlay.animate().cancel()
-        // Keep the browser page from showing through the transparent overview
-        // while the snapshot travels. The overlay gets an opaque theme-matched
-        // backing first; the actual tab grid fades in above it.
-        page.alpha = if (bitmap != null) 0f else 1f
-        overlay.setBackgroundColor(if (themeMode == "light") Color.parseColor("#F1F1F1") else Color.parseColor("#121212"))
+
+        // Do not stretch a full-page WebView snapshot into the much wider tab
+        // preview card: the changing aspect ratio makes the card contents look
+        // squeezed during entry. Reveal the real, correctly-sized cards instead.
+        page.alpha = 0f
+        page.translationY = dp(8).toFloat()
+        overlay.setBackgroundColor(
+            if (themeMode == "light") Color.parseColor("#F1F1F1")
+            else Color.parseColor("#121212")
+        )
         overlay.alpha = 1f
         overlay.scaleX = 1f
         overlay.scaleY = 1f
@@ -2245,38 +2248,13 @@ class MainActivity : Activity() {
 
         overlay.post {
             if (gen != overlayGen || overlay.visibility != View.VISIBLE) return@post
-            val target = active?.let { overviewCardPreviews[it] }
-            if (bitmap == null || target == null || container.width <= 0 || container.height <= 0) {
-                page.animate().alpha(1f).setDuration(180L).start()
-                return@post
-            }
-            page.animate().alpha(1f).setDuration(360L)
-                .setInterpolator(DecelerateInterpolator(1.5f)).start()
-            val start = locationInOverlay(container)
-            val end = locationInOverlay(target)
-            val image = ImageView(this).apply {
-                setImageBitmap(bitmap)
-                scaleType = ImageView.ScaleType.FIT_XY
-                pivotX = 0f
-                pivotY = 0f
-                elevation = dp(3).toFloat()
-            }
-            val imageLp = FrameLayout.LayoutParams(container.width, container.height)
-            imageLp.leftMargin = start.first
-            imageLp.topMargin = start.second
-            overlay.addView(image, imageLp)
-            image.animate()
-                .translationX((end.first - start.first).toFloat())
-                .translationY((end.second - start.second).toFloat())
-                .scaleX(target.width.toFloat() / container.width.coerceAtLeast(1))
-                .scaleY(target.height.toFloat() / container.height.coerceAtLeast(1))
-                .setDuration(360L)
-                .setInterpolator(DecelerateInterpolator(1.7f))
-                .withEndAction {
-                    if (gen != overlayGen) return@withEndAction
-                    page.alpha = 1f
-                    overlay.removeView(image)
-                }.start()
+            page.animate().cancel()
+            page.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(220L)
+                .setInterpolator(DecelerateInterpolator(1.5f))
+                .start()
         }
     }
 
