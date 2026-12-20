@@ -428,6 +428,10 @@ class MainActivity : Activity() {
     private var forceFeed = false
     private var overlayGen = 0
     private var toolboxPopup: PopupWindow? = null
+    private var toolboxBackCallback: android.window.OnBackInvokedCallback? = null
+    private val toolboxBackStack = java.util.ArrayDeque<Pair<String, () -> Unit>>()
+    private var toolboxCurrentPage: (() -> Unit)? = null
+    private var toolboxCurrentPageKey: String? = null
     private var toolboxContent: LinearLayout? = null
     private var toolboxBackdrop: View? = null
     private var overlayAnchor: View? = null
@@ -4094,7 +4098,7 @@ window.vxFeedErr=function(){
             Tool(26, "Install and create shortcut", "Add this website to your home screen") { dismissToolbox(); installAndCreateShortcut() },
             Tool(23, "History", "Websites and searches") { dismissToolbox(); showHistory(false) },
             Tool(24, "Clear History", "Delete browsing data") { dismissToolbox(); showClearDialog() },
-            Tool(25, "Help & Feedback", "Help, bug reports & suggestions") { dismissToolbox(); showHelp() }
+            Tool(25, "Help & Feedback", "Help, bug reports & suggestions") { dismissToolbox(); showHelp() },
             Tool(38, "About Nexorium", "App information, legal & privacy") { showAboutNexorium() }
         )
         populateToolboxPage("Nexorium Browser", "Quick tools & settings", tools, false)
