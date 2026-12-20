@@ -4252,7 +4252,7 @@ window.vxFeedErr=function(){
             else Color.argb(0x24, 255, 255, 255)
         card.background = GradientDrawable().apply {
             setColor(tileFill)
-            cornerRadius = dp(16).toFloat()
+            cornerRadius = dp(20).toFloat()
             setStroke(dp(1), tileStroke)
         }
         card.elevation = 0f
