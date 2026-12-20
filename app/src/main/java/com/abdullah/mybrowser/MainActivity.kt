@@ -1048,24 +1048,16 @@ class MainActivity : Activity() {
             return
         }
 
-        val intent = Intent(if (isApk) Intent.ACTION_INSTALL_PACKAGE else Intent.ACTION_VIEW).apply {
+        // ACTION_VIEW with the APK MIME type is the most widely supported
+        // hand-off to Android's package installer for DownloadManager content URIs.
+        val intent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, mime)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            if (isApk) putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
         }
         try {
             startActivity(intent)
         } catch (e: Exception) {
-            if (isApk) {
-                try {
-                    startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
-                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
-                } catch (ignored: Exception) {
-                    toast("Unable to start Android package installer")
-                }
-            } else {
-                toast("No app found to open this file")
-            }
+            toast(if (isApk) "Unable to start Android package installer" else "No app found to open this file")
         }
     }
 
