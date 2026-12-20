@@ -4308,7 +4308,7 @@ window.vxFeedErr=function(){
                 cornerRadius = dp(25).toFloat()
                 setColor(if (light) Color.parseColor("#E4E4E4") else Color.parseColor("#202020"))
             }
-            setPadding(dp(3), dp(3), dp(3), dp(3))
+            setPadding(0, 0, 0, 0)
         }
         val count = IconView(this, 3).apply {
             count = tabs.size
@@ -4319,7 +4319,7 @@ window.vxFeedErr=function(){
             }
             setOnClickListener { }
         }
-        switcher.addView(count, lp(dp(42), dp(42)))
+        switcher.addView(count, lp(dp(46), dp(46)))
         val more = TextView(this).apply {
             text = "⋮"
             textSize = 27f
