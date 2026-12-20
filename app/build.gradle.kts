@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "com.aether.browser"
+    namespace = "com.nexorium.browser"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.aether.browser"
+        applicationId = "com.nexorium.browser"
         minSdk = 26
         targetSdk = 34
         versionCode = 2
