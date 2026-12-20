@@ -1,4 +1,4 @@
-package com.aether.browser
+package com.nexorium.browser
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -21,7 +21,7 @@ class MediaPlaybackService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannel()
-        session = MediaSession(this, "AetherBrowserMedia").apply {
+        session = MediaSession(this, "NexoriumBrowserMedia").apply {
             setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS)
             setCallback(object : MediaSession.Callback() {
                 override fun onPlay() = sendControl("play")
@@ -63,7 +63,7 @@ class MediaPlaybackService : Service() {
         session.setMetadata(
             MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, title)
-                .putString(MediaMetadata.METADATA_KEY_ARTIST, "Aether Browser")
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, "Nexorium Browser")
                 .build()
         )
         val state = if (playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED
@@ -100,7 +100,7 @@ class MediaPlaybackService : Service() {
         builder
             .setSmallIcon(applicationInfo.icon)
             .setContentTitle(title)
-            .setContentText("Aether Browser")
+            .setContentText("Nexorium Browser")
             .setContentIntent(openIntent)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOnlyAlertOnce(true)
@@ -125,7 +125,7 @@ class MediaPlaybackService : Service() {
             val manager = getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(
                 NotificationChannel(CHANNEL_ID, "Media playback", NotificationManager.IMPORTANCE_LOW).apply {
-                    description = "Playback controls for audio and video in Aether Browser"
+                    description = "Playback controls for audio and video in Nexorium Browser"
                     setShowBadge(false)
                 }
             )
@@ -151,7 +151,7 @@ class MediaPlaybackService : Service() {
         const val EXTRA_TITLE = "media_title"
         const val EXTRA_PLAYING = "media_playing"
         const val EXTRA_CONTROL = "media_control"
-        private const val CHANNEL_ID = "aether_media_playback"
+        private const val CHANNEL_ID = "nexorium_media_playback"
         private const val NOTIFICATION_ID = 4201
     }
 }
