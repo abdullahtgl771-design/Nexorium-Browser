@@ -4363,7 +4363,7 @@ window.vxFeedErr=function(){
                                 setColor(Color.rgb(62, 62, 62))
                             }
                         )
-                        dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)
+                        dialog.findViewById<TextView>(android.R.id.alertTitle)
                             ?.setTextColor(Color.WHITE)
                         dialog.findViewById<TextView>(android.R.id.message)
                             ?.setTextColor(Color.WHITE)
