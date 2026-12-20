@@ -3029,7 +3029,9 @@ class MainActivity : Activity() {
     private fun showHomepageSettings() {
         val discover = prefs.getBoolean("discover_enabled", true)
         val hasBg = !prefs.getString("home_bg_data", null).isNullOrEmpty()
+        val blurIntensity = prefs.getInt("home_blur_intensity", 40).coerceIn(0, 100)
         val items = listOf(
+            Tool(32, "Blur intensity", "$blurIntensity% · adjust homepage glass blur") { showHomepageBlurDialog() },
             Tool(28, "Manage shortcuts", "${homeShortcuts().length()} shortcuts · add, edit or remove") { manageHomeShortcuts() },
             Tool(30, "Search bar widget", "Change style and show or hide buttons") { showSearchWidgetSettings() },
             Tool(29, "Discover", if (discover) "Enabled · tap to turn off" else "Disabled · tap to turn on") {
@@ -3054,6 +3056,56 @@ class MainActivity : Activity() {
         )
         showToolboxSubpage("Homepage Settings", "Personalize your start page", items)
     }
+    private fun showHomepageBlurDialog() {
+        val current = prefs.getInt("home_blur_intensity", 40).coerceIn(0, 100)
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(8), dp(22), dp(4))
+        }
+        val value = TextView(this).apply {
+            text = "$current%"
+            textSize = 24f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(cText)
+        }
+        val preview = TextView(this).apply {
+            text = "Homepage glass preview"
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setTextColor(cText)
+            background = glass(18, 0x38, 0x18)
+            setPadding(dp(18), dp(22), dp(18), dp(22))
+        }
+        val slider = SeekBar(this).apply { max = 100; progress = current }
+        slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                value.text = "$progress%"
+                preview.alpha = 0.72f + (progress / 100f) * 0.28f
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+        content.addView(value, lp(mp, dp(38)))
+        content.addView(slider, lp(mp, dp(42)))
+        content.addView(preview, lp(mp, wc))
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Homepage blur intensity")
+            .setView(content)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Apply", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                prefs.edit().putInt("home_blur_intensity", slider.progress).apply()
+                dialog.dismiss()
+                refreshHomeIfVisible()
+                showHomepageSettings()
+            }
+        }
+        dialog.show()
+    }
+
     private fun manageHomeShortcuts() {
         val a = homeShortcuts()
         val items = ArrayList<Tool>()
@@ -3097,6 +3149,7 @@ class MainActivity : Activity() {
         } else ""
         val homeBgMime = if (useBuiltInHomeBg) "image/svg+xml" else "image/jpeg"
         val discoverDisplay = if (prefs.getBoolean("discover_enabled", true)) "block" else "none"
+        val homeBlurPx = (prefs.getInt("home_blur_intensity", 40).coerceIn(0, 100) * 0.48f).toInt()
         val feedLangLabel = if (feedIdx == 0) "ENG" else "BAN"
         val searchWidgetStyle = prefs.getString("search_widget_style", "glass") ?: "glass"
         val searchVoice = prefs.getBoolean("search_widget_voice", true)
@@ -3119,7 +3172,7 @@ body[data-theme="oled"]{--bg:#000;--text:#f6f4ff;--muted:#bcbcc7;--surface:#1010
 body[data-theme="light"] .waves,body[data-theme="oled"] .waves,body.has-home-bg .waves{display:none}
 .waves{position:fixed;left:0;top:0;width:100%;height:100%;z-index:0;pointer-events:none}
 .wrap{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;padding:99px 16px 40px}
-.glass{background:var(--surface);border:1px solid var(--border);box-shadow:0 8px 24px rgba(0,0,0,.18);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.glass{background:var(--surface);border:1px solid var(--border);box-shadow:0 8px 24px rgba(0,0,0,.18);backdrop-filter:blur(${homeBlurPx}px);-webkit-backdrop-filter:blur(${homeBlurPx}px)}
 @keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 .a1{animation:up .6s .02s both}.a2{animation:up .6s .10s both}.a3{animation:up .6s .18s both}.a4{animation:up .6s .26s both}.a5{animation:up .6s .34s both}
 .logo{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:32px;font-weight:800;letter-spacing:8px;padding-left:8px;color:var(--text);text-shadow:0 3px 18px rgba(154,134,255,.22)}
@@ -3136,7 +3189,7 @@ body[data-theme="light"]{--muted:#292733}body[data-theme="oled"]{--muted:#bcbcc7
 body.has-home-bg{background-image:linear-gradient(rgba(8,8,14,.42),rgba(8,8,14,.58)),var(--home-bg);background-size:cover;background-position:center;background-attachment:fixed}
 body.has-home-bg .waves{display:none}
 body.has-home-bg[data-theme="light"]{background-image:linear-gradient(rgba(255,255,255,.27),rgba(255,255,255,.38)),var(--home-bg)}
-.sb.glass{background:rgba(255,255,255,.13);backdrop-filter:blur(28px) saturate(1.3);-webkit-backdrop-filter:blur(28px) saturate(1.3);border-color:rgba(255,255,255,.22)}
+.sb.glass{background:rgba(255,255,255,.13);backdrop-filter:blur(${homeBlurPx}px) saturate(1.3);-webkit-backdrop-filter:blur(${homeBlurPx}px) saturate(1.3);border-color:rgba(255,255,255,.22)}
 .sb.solid{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none;border-color:var(--border)}
 .sb.minimal{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;border-color:transparent;box-shadow:none}
 body[data-theme="light"] .sb.glass{background:rgba(255,255,255,.72)}
@@ -3158,9 +3211,9 @@ body[data-theme="light"] .sc .shortcut-fallback{background:#fff;color:#191625}
 body[data-theme="light"] .sc:nth-child(1) i,body[data-theme="light"] .sc:nth-child(2) i,body[data-theme="light"] .sc:nth-child(3) i,body[data-theme="light"] .sc:nth-child(4) i,body[data-theme="light"] .sc:nth-child(5) i,body[data-theme="light"] .sc:nth-child(6) i,body[data-theme="light"] .sc:nth-child(7) i,body[data-theme="light"] .sc:nth-child(8) i{background:#fff;border-color:#33313a}
 .sc:nth-child(5) svg text{fill:#202124}
 .card{margin-top:30px;width:100%;max-width:520px;border-radius:26px;padding:6px 16px 12px}
-#discoverCard.glass{position:relative;overflow:hidden;background:rgba(24,22,32,.34);border:1px solid rgba(255,255,255,.20);backdrop-filter:blur(32px) saturate(1.4);-webkit-backdrop-filter:blur(32px) saturate(1.4);box-shadow:0 10px 30px rgba(0,0,0,.16)}
-body[data-theme="light"] #discoverCard.glass{background:rgba(255,255,255,.36);border-color:rgba(40,32,65,.20);box-shadow:0 10px 28px rgba(45,35,75,.10);backdrop-filter:blur(32px) saturate(1.3);-webkit-backdrop-filter:blur(32px) saturate(1.3);border-radius:26px;clip-path:inset(0 round 26px)}
-body[data-theme="oled"] #discoverCard.glass{background:rgba(18,18,22,.52);border-color:rgba(255,255,255,.16);backdrop-filter:blur(32px) saturate(1.25);-webkit-backdrop-filter:blur(32px) saturate(1.25)}
+#discoverCard.glass{position:relative;overflow:hidden;background:rgba(24,22,32,.34);border:1px solid rgba(255,255,255,.20);backdrop-filter:blur(${homeBlurPx}px) saturate(1.4);-webkit-backdrop-filter:blur(${homeBlurPx}px) saturate(1.4);box-shadow:0 10px 30px rgba(0,0,0,.16)}
+body[data-theme="light"] #discoverCard.glass{background:rgba(255,255,255,.36);border-color:rgba(40,32,65,.20);box-shadow:0 10px 28px rgba(45,35,75,.10);backdrop-filter:blur(${homeBlurPx}px) saturate(1.3);-webkit-backdrop-filter:blur(${homeBlurPx}px) saturate(1.3);border-radius:26px;clip-path:inset(0 round 26px)}
+body[data-theme="oled"] #discoverCard.glass{background:rgba(18,18,22,.52);border-color:rgba(255,255,255,.16);backdrop-filter:blur(${homeBlurPx}px) saturate(1.25);-webkit-backdrop-filter:blur(${homeBlurPx}px) saturate(1.25)}
 #discoverCard .it{background:rgba(255,255,255,.025)}
 body[data-theme="light"] #discoverCard .it{background:rgba(255,255,255,.18)}
 .ch{display:flex;align-items:center;gap:12px;padding:12px 0}
