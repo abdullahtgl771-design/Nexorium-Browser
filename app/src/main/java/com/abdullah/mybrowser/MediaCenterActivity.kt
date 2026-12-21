@@ -76,6 +76,7 @@ class MediaCenterActivity : Activity() {
     private var progressAnchorTime = 0L
     private var playbackSpeed = 1f
     private var sleepTimer: Runnable? = null
+    private var videoProgressTask: Runnable? = null
     private var repeatOne = false
     private var shuffle = false
     private var favorite = false
@@ -533,6 +534,7 @@ class MediaCenterActivity : Activity() {
     private fun showVideo(item: LocalTrack) {
         showingPlayer = true
         stopPlayer()
+        videoProgressTask?.let { handler.removeCallbacks(it) }
         root.removeAllViews()
         root.setBackgroundColor(Color.BLACK)
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK) }
@@ -542,18 +544,32 @@ class MediaCenterActivity : Activity() {
         page.addView(top, lp(-1, dp(52)))
         val video = VideoView(this)
         page.addView(video, lp(-1, 0, 1f))
-        val controller = MediaController(this)
-        controller.setAnchorView(video)
-        video.setMediaController(controller)
+        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(6), dp(12), dp(10)); background = ColorDrawableCompat(Color.BLACK) }
+        val play = label("⏸", 25, Color.WHITE).apply { gravity = Gravity.CENTER; setOnClickListener { if (video.isPlaying) { video.pause(); text = "▶" } else { video.start(); text = "⏸" } } }
+        controls.addView(play, lp(dp(48), dp(46)))
+        val seek = SeekBar(this).apply { progressTintList = android.content.res.ColorStateList.valueOf(Color.WHITE); thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE) }
+        controls.addView(seek, lp(0, dp(42), 1f))
+        page.addView(controls, lp(-1, dp(58)))
+        root.addView(page, FrameLayout.LayoutParams(-1, -1))
         video.setVideoURI(item.uri)
         video.setOnPreparedListener { mp ->
-            mp.isLooping = false
+            seek.max = mp.duration.coerceAtLeast(1)
             video.start()
+            play.text = "⏸"
+            val task = object : Runnable { override fun run() { if (video.isPlaying) seek.progress = video.currentPosition; handler.postDelayed(this, 100) } }
+            videoProgressTask = task
+            handler.post(task)
         }
-        video.setOnErrorListener { _, _, _ -> toast("Can't play this video"); true }
-        root.addView(page, FrameLayout.LayoutParams(-1, -1))
+        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {}
+            override fun onStartTrackingTouch(bar: SeekBar?) {}
+            override fun onStopTrackingTouch(bar: SeekBar?) { video.seekTo(bar?.progress ?: 0) }
+        })
+        video.setOnCompletionListener { play.text = "▶" }
+        video.setOnErrorListener { _, _, _ -> toast("Can not play this video"); true }
     }
 
+    private fun ColorDrawableCompat(color: Int) = android.graphics.drawable.ColorDrawable(color)
     private fun showAudioOptions(anchor: View) {
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(8), dp(8), dp(8)); background = rounded(surfaceColor, 12) }
         val popup = PopupWindow(panel, dp(220), ViewGroup.LayoutParams.WRAP_CONTENT, true).apply { isOutsideTouchable = true; elevation = 0f; setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)) }
