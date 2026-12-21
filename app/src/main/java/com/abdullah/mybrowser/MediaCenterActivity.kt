@@ -306,14 +306,17 @@ class MediaCenterActivity : Activity() {
                     if (item.isVideo) showVideo(item) else showAudio(index)
                 }
             }
-            val thumb = TextView(this).apply {
-                text = if (item.isVideo) "▶" else "♫"
-                textSize = 23f
-                gravity = Gravity.CENTER
-                setTextColor(accent)
-                background = rounded(if (light) 0xFFE8E8ED.toInt() else 0xFF383842.toInt(), 13)
+            val thumbFrame = FrameLayout(this).apply {
+                background = rounded(if (light) Color.rgb(230,230,235) else if (themeMode == "oled") Color.rgb(25,25,25) else Color.rgb(48,40,67), 8)
+                clipToOutline = true
             }
-            row.addView(thumb, lp(dp(54), dp(54)))
+            val thumb = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+            thumbFrame.addView(thumb, FrameLayout.LayoutParams(-1, -1))
+            val fallback = TextView(this).apply { text = if (item.isVideo) "▶" else "♫"; textSize = 22f; gravity = Gravity.CENTER; setTextColor(accent) }
+            thumbFrame.addView(fallback, FrameLayout.LayoutParams(-1, -1))
+            val art = if (item.isVideo) loadVideoThumbnail(item.uri) else loadArtwork(item.uri)
+            if (art != null) { thumb.setImageBitmap(art); fallback.visibility = View.GONE }
+            row.addView(thumbFrame, lp(dp(58), dp(58)))
             val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
             info.addView(label(item.title, 15, textColor, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
             info.addView(label(if (item.isVideo) time(item.duration) else item.artist, 12, mutedColor).apply { maxLines = 1 })
@@ -332,16 +335,14 @@ class MediaCenterActivity : Activity() {
         val item = tracks[index]
         stopPlayer()
         root.removeAllViews()
-        val backdrop = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundColor(if (light) Color.rgb(180,190,200) else if (themeMode == "purple") Color.rgb(46,35,72) else Color.rgb(18,18,22))
-        }
+        val backdrop = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; setBackgroundColor(pageColor) }
         root.addView(backdrop, FrameLayout.LayoutParams(-1, -1))
         val shade = View(this).apply {
             val tint = Color.argb(if (light) 42 else 58, Color.red(accent), Color.green(accent), Color.blue(accent))
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                if (light) intArrayOf(tint, 0x66000000, 0xDD111820.toInt())
-                else intArrayOf(tint, 0x88000000.toInt(), 0xEE080A10.toInt()))
+                if (light) intArrayOf(Color.WHITE, Color.WHITE, Color.WHITE)
+                else if (themeMode == "oled") intArrayOf(Color.BLACK, Color.BLACK, Color.BLACK)
+                else intArrayOf(0xFF2C2145.toInt(), 0xFF241B36.toInt(), 0xFF1B1629.toInt()))
         }
         root.addView(shade, FrameLayout.LayoutParams(-1, -1))
         val page = LinearLayout(this).apply {
@@ -349,21 +350,15 @@ class MediaCenterActivity : Activity() {
             setPadding(dp(22), dp(8), dp(22), dp(18))
         }
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(label("‹", 34, Color.WHITE).apply {
-            gravity = Gravity.CENTER
-            setOnClickListener { showLibrary() }
-        }, lp(dp(44), dp(48)))
-        top.addView(label("NOW PLAYING", 12, 0xCCFFFFFF.toInt(), true).apply { gravity = Gravity.CENTER }, lp(0, dp(48), 1f))
-        top.addView(label("⋮", 25, Color.WHITE).apply {
-            gravity = Gravity.CENTER
-            setOnClickListener { showAudioOptions() }
-        }, lp(dp(40), dp(48)))
+        top.addView(label("‹", 34, textColor).apply { gravity = Gravity.CENTER; setOnClickListener { showLibrary() } }, lp(dp(44), dp(48)))
+        top.addView(label("NOW PLAYING", 12, mutedColor, true).apply { gravity = Gravity.CENTER }, lp(0, dp(48), 1f))
+        top.addView(View(this), lp(dp(40), dp(48)))
         page.addView(top, lp(-1, dp(50)))
 
         val coverFrame = FrameLayout(this).apply {
-            background = rounded(0x22FFFFFF, 24)
+            background = rounded(if (themeMode == "oled") Color.rgb(15,15,15) else surfaceColor, 18)
             clipToOutline = true
-            elevation = dp(8).toFloat()
+            elevation = 0f
         }
         val cover = ImageView(this).apply {
             tag = "nex_audio_cover"
@@ -431,7 +426,7 @@ class MediaCenterActivity : Activity() {
                 setColor(if (light) 0x66808088 else 0x668F8B9B)
                 cornerRadius = dp(8).toFloat()
             }
-            val played = RoundedLevelDrawable(accent, dp(8).toFloat())
+            val played = RoundedLevelDrawable(progressColor, dp(8).toFloat())
             progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(track, played)).apply {
                 setId(0, android.R.id.background)
                 setId(1, android.R.id.progress)
@@ -442,13 +437,14 @@ class MediaCenterActivity : Activity() {
             }
             thumbOffset = 0
             splitTrack = false
+            progressTintList = android.content.res.ColorStateList.valueOf(progressColor)
             minimumHeight = dp(6)
             maxHeight = dp(6)
             setPadding(0, 0, 0, 0)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser) findViewWithTag<TextView>("nex_audio_elapsed")?.text = time(p.toLong()) }
                 override fun onStartTrackingTouch(sb: SeekBar?) { seekByUser = true }
-                override fun onStopTrackingTouch(sb: SeekBar?) { player?.seekTo(sb?.progress ?: 0); seekByUser = false }
+                override fun onStopTrackingTouch(sb: SeekBar?) { val target = sb?.progress ?: 0; player?.seekTo(target); progressAnchorPosition = target; progressAnchorTime = SystemClock.elapsedRealtime(); seekByUser = false }
             })
         }
         page.addView(seek, lp(-1, dp(32)).apply { topMargin = dp(16) })
@@ -463,20 +459,23 @@ class MediaCenterActivity : Activity() {
         }
         val repeat = control("⟲", 25) { repeatOne = !repeatOne; toast(if (repeatOne) "Repeat one" else "Repeat off") }
         val prev = control("⏮", 26) { playPrevious() }
-        val play = control("Ⅱ", 32, prominent = true) {
+        val play = control("⏸", 30, prominent = true) {
             val p = player
-            if (p?.isPlaying == true) { p.pause(); (it as TextView).text = "▶" }
-            else { p?.start(); (it as TextView).text = "Ⅱ" }
+            if (p?.isPlaying == true) { progressAnchorPosition = p.currentPosition; progressAnchorTime = SystemClock.elapsedRealtime(); p.pause(); (it as TextView).text = "▶" }
+            else { p?.start(); progressAnchorPosition = p?.currentPosition ?: 0; progressAnchorTime = SystemClock.elapsedRealtime(); (it as TextView).text = "⏸" }
         }
         play.tag = "nex_audio_play"
         val next = control("⏭", 26) { playNext() }
         val queue = control("☷", 25) { showQueue() }
         controls.addView(repeat, lp(0, dp(62), 1f))
         controls.addView(prev, lp(0, dp(62), 1f))
-        controls.addView(play, lp(0, dp(70), 1.18f))
+        controls.addView(play, lp(0, dp(68), 1.32f))
         controls.addView(next, lp(0, dp(62), 1f))
         controls.addView(queue, lp(0, dp(62), 1f))
         page.addView(controls, lp(-1, dp(88)))
+        val bottomActions = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        bottomActions.addView(label("⋮", 27, textColor).apply { gravity = Gravity.CENTER; setOnClickListener { showAudioOptions(this) } }, lp(dp(52), dp(46)))
+        page.addView(bottomActions, lp(-1, dp(48)))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
 
         val art = loadArtwork(item.uri)
@@ -514,8 +513,10 @@ class MediaCenterActivity : Activity() {
             mp.setDataSource(this, item.uri)
             mp.setOnPreparedListener {
                 seek.max = it.duration
+                progressAnchorPosition = 0
+                progressAnchorTime = SystemClock.elapsedRealtime()
                 it.start()
-                findViewWithTag<TextView>("nex_audio_play")?.text = "Ⅱ"
+                findViewWithTag<TextView>("nex_audio_play")?.text = "⏸"
             }
             mp.setOnCompletionListener {
                 if (repeatOne) { it.seekTo(0); it.start() } else playNext()
