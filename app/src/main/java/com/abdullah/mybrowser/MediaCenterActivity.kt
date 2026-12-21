@@ -377,8 +377,7 @@ class MediaCenterActivity : Activity() {
             textSize = 88f
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(accent, if (light) 0xFF778899.toInt() else if (themeMode == "purple") 0xFF28213D.toInt() else 0xFF17171D.toInt()))
+            background = rounded(surfaceColor, 18)
         }
         coverFrame.addView(fallback, FrameLayout.LayoutParams(-1, -1))
         val coverWrap = FrameLayout(this).apply { addView(coverFrame, FrameLayout.LayoutParams(-1, -1)) }
@@ -391,15 +390,15 @@ class MediaCenterActivity : Activity() {
 
         val titleRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        names.addView(label(item.title, 25, Color.WHITE, true).apply {
+        names.addView(label(item.title, 25, textColor, true).apply {
             maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
         }, lp(-1, -2))
-        names.addView(label(item.artist.ifBlank { "<unknown>" }, 14, 0xBFFFFFFF.toInt()).apply {
+        names.addView(label(item.artist.ifBlank { "<unknown>" }, 14, mutedColor).apply {
             setPadding(0, dp(4), 0, 0)
         }, lp(-1, -2))
         titleRow.addView(names, lp(0, -2, 1f))
         val heart = label(if (prefs.getBoolean("media_fav_${item.uri}", false)) "♥" else "♡", 29,
-            if (prefs.getBoolean("media_fav_${item.uri}", false)) accent else Color.WHITE, true).apply {
+            if (prefs.getBoolean("media_fav_${item.uri}", false)) accent else textColor, true).apply {
             gravity = Gravity.CENTER
             background = null
             elevation = 0f
@@ -454,8 +453,8 @@ class MediaCenterActivity : Activity() {
         }
         page.addView(seek, lp(-1, dp(32)).apply { topMargin = dp(16) })
         val timeRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        timeRow.addView(label("00:00", 12, 0xCCFFFFFF.toInt()).apply { tag = "nex_audio_elapsed" }, lp(0, -2, 1f))
-        timeRow.addView(label(time(item.duration), 12, 0xCCFFFFFF.toInt()).apply { gravity = Gravity.END }, lp(-2, -2))
+        timeRow.addView(label("00:00", 12, mutedColor).apply { tag = "nex_audio_elapsed" }, lp(0, -2, 1f))
+        timeRow.addView(label(time(item.duration), 12, mutedColor).apply { gravity = Gravity.END }, lp(-2, -2))
         page.addView(timeRow, lp(-1, dp(22)))
 
         val controls = LinearLayout(this).apply {
@@ -774,7 +773,7 @@ class MediaCenterActivity : Activity() {
     private fun <T : View> findViewWithTag(tag: String): T? = root.findViewWithTag(tag) as? T
 
     private fun control(text: String, size: Int, prominent: Boolean = false, click: (View) -> Unit): TextView =
-        label(text, size, if (prominent) accent else Color.WHITE, true).apply {
+        label(text, size, if (prominent) accent else textColor, true).apply {
             gravity = Gravity.CENTER
             background = null
             elevation = 0f
