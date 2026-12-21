@@ -5589,6 +5589,14 @@ window.vxFeedErr=function(){
         head.addView(add, lp(dp(40), dp(40)))
         head.addView(View(this), lp(0, 1, 1f))
         head.addView(switcher, lp(dp(46), dp(46)))
+        val mediaCenter = TextView(this).apply {
+            text = "♫"
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(cText)
+            setOnClickListener { startActivity(Intent(this@MainActivity, MediaCenterActivity::class.java)) }
+        }
+        head.addView(mediaCenter, lp(dp(42), dp(42)))
         head.addView(View(this), lp(0, 1, 1f))
         head.addView(more, lp(dp(30), dp(40)))
 
