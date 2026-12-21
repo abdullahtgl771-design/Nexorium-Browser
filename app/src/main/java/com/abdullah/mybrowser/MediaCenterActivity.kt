@@ -364,7 +364,7 @@ class MediaCenterActivity : Activity() {
         top.addView(label("NOW PLAYING", 12, 0xCCFFFFFF.toInt(), true).apply { gravity = Gravity.CENTER }, lp(0, dp(48), 1f))
         top.addView(label("⋮", 25, Color.WHITE).apply {
             gravity = Gravity.CENTER
-            setOnClickListener { showAudioOptions() }
+            setOnClickListener { showAudioOptions(this) }
         }, lp(dp(40), dp(48)))
         page.addView(top, lp(-1, dp(50)))
 
