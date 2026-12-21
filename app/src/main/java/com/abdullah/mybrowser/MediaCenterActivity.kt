@@ -362,10 +362,6 @@ class MediaCenterActivity : Activity() {
             setOnClickListener { showLibrary() }
         }, lp(dp(44), dp(48)))
         top.addView(label("NOW PLAYING", 12, 0xCCFFFFFF.toInt(), true).apply { gravity = Gravity.CENTER }, lp(0, dp(48), 1f))
-        top.addView(label("⋮", 25, Color.WHITE).apply {
-            gravity = Gravity.CENTER
-            setOnClickListener { showAudioOptions(this) }
-        }, lp(dp(40), dp(48)))
         page.addView(top, lp(-1, dp(50)))
 
         val coverFrame = FrameLayout(this).apply {
@@ -420,9 +416,22 @@ class MediaCenterActivity : Activity() {
         val seek = SeekBar(this).apply {
             tag = "nex_audio_seek"
             max = item.duration.coerceAtMost(Int.MAX_VALUE.toLong()).toInt().coerceAtLeast(1)
-            progressTintList = android.content.res.ColorStateList.valueOf(progressColor)
-            thumbTintList = android.content.res.ColorStateList.valueOf(progressColor)
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x66888888)
+            val track = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = dp(4).toFloat()
+                setColor(if (light) 0x66777777 else 0x66888888)
+                setSize(-1, dp(6))
+            }
+            val filled = RoundedLevelDrawable(progressColor, dp(4).toFloat())
+            progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(track, filled)).apply {
+                setId(0, android.R.id.background)
+                setId(1, android.R.id.progress)
+            }
+            progress = 0
+            thumb = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT).apply { setBounds(0, 0, dp(1), dp(1)) }
+            thumbOffset = 0
+            setPadding(0, 0, 0, 0)
+            minimumHeight = dp(20)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser) findViewWithTag<TextView>("nex_audio_elapsed")?.text = time(p.toLong()) }
                 override fun onStartTrackingTouch(sb: SeekBar?) { seekByUser = true }
@@ -441,27 +450,31 @@ class MediaCenterActivity : Activity() {
         timeRow.addView(label(time(item.duration), 12, 0xCCFFFFFF.toInt()).apply { gravity = Gravity.END }, lp(-2, -2))
         page.addView(timeRow, lp(-1, dp(22)))
 
+        page.addView(View(this), lp(-1, 0, 1f))
         val controls = LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            setPadding(0, dp(22), 0, dp(8))
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+            background = rounded(
+                if (light) 0xFFE9E9ED.toInt() else if (themeMode == "oled") 0xFF171719.toInt() else 0xFF302941.toInt(),
+                18
+            )
         }
         val repeat = control("↻", 27) { repeatOne = !repeatOne; toast(if (repeatOne) "Repeat one" else "Repeat off") }
-        val prev = control("|◀", 30) { playPrevious() }
-        val play = control("Ⅱ", 42) {
+        val prev = control("◀|", 27) { playPrevious() }
+        val play = control("Ⅱ", 36, true) {
             val p = player
             if (p?.isPlaying == true) { p.pause(); (it as TextView).text = "▶" }
             else { p?.start(); (it as TextView).text = "Ⅱ" }
         }
         play.tag = "nex_audio_play"
-        val next = control("▶|", 30) { playNext() }
-        val queue = control("☷", 26) { showQueue() }
-        controls.addView(repeat, lp(0, dp(66), 1f))
-        controls.addView(prev, lp(0, dp(66), 1f))
-        controls.addView(play, lp(0, dp(72), 1.2f))
-        controls.addView(next, lp(0, dp(66), 1f))
-        controls.addView(queue, lp(0, dp(66), 1f))
-        page.addView(controls, lp(-1, dp(88)))
-        page.addView(View(this), lp(-1, 0, 1f))
+        val next = control("|▶", 27) { playNext() }
+        val menu = control("⋮", 27) { showAudioOptions(it) }
+        controls.addView(repeat, lp(0, dp(58), 1f))
+        controls.addView(prev, lp(0, dp(58), 1f))
+        controls.addView(play, lp(0, dp(62), 1.15f))
+        controls.addView(next, lp(0, dp(58), 1f))
+        controls.addView(menu, lp(0, dp(58), 0.85f))
+        page.addView(controls, lp(-1, dp(68)).apply { bottomMargin = dp(8) })
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
 
         val art = loadArtwork(item.uri)
