@@ -64,6 +64,9 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.*
 import android.widget.*
+import com.google.android.gms.mlkit.vision.barcode.GmsBarcodeScanning
+import com.google.android.gms.mlkit.vision.barcode.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.barcode.common.Barcode
 import org.json.JSONArray
 import org.json.JSONObject
 import org.xmlpull.v1.XmlPullParser
@@ -2124,6 +2127,47 @@ class MainActivity : Activity() {
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         i.putExtra(RecognizerIntent.EXTRA_PROMPT, "Search with Nexorium")
         try { startActivityForResult(i, 77) } catch (e: Exception) { toast("Voice search not available") }
+    }
+
+    private fun startQrScanner() {
+        val options = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+            .enableAutoZoom()
+            .build()
+        try {
+            GmsBarcodeScanning.getClient(this, options).startScan()
+                .addOnSuccessListener { barcode ->
+                    val value = barcode.rawValue?.trim().orEmpty()
+                    if (value.isBlank()) {
+                        toast("No readable QR content found")
+                        return@addOnSuccessListener
+                    }
+                    val isWebUrl = value.startsWith("https://", true) ||
+                        value.startsWith("http://", true) ||
+                        Regex("^[a-zA-Z0-9-]+(\\.[a-zA-Z0-9-]+)+(?:[:/].*)?$").matches(value)
+                    val target = if (isWebUrl && !value.startsWith("http", true)) "https://$value" else value
+                    val message = if (isWebUrl) "Open this website?\\n\\n$target" else value
+                    val builder = AlertDialog.Builder(this)
+                        .setTitle(if (isWebUrl) "QR code detected" else "QR text detected")
+                        .setMessage(message)
+                        .setNeutralButton("Copy") { _, _ -> copyText("QR content", value) }
+                        .setNegativeButton("Cancel", null)
+                    if (isWebUrl) {
+                        builder.setPositiveButton("Open") { _, _ ->
+                            tabs.getOrNull(cur)?.loadUrl(target)
+                        }
+                    } else {
+                        builder.setPositiveButton("Search") { _, _ -> submitQuery(value) }
+                    }
+                    builder.show()
+                }
+                .addOnCanceledListener { }
+                .addOnFailureListener {
+                    toast("QR scanner unavailable. Check Google Play services.")
+                }
+        } catch (_: Exception) {
+            toast("QR scanner unavailable on this device")
+        }
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -4806,6 +4850,7 @@ window.vxFeedErr=function(){
             Tool(27, "Theme", "Purple, Light & OLED Dark") { showThemeDialog() },
             Tool(34, "Accent color", "Customize browser highlight color") { showAccentColorDialog() },
             Tool(21, "Reload", "Reload the current page") { dismissToolbox(); tabs.getOrNull(cur)?.reload() },
+            Tool(15, "Scan QR code", "Scan a QR code and open or search its content") { dismissToolbox(); startQrScanner() },
             Tool(28, "Add Bookmark", "Save the current website") { dismissToolbox(); saveCurrentLinkToCollection("nex_bookmarks", "Bookmarks") },
             Tool(28, "Bookmarks", "Open and manage saved websites") { dismissToolbox(); showSavedCollection("nex_bookmarks", "Bookmarks") },
             Tool(23, "Add to Reading List", "Save this page to read later") { dismissToolbox(); saveCurrentLinkToCollection("nex_reading_list", "Reading List") },
