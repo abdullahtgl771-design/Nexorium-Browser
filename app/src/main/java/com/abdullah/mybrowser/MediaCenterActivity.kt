@@ -50,6 +50,7 @@ class MediaCenterActivity : Activity() {
     private var favorite = false
     private var currentArt: Bitmap? = null
     private var seekByUser = false
+    private var showingPlayer = false
     private lateinit var root: FrameLayout
     private val light get() = prefs.getString("theme", "oled") == "light"
     private val accent get() = prefs.getInt("custom_accent_color", 0).takeIf { it != 0 }
@@ -84,7 +85,8 @@ class MediaCenterActivity : Activity() {
         if (incoming != null && (intent.type?.startsWith("audio/") == true || intent.type?.startsWith("video/") == true)) {
             val video = intent.type?.startsWith("video/") == true
             activeMode = if (video) "videos" else "music"
-            if (hasMediaPermission()) openIncoming(incoming, video) else requestMediaPermission()
+            // The URI grant from the sending app is enough for this one selected file.
+            openIncoming(incoming, video)
         } else if (hasMediaPermission()) {
             loadLibrary()
             showLibrary()
@@ -187,6 +189,7 @@ class MediaCenterActivity : Activity() {
     }
 
     private fun showLibrary() {
+        showingPlayer = false
         releaseVideoOnly()
         root.removeAllViews()
         root.background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
@@ -268,6 +271,7 @@ class MediaCenterActivity : Activity() {
 
     private fun showAudio(index: Int) {
         if (index !in tracks.indices || tracks[index].isVideo) return
+        showingPlayer = true
         currentIndex = index
         val item = tracks[index]
         stopPlayer()
@@ -440,6 +444,7 @@ class MediaCenterActivity : Activity() {
     }
 
     private fun showVideo(item: LocalTrack) {
+        showingPlayer = true
         stopPlayer()
         root.removeAllViews()
         root.setBackgroundColor(Color.BLACK)
@@ -542,7 +547,7 @@ class MediaCenterActivity : Activity() {
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
     override fun onBackPressed() {
-        if (currentIndex >= 0) { currentIndex = -1; showLibrary() } else super.onBackPressed()
+        if (showingPlayer) { showLibrary() } else super.onBackPressed()
     }
 
     override fun onDestroy() {
