@@ -5328,6 +5328,7 @@ window.vxFeedErr=function(){
                     tabGroupNames.add(name)
                     saveTabGroupNames()
                     tabs.getOrNull(cur)?.let { tabGroupByWebView[it] = name }
+                    saveTabGroupMembership()
                     tabsOverviewRefresh?.invoke()
                     toast("Group created")
                 }
@@ -5890,6 +5891,7 @@ window.vxFeedErr=function(){
 
             override fun onPageFinished(view: WebView, url: String) {
                 restoreTabGroupMembership(view, url)
+                saveTabGroupMembership()
                 inject(view, url)
                 installPrivacyGuards(view)
                 installMediaMonitor(view)
