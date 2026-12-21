@@ -353,6 +353,8 @@ class MainActivity : Activity() {
 
     private val tabs = mutableListOf<WebView>()
     private val incog = HashSet<WebView>()
+    private val tabGroupByWebView = HashMap<WebView, String>()
+    private val tabGroupNames = linkedSetOf<String>()
     private val thumbs = HashMap<WebView, Bitmap>()
     private var cur = -1
     private var undoTab: WebView? = null
@@ -5000,6 +5002,152 @@ window.vxFeedErr=function(){
         } catch (_: Exception) {}
     }
 
+    private fun loadTabGroupNames() {
+        if (tabGroupNames.isNotEmpty()) return
+        tabGroupNames.addAll(prefs.getStringSet("tab_group_names", emptySet()) ?: emptySet())
+    }
+
+    private fun saveTabGroupNames() {
+        prefs.edit().putStringSet("tab_group_names", HashSet(tabGroupNames)).apply()
+    }
+
+    private fun showTabGroups() {
+        loadTabGroupNames()
+        val names = tabGroupNames.toList()
+        val rows = names.map { name ->
+            "$name  •  ${tabs.count { tabGroupByWebView[it] == name }} tabs"
+        }.toMutableList()
+        rows.add("＋ Create new group")
+        rows.add("Manage groups")
+        AlertDialog.Builder(this).setTitle("Tab groups")
+            .setItems(rows.toTypedArray()) { _, which ->
+                when {
+                    which == rows.size - 2 -> createTabGroup()
+                    which == rows.size - 1 -> manageTabGroups()
+                    which in names.indices -> showTabsInGroup(names[which])
+                }
+            }.setNegativeButton("Close", null).show()
+    }
+
+    private fun createTabGroup() {
+        val field = EditText(this).apply { hint = "Group name"; setSingleLine(true); setPadding(dp(16), dp(12), dp(16), dp(12)) }
+        AlertDialog.Builder(this).setTitle("Create tab group").setView(field)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Create") { _, _ ->
+                val name = field.text.toString().trim()
+                if (name.isBlank()) toast("Enter a group name")
+                else if (tabGroupNames.any { it.equals(name, true) }) toast("A group with this name already exists")
+                else {
+                    tabGroupNames.add(name)
+                    saveTabGroupNames()
+                    tabs.getOrNull(cur)?.let { tabGroupByWebView[it] = name }
+                    tabsOverviewRefresh?.invoke()
+                    toast("Group created")
+                }
+            }.show()
+    }
+
+    private fun showAssignTabGroup(index: Int) {
+        if (index !in tabs.indices) return
+        loadTabGroupNames()
+        val names = tabGroupNames.toList()
+        val rows = names.toMutableList().apply { add("＋ Create new group"); add("Remove from group") }
+        AlertDialog.Builder(this).setTitle("Move tab to group")
+            .setItems(rows.toTypedArray()) { _, which ->
+                when {
+                    which == rows.size - 2 -> {
+                        val tab = tabs.getOrNull(index) ?: return@setItems
+                        val field = EditText(this).apply { hint = "Group name"; setSingleLine(true) }
+                        AlertDialog.Builder(this).setTitle("Create group").setView(field)
+                            .setNegativeButton("Cancel", null)
+                            .setPositiveButton("Create") { _, _ ->
+                                val name = field.text.toString().trim()
+                                if (name.isBlank()) toast("Enter a group name")
+                                else if (tabGroupNames.any { it.equals(name, true) }) toast("Group already exists")
+                                else {
+                                    tabGroupNames.add(name)
+                                    tabGroupByWebView[tab] = name
+                                    saveTabGroupNames()
+                                    tabsOverviewRefresh?.invoke()
+                                    toast("Tab added to $name")
+                                }
+                            }.show()
+                    }
+                    which == rows.size - 1 -> {
+                        tabGroupByWebView.remove(tabs[index])
+                        tabsOverviewRefresh?.invoke()
+                        toast("Tab removed from group")
+                    }
+                    which in names.indices -> {
+                        tabGroupByWebView[tabs[index]] = names[which]
+                        tabsOverviewRefresh?.invoke()
+                        toast("Moved to ${names[which]}")
+                    }
+                }
+            }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun showTabsInGroup(name: String) {
+        val members = tabs.indices.filter { tabGroupByWebView[tabs[it]] == name }
+        if (members.isEmpty()) {
+            AlertDialog.Builder(this).setTitle(name)
+                .setMessage("This group has no open tabs. Long-press a tab card to add it.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        val labels = members.map { i ->
+            val w = tabs[i]
+            w.title?.takeIf { it.isNotBlank() } ?: hostOf(w.url) ?: "New tab"
+        }
+        AlertDialog.Builder(this).setTitle(name)
+            .setItems(labels.toTypedArray()) { _, which ->
+                val index = members.getOrNull(which) ?: return@setItems
+                if (overlay.visibility == View.VISIBLE) selectTabFromOverview(index) else switchTo(index)
+            }.setNegativeButton("Close", null).show()
+    }
+
+    private fun manageTabGroups() {
+        loadTabGroupNames()
+        val names = tabGroupNames.toList()
+        if (names.isEmpty()) { toast("No tab groups yet"); return }
+        AlertDialog.Builder(this).setTitle("Manage tab groups")
+            .setItems(names.toTypedArray()) { _, which ->
+                val name = names[which]
+                AlertDialog.Builder(this).setTitle(name)
+                    .setItems(arrayOf("Rename", "Delete group")) { _, action ->
+                        if (action == 0) {
+                            val field = EditText(this).apply { setText(name); setSingleLine(true) }
+                            AlertDialog.Builder(this).setTitle("Rename group").setView(field)
+                                .setNegativeButton("Cancel", null)
+                                .setPositiveButton("Save") { _, _ ->
+                                    val updated = field.text.toString().trim()
+                                    if (updated.isBlank()) toast("Enter a group name")
+                                    else if (tabGroupNames.any { it != name && it.equals(updated, true) }) toast("Group already exists")
+                                    else {
+                                        tabGroupNames.remove(name)
+                                        tabGroupNames.add(updated)
+                                        tabs.forEach { if (tabGroupByWebView[it] == name) tabGroupByWebView[it] = updated }
+                                        saveTabGroupNames()
+                                        tabsOverviewRefresh?.invoke()
+                                        toast("Group renamed")
+                                    }
+                                }.show()
+                        } else {
+                            AlertDialog.Builder(this).setTitle("Delete $name?")
+                                .setMessage("Tabs will stay open and become ungrouped.")
+                                .setNegativeButton("Cancel", null)
+                                .setPositiveButton("Delete") { _, _ ->
+                                    tabGroupNames.remove(name)
+                                    tabs.forEach { if (tabGroupByWebView[it] == name) tabGroupByWebView.remove(it) }
+                                    saveTabGroupNames()
+                                    tabsOverviewRefresh?.invoke()
+                                    toast("Group deleted")
+                                }.show()
+                        }
+                    }.setNegativeButton("Cancel", null).show()
+            }.setNegativeButton("Close", null).show()
+    }
+
     private fun showTabsPage() {
         tabs.getOrNull(cur)?.let { if (!thumbs.containsKey(it)) captureThumb(it) }
         val light = themeMode == "light"
@@ -5048,6 +5196,7 @@ window.vxFeedErr=function(){
             setTextColor(cText)
             setOnClickListener {
                 val popup = PopupMenu(this@MainActivity, this)
+                popup.menu.add("Tab groups").setOnMenuItemClickListener { showTabGroups(); true }
                 popup.menu.add("New tab").setOnMenuItemClickListener {
                     closeTabsOverview { newTab("home", animateSwitch = false) }; true
                 }
@@ -5265,6 +5414,10 @@ window.vxFeedErr=function(){
             bottomMargin = dp(4)
         })
         overviewCardPreviews[w] = previewFrame
+        card.setOnLongClickListener {
+            showAssignTabGroup(i)
+            true
+        }
         card.setOnClickListener { selectTabFromOverview(i) }
         return card
     }
