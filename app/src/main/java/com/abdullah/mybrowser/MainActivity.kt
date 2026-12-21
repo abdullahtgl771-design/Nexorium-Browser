@@ -3812,6 +3812,107 @@ window.vxFeedErr=function(){
         tabs[cur].reload()
     }
 
+
+    private fun saveCurrentLinkToCollection(key: String, label: String) {
+        val w = tabs.getOrNull(cur) ?: return
+        val url = w.url ?: return
+        if (!url.startsWith("http://") && !url.startsWith("https://")) { toast("Open a website first"); return }
+        val title = w.title?.takeIf { it.isNotBlank() } ?: hostOf(url) ?: url
+        val list = try { JSONArray(prefs.getString(key, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        for (i in 0 until list.length()) if (list.optJSONObject(i)?.optString("url") == url) { toast("Already in $label"); return }
+        list.put(JSONObject().put("title", title).put("url", url).put("savedAt", System.currentTimeMillis()))
+        prefs.edit().putString(key, list.toString()).apply()
+        toast("Added to $label")
+    }
+
+    private fun showSavedCollection(key: String, label: String) {
+        val list = try { JSONArray(prefs.getString(key, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        if (list.length() == 0) {
+            AlertDialog.Builder(this).setTitle(label).setMessage("Nothing saved here yet. Open a website and use the three-dot menu to add it.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        val rows = (0 until list.length()).mapNotNull { i ->
+            list.optJSONObject(i)?.let { it.optString("title", "Saved page") + "\n" + it.optString("url") }
+        }.toTypedArray()
+        AlertDialog.Builder(this).setTitle(label).setItems(rows) { _, which ->
+            val url = list.optJSONObject(which)?.optString("url") ?: return@setItems
+            if (url.startsWith("http://") || url.startsWith("https://")) newTab(url)
+        }.setNeutralButton("Manage") { _, _ ->
+            val names = (0 until list.length()).map { list.optJSONObject(it)?.optString("title", "Saved page") ?: "Saved page" }.toTypedArray()
+            AlertDialog.Builder(this).setTitle("Remove from $label").setItems(names) { _, index ->
+                val updated = JSONArray()
+                for (i in 0 until list.length()) if (i != index) updated.put(list.getJSONObject(i))
+                prefs.edit().putString(key, updated.toString()).apply()
+                toast("Removed")
+            }.setNegativeButton("Close", null).show()
+        }.setNegativeButton("Close", null).show()
+    }
+
+    private fun showFindInPage() {
+        val w = tabs.getOrNull(cur) ?: return
+        val field = EditText(this).apply { hint = "Find text on this page"; singleLine = true; setPadding(dp(14), dp(10), dp(14), dp(10)) }
+        val dialog = AlertDialog.Builder(this).setTitle("Find in page").setView(field)
+            .setPositiveButton("Next", null).setNeutralButton("Previous", null).setNegativeButton("Done", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val q = field.text.toString()
+                if (q.isNotBlank()) { w.findAllAsync(q); w.findNext(true) }
+            }
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                val q = field.text.toString()
+                if (q.isNotBlank()) { w.findAllAsync(q); w.findNext(false) }
+            }
+        }
+        dialog.setOnDismissListener { w.clearMatches() }
+        dialog.show()
+    }
+
+    private fun toggleReaderMode() {
+        val w = tabs.getOrNull(cur) ?: return
+        val script = "(function(){var old=document.getElementById('__nexorium_reader');if(old){old.remove();return 'off';}" +
+            "var a=document.querySelector('article,main,[role=main]')||document.body;" +
+            "var box=document.createElement('div');box.id='__nexorium_reader';" +
+            "box.style.cssText='position:fixed;inset:0;z-index:2147483647;overflow:auto;background:#f5f1e8;color:#25231f;padding:28px 22px 60px;font:18px/1.75 Georgia,serif;';" +
+            "var close=document.createElement('button');close.textContent='Exit reader mode';close.style.cssText='position:sticky;top:0;padding:10px 16px;border:0;border-radius:20px;background:#ded7c9;color:#25231f;font-size:14px;';close.onclick=function(){box.remove();};" +
+            "var h=document.createElement('h1');h.textContent=document.title;h.style.cssText='font:bold 30px/1.2 Georgia,serif;margin:26px 0;';" +
+            "var body=document.createElement('div');body.textContent=(a.innerText||'').slice(0,30000);body.style.whiteSpace='pre-wrap';" +
+            "box.appendChild(close);box.appendChild(h);box.appendChild(body);document.body.appendChild(box);return 'on';})()"
+        w.evaluateJavascript(script) { result -> runOnUiThread { toast(if (result?.contains("off") == true) "Reader mode closed" else "Reader mode enabled") } }
+    }
+
+    private fun translateCurrentPage() {
+        val url = tabs.getOrNull(cur)?.url ?: return
+        if (!url.startsWith("http://") && !url.startsWith("https://")) { toast("Open a website first"); return }
+        val languages = arrayOf("English", "বাংলা")
+        val codes = arrayOf("en", "bn")
+        AlertDialog.Builder(this).setTitle("Translate page").setItems(languages) { _, which ->
+            newTab("https://translate.google.com/translate?sl=auto&tl=" + codes[which] + "&u=" + Uri.encode(url))
+        }.setNegativeButton("Cancel", null).show()
+    }
+
+    private fun savePageForOffline() {
+        val w = tabs.getOrNull(cur) ?: return
+        val url = w.url ?: return
+        if (!url.startsWith("http://") && !url.startsWith("https://")) { toast("Open a website first"); return }
+        val dir = java.io.File(filesDir, "offline_pages")
+        if (!dir.exists() && !dir.mkdirs()) { toast("Could not create offline storage"); return }
+        val base = "page_" + System.currentTimeMillis()
+        w.saveWebArchive(java.io.File(dir, base + ".mht").absolutePath, false) { path ->
+            runOnUiThread { toast(if (!path.isNullOrBlank()) "Saved for offline reading" else "Offline save failed") }
+        }
+    }
+
+    private fun showOfflinePages() {
+        val dir = java.io.File(filesDir, "offline_pages")
+        val files = dir.listFiles()?.filter { it.isFile && it.extension.equals("mht", true) }?.sortedByDescending { it.lastModified() }.orEmpty()
+        if (files.isEmpty()) { AlertDialog.Builder(this).setTitle("Offline pages").setMessage("No pages saved yet.").setPositiveButton("OK", null).show(); return }
+        AlertDialog.Builder(this).setTitle("Offline pages").setItems(files.map { it.nameWithoutExtension }.toTypedArray()) { _, index ->
+            val file = files.getOrNull(index) ?: return@setItems
+            newTab(Uri.fromFile(file).toString(), allowDuplicate = true)
+        }.setNegativeButton("Close", null).show()
+    }
+
     private fun sharePage() {
         val u = tabs[cur].url
         if (u == null || shown(u).isEmpty()) { toast("Open a site first"); return }
@@ -4703,6 +4804,15 @@ window.vxFeedErr=function(){
             Tool(27, "Theme", "Purple, Light & OLED Dark") { showThemeDialog() },
             Tool(34, "Accent color", "Customize browser highlight color") { showAccentColorDialog() },
             Tool(21, "Reload", "Reload the current page") { dismissToolbox(); tabs.getOrNull(cur)?.reload() },
+            Tool(28, "Add Bookmark", "Save the current website") { dismissToolbox(); saveCurrentLinkToCollection("nex_bookmarks", "Bookmarks") },
+            Tool(28, "Bookmarks", "Open and manage saved websites") { dismissToolbox(); showSavedCollection("nex_bookmarks", "Bookmarks") },
+            Tool(23, "Add to Reading List", "Save this page to read later") { dismissToolbox(); saveCurrentLinkToCollection("nex_reading_list", "Reading List") },
+            Tool(23, "Reading List", "Pages saved to read later") { dismissToolbox(); showSavedCollection("nex_reading_list", "Reading List") },
+            Tool(6, "Find in Page", "Search text on the current website") { dismissToolbox(); showFindInPage() },
+            Tool(28, "Reader Mode", "Show a clean, readable page") { dismissToolbox(); toggleReaderMode() },
+            Tool(16, "Translate Page", "Translate into English or Bangla") { dismissToolbox(); translateCurrentPage() },
+            Tool(15, "Save Page Offline", "Keep a local copy for offline reading") { dismissToolbox(); savePageForOffline() },
+            Tool(15, "Offline Pages", "Open pages saved on this device") { dismissToolbox(); showOfflinePages() },
             Tool(10, "Ad Blocker", "AdGuard DNS: " + onOff(adblock)) { adblock = !adblock; tabs[cur].reload(); dismissToolbox() },
             Tool(11, "Incognito Mode", "Browse privately") { dismissToolbox(); newTab("home", true) },
             Tool(13, "Screenshot", "Capture screen") { dismissToolbox(); screenshot() },
@@ -4714,6 +4824,8 @@ window.vxFeedErr=function(){
             Tool(26, "Install and create shortcut", "Add this website to your home screen") { dismissToolbox(); installAndCreateShortcut() },
             Tool(23, "History", "Websites and searches") { dismissToolbox(); showHistory(false) },
             Tool(24, "Clear History", "Delete browsing data") { dismissToolbox(); showClearDialog() },
+            Tool(25, "Website Permissions", "Manage saved website location access") { dismissToolbox(); showSitePermissionManager() },
+            Tool(25, "Privacy & Security", "Browser protection and data controls") { dismissToolbox(); showPrivacySettings() },
             Tool(25, "Help & Feedback", "Help, bug reports & suggestions") { dismissToolbox(); showHelp() },
             Tool(38, "About Nexorium", "App information, legal & privacy") { showAboutNexorium() }
         )
