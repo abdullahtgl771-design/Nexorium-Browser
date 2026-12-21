@@ -2,6 +2,7 @@ package com.nexorium.browser
 
 import android.Manifest
 import android.app.Activity
+import android.app.Dialog
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Intent
@@ -26,6 +27,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.Gravity
 import android.view.View
@@ -67,7 +69,13 @@ class MediaCenterActivity : Activity() {
     private var tracks = mutableListOf<LocalTrack>()
     private var currentIndex = -1
     private var player: MediaPlayer? = null
-    private var activeMode = "music"
+    private var activeMode = "videos"
+    private var searchQuery = ""
+    private var sortMode = "name_asc"
+    private var progressAnchorPosition = 0
+    private var progressAnchorTime = 0L
+    private var playbackSpeed = 1f
+    private var sleepTimer: Runnable? = null
     private var repeatOne = false
     private var shuffle = false
     private var favorite = false
@@ -81,15 +89,18 @@ class MediaCenterActivity : Activity() {
         ?: when (themeMode) { "light" -> Color.rgb(65, 63, 72); "oled" -> Color.rgb(190, 190, 205); else -> Color.rgb(154, 134, 255) }
     private val textColor get() = if (light) Color.rgb(22, 22, 22) else Color.WHITE
     private val mutedColor get() = if (light) Color.rgb(90, 90, 90) else Color.rgb(190, 190, 200)
-    private val surfaceColor get() = when (themeMode) { "light" -> Color.rgb(244,244,246); "oled" -> Color.rgb(20,20,24); else -> Color.rgb(39,34,54) }
+    private val surfaceColor get() = when (themeMode) { "light" -> Color.WHITE; "oled" -> Color.BLACK; else -> Color.rgb(35,29,52) }
+    private val pageColor get() = when (themeMode) { "light" -> Color.WHITE; "oled" -> Color.BLACK; else -> Color.rgb(27,22,41) }
+    private val progressColor get() = when (themeMode) { "light" -> Color.BLACK; "oled" -> Color.WHITE; else -> accent }
     private val progressTask = object : Runnable {
         override fun run() {
             val p = player
             if (p != null && p.isPlaying && !seekByUser) {
                 val bar = findViewWithTag<SeekBar>("nex_audio_seek")
                 val elapsed = findViewWithTag<TextView>("nex_audio_elapsed")
-                if (bar != null) bar.progress = p.currentPosition
-                if (elapsed != null) elapsed.text = time(p.currentPosition.toLong())
+                val estimated = (progressAnchorPosition + (SystemClock.elapsedRealtime() - progressAnchorTime).coerceAtLeast(0L) * playbackSpeed).toInt().coerceAtMost(p.duration)
+                if (bar != null) bar.progress = estimated
+                if (elapsed != null) elapsed.text = time(estimated.toLong())
             }
             handler.postDelayed(this, 16)
         }
@@ -219,9 +230,7 @@ class MediaCenterActivity : Activity() {
         showingPlayer = false
         releaseVideoOnly()
         root.removeAllViews()
-        root.background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            if (light) intArrayOf(Color.rgb(248,248,250), Color.rgb(226,229,235))
-            else intArrayOf(Color.rgb(25,25,32), Color.rgb(9,9,14)))
+        root.setBackgroundColor(pageColor)
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(12), dp(18), dp(12))
@@ -241,26 +250,46 @@ class MediaCenterActivity : Activity() {
             background = rounded(if (light) 0xFFE1E1E6.toInt() else 0xFF292932.toInt(), 28)
             setPadding(dp(4), dp(4), dp(4), dp(4))
         }
+        val videoTab = pillButton("Video")
         val musicTab = pillButton("Music")
-        val videoTab = pillButton("Videos")
         fun styleTab(v: TextView, selected: Boolean) {
             v.background = rounded(if (selected) accent else Color.TRANSPARENT, 24)
             v.setTextColor(if (selected && Color.luminance(accent) > .55f) Color.BLACK else if (selected) Color.WHITE else mutedColor)
         }
-        styleTab(musicTab, activeMode == "music")
         styleTab(videoTab, activeMode == "videos")
-        musicTab.setOnClickListener { activeMode = "music"; showLibrary() }
+        styleTab(musicTab, activeMode == "music")
         videoTab.setOnClickListener { activeMode = "videos"; showLibrary() }
-        tabs.addView(musicTab, lp(0, dp(42), 1f))
+        musicTab.setOnClickListener { activeMode = "music"; showLibrary() }
         tabs.addView(videoTab, lp(0, dp(42), 1f))
+        tabs.addView(musicTab, lp(0, dp(42), 1f))
         page.addView(tabs, lp(-1, dp(50)).apply { topMargin = dp(12) })
 
-        val filtered = tracks.filter { if (activeMode == "music") !it.isVideo else it.isVideo }
-        page.addView(label(if (activeMode == "music") "Your music" else "Your videos", 18, textColor, true).apply {
-            setPadding(dp(2), dp(20), 0, dp(8))
-        }, lp(-1, -2))
+        val searchSort = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(14), 0, dp(4)) }
+        val search = EditText(this).apply {
+            hint = if (activeMode == "music") "Search music" else "Search videos"
+            setSingleLine(true); textSize = 14f; setTextColor(textColor); setHintTextColor(mutedColor)
+            setPadding(dp(12), 0, dp(10), 0); background = rounded(surfaceColor, 10); setText(searchQuery)
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { searchQuery = s?.toString().orEmpty(); showLibrary() }
+                override fun afterTextChanged(s: android.text.Editable?) {}
+            })
+        }
+        searchSort.addView(search, lp(0, dp(46), 1f))
+        searchSort.addView(pillButton("Sort ⇅").apply { background = rounded(surfaceColor, 10); setOnClickListener { showSortOptions() } }, lp(dp(90), dp(46)).apply { leftMargin = dp(8) })
+        page.addView(searchSort, lp(-1, dp(52)))
+        val filtered = tracks.filter { item ->
+            (if (activeMode == "music") !item.isVideo else item.isVideo) && (item.title.contains(searchQuery, true) || item.artist.contains(searchQuery, true))
+        }.let { list -> when (sortMode) {
+            "name_desc" -> list.sortedByDescending { it.title.lowercase(Locale.ROOT) }
+            "duration_asc" -> list.sortedBy { it.duration }
+            "duration_desc" -> list.sortedByDescending { it.duration }
+            "newest" -> list.reversed()
+            else -> list.sortedBy { it.title.lowercase(Locale.ROOT) }
+        } }
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(this).apply { isFillViewport = true; addView(list) }
+        page.addView(label(if (activeMode == "music") "Your music" else "Your videos", 18, textColor, true).apply { setPadding(dp(2), dp(10), 0, dp(8)) }, lp(-1, -2))
         if (filtered.isEmpty()) {
             list.addView(label(if (activeMode == "music") "No music files found" else "No video files found", 15, mutedColor).apply {
                 gravity = Gravity.CENTER
@@ -271,7 +300,7 @@ class MediaCenterActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(10), dp(8), dp(10), dp(8))
-                background = rounded(if (light) 0x44FFFFFF else 0x33FFFFFF, 16)
+                background = rounded(if (light) Color.rgb(242,242,245) else if (themeMode == "oled") Color.rgb(18,18,18) else Color.rgb(43,37,59), 10)
                 setOnClickListener {
                     val index = tracks.indexOf(item)
                     if (item.isVideo) showVideo(item) else showAudio(index)
