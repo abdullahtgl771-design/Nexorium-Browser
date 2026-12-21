@@ -4337,26 +4337,44 @@ window.vxFeedErr=function(){
         showSearchWidgetSettings()
     }
 
-    private fun showBookmarkActions() {
-        AlertDialog.Builder(this)
-            .setTitle("Bookmarks")
-            .setItems(arrayOf("Add current page", "View bookmarks")) { _, which ->
-                if (which == 0) saveCurrentLinkToCollection("nex_bookmarks", "Bookmarks")
-                else showSavedCollection("nex_bookmarks", "Bookmarks")
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
+    private fun showBookmarkActions() = showCollectionHub("nex_bookmarks", "Bookmarks", "Save favourite websites for quick access", 26)
+    private fun showReadingListActions() = showCollectionHub("nex_reading_list", "Reading List", "Keep articles and pages to read later", 28)
+
+    private fun showCollectionHub(key: String, titleText: String, subtitle: String, iconKind: Int) {
+        val list = try { JSONArray(prefs.getString(key, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(16)); background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, if (themeMode == "light") intArrayOf(Color.rgb(250,249,253), Color.rgb(239,238,245)) else if (themeMode == "oled") intArrayOf(Color.rgb(24,24,28), Color.BLACK) else intArrayOf(Color.rgb(43,37,61), Color.rgb(23,20,34))).apply { cornerRadius = dp(26).toFloat(); setStroke(dp(1), Color.argb(55, Color.red(cAccent), Color.green(cAccent), Color.blue(cAccent))) } }
+        val heading = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        heading.addView(IconView(this, iconKind).apply { tint = cAccent }, lp(dp(44), dp(44)))
+        val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        titles.addView(TextView(this).apply { text = titleText; textSize = 20f; typeface = Typeface.DEFAULT_BOLD; setTextColor(cText) })
+        titles.addView(TextView(this).apply { text = subtitle; textSize = 12f; setTextColor(cGray) })
+        heading.addView(titles, lp(0, wc, 1f)); panel.addView(heading)
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(18), 0, dp(12)) }
+        fun actionButton(text: String, symbol: String, run: () -> Unit): TextView = TextView(this).apply { this.text = "$symbol  $text"; textSize = 14f; gravity = Gravity.CENTER; typeface = Typeface.DEFAULT_BOLD; setTextColor(if (Color.luminance(cAccent) > .58f) Color.BLACK else Color.WHITE); background = GradientDrawable().apply { cornerRadius = dp(15).toFloat(); setColor(cAccent) }; setPadding(dp(12), dp(13), dp(12), dp(13)); setOnClickListener { run() } }
+        actions.addView(actionButton("Add current page", "＋") { saveCurrentLinkToCollection(key, titleText); showCollectionHub(key,titleText,subtitle,iconKind) }, lp(0, dp(46), 1f))
+        actions.addView(View(this), lp(dp(9), 1))
+        actions.addView(actionButton("Manage", "☷") { showCollectionManage(key,titleText) }, lp(0, dp(46), 1f)); panel.addView(actions)
+        panel.addView(TextView(this).apply { text = "SAVED PAGES  ·  ${list.length()}"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(cGray); setPadding(dp(2), dp(8), 0, dp(8)) })
+        val scroll = ScrollView(this); val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        if (list.length() == 0) rows.addView(TextView(this).apply { text = "Nothing saved yet. Add the page you are viewing to keep it here."; textSize = 14f; setTextColor(cGray); gravity = Gravity.CENTER; setPadding(dp(14), dp(30), dp(14), dp(30)); background = glass(18) }, lp(-1, wc))
+        else for (i in 0 until list.length()) {
+            val item = list.optJSONObject(i) ?: continue; val url = item.optString("url")
+            val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(11), dp(14), dp(11)); background = GradientDrawable().apply { cornerRadius = dp(15).toFloat(); setColor(if (themeMode == "light") Color.WHITE else Color.argb(30,255,255,255)); setStroke(dp(1), Color.argb(28,Color.red(cAccent),Color.green(cAccent),Color.blue(cAccent))) }; setOnClickListener { if (url.startsWith("http")) { dismissToolbox(); newTab(url) } } }
+            row.addView(TextView(this).apply { text = item.optString("title","Saved page"); textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(cText); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+            row.addView(TextView(this).apply { text = url; textSize = 11f; setTextColor(cGray); maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END; setPadding(0,dp(3),0,0) })
+            rows.addView(row, lp(-1, wc).apply { bottomMargin = dp(7) })
+        }
+        scroll.addView(rows); panel.addView(scroll, lp(-1, dp(250)))
+        val dialog = AlertDialog.Builder(this).setView(panel).setNegativeButton("Close", null).create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent); dialog.show(); dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels - dp(34), dp(420)), wc)
     }
 
-    private fun showReadingListActions() {
-        AlertDialog.Builder(this)
-            .setTitle("Reading List")
-            .setItems(arrayOf("Add current page", "View reading list")) { _, which ->
-                if (which == 0) saveCurrentLinkToCollection("nex_reading_list", "Reading List")
-                else showSavedCollection("nex_reading_list", "Reading List")
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
+    private fun showCollectionManage(key: String, label: String) {
+        val list = try { JSONArray(prefs.getString(key, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        if (list.length() == 0) { toast("Nothing to manage"); return }
+        val names = (0 until list.length()).map { list.optJSONObject(it)?.optString("title", "Saved page") ?: "Saved page" }.toTypedArray()
+        AlertDialog.Builder(this).setTitle("Remove from $label").setItems(names) { _, index -> val updated = JSONArray(); for (i in 0 until list.length()) if (i != index) updated.put(list.getJSONObject(i)); prefs.edit().putString(key, updated.toString()).apply(); toast("Removed from $label") }.setNegativeButton("Close", null).show()
     }
 
     private fun toggleBackgroundAudio() {
@@ -5138,7 +5156,7 @@ window.vxFeedErr=function(){
             Tool(2, "Homepage Settings", "Shortcuts, Discover & background") { showHomepageSettings() },
             Tool(42, "Theme", "Purple, Light & OLED Dark · Accent color") { showThemeDialog() },
             Tool(49, "Media Player", "Play music and videos on this device") { dismissToolbox(); startActivity(Intent(this@MainActivity, MediaCenterActivity::class.java)) },
-            Tool(21, "Reload", "Reload the current page") { dismissToolbox(); tabs.getOrNull(cur)?.reload() },
+            Tool(31, "Reload", "Reload the current page") { dismissToolbox(); tabs.getOrNull(cur)?.reload() },
             Tool(13, "Scan QR code", "Scan a QR code and open or search its content") { dismissToolbox(); startQrScanner() },
             Tool(26, "Bookmarks", "Add or manage saved websites") { showBookmarkActions() },
             Tool(28, "Reading List", "Save pages or open saved reading items") { showReadingListActions() },
