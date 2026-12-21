@@ -44,6 +44,12 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import java.security.KeyStore
 import android.print.PrintAttributes
 import android.print.PrintManager
 import android.speech.RecognizerIntent
@@ -4460,6 +4466,129 @@ window.vxFeedErr=function(){
         }
     }
 
+    private fun passwordVaultKey(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val alias = "nexorium_password_vault_v1"
+        val existing = store.getKey(alias, null) as? SecretKey
+        if (existing != null) return existing
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(
+            KeyGenParameterSpec.Builder(
+                alias,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            ).setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setRandomizedEncryptionRequired(true)
+                .build()
+        )
+        return generator.generateKey()
+    }
+
+    private fun currentSiteOrigin(): String? {
+        val u = tabs.getOrNull(cur)?.url ?: return null
+        val parsed = Uri.parse(u)
+        val scheme = parsed.scheme ?: return null
+        val host = parsed.host ?: return null
+        if (scheme != "https" && scheme != "http") return null
+        val port = if (parsed.port != -1) ":\u0024{parsed.port}" else ""
+        return "\u0024scheme://\u0024host\u0024port"
+    }
+
+    private fun encryptVaultValue(value: String): JSONObject {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, passwordVaultKey())
+        val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        return JSONObject()
+            .put("iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+            .put("data", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+    }
+
+    private fun decryptVaultValue(item: JSONObject): String {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        val iv = Base64.decode(item.getString("iv"), Base64.NO_WRAP)
+        val data = Base64.decode(item.getString("data"), Base64.NO_WRAP)
+        cipher.init(Cipher.DECRYPT_MODE, passwordVaultKey(), javax.crypto.spec.GCMParameterSpec(128, iv))
+        return String(cipher.doFinal(data), Charsets.UTF_8)
+    }
+
+    private fun saveLoginForCurrentSite() {
+        val origin = currentSiteOrigin()
+        if (origin == null) { toast("Open a website first"); return }
+        val username = EditText(this).apply {
+            hint = "Username or email"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        }
+        val password = EditText(this).apply {
+            hint = "Password"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val form = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(4))
+            addView(username, LinearLayout.LayoutParams(-1, dp(52)))
+            addView(password, LinearLayout.LayoutParams(-1, dp(52)))
+        }
+        AlertDialog.Builder(this).setTitle("Save login · \u0024{Uri.parse(origin).host}")
+            .setView(form).setNegativeButton("Cancel", null)
+            .setPositiveButton("Save") { _, _ ->
+                val user = username.text.toString()
+                val pass = password.text.toString()
+                if (user.isBlank() || pass.isBlank()) { toast("Enter both username and password"); return@setPositiveButton }
+                try {
+                    val vault = try { JSONArray(prefs.getString("password_vault", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+                    val updated = JSONArray()
+                    for (i in 0 until vault.length()) {
+                        val old = vault.optJSONObject(i) ?: continue
+                        if (old.optString("origin") != origin) updated.put(old)
+                    }
+                    val encryptedUser = encryptVaultValue(user)
+                    val encryptedPass = encryptVaultValue(pass)
+                    updated.put(JSONObject().put("origin", origin).put("username", encryptedUser).put("password", encryptedPass).put("savedAt", System.currentTimeMillis()))
+                    prefs.edit().putString("password_vault", updated.toString()).apply()
+                    toast("Login saved in encrypted device vault")
+                } catch (_: Exception) { toast("Could not save login securely") }
+            }.show()
+    }
+
+    private fun showPasswordManager() {
+        val vault = try { JSONArray(prefs.getString("password_vault", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        val entries = (0 until vault.length()).mapNotNull { i ->
+            vault.optJSONObject(i)?.let { i to (it.optString("origin") + "\n" + runCatching { decryptVaultValue(it.getJSONObject("username")) }.getOrDefault("Saved login")) }
+        }
+        val actions = arrayOf("Save login for this website", "Saved passwords")
+        AlertDialog.Builder(this).setTitle("Password Manager")
+            .setItems(actions) { _, which ->
+                if (which == 0) saveLoginForCurrentSite()
+                else if (entries.isEmpty()) {
+                    AlertDialog.Builder(this).setTitle("Saved passwords").setMessage("No logins saved yet.").setPositiveButton("OK", null).show()
+                } else {
+                    AlertDialog.Builder(this).setTitle("Saved passwords")
+                        .setItems(entries.map { it.second }.toTypedArray()) { _, selected ->
+                            val record = vault.optJSONObject(entries[selected].first) ?: return@setItems
+                            val origin = record.optString("origin")
+                            val current = currentSiteOrigin()
+                            val choices = if (current == origin) arrayOf("Fill login", "Delete") else arrayOf("Open website", "Delete")
+                            AlertDialog.Builder(this).setTitle(Uri.parse(origin).host)
+                                .setItems(choices) { _, action ->
+                                    if (action == 1) {
+                                        val updated = JSONArray()
+                                        for (i in 0 until vault.length()) if (i != entries[selected].first) updated.put(vault.getJSONObject(i))
+                                        prefs.edit().putString("password_vault", updated.toString()).apply()
+                                        toast("Login deleted")
+                                    } else if (current == origin) {
+                                        try {
+                                            val user = decryptVaultValue(record.getJSONObject("username"))
+                                            val pass = decryptVaultValue(record.getJSONObject("password"))
+                                            val script = "(function(){var u=document.querySelector('input[autocomplete=username],input[type=email],input[name*=user i],input[type=text]');var p=document.querySelector('input[type=password]');if(!u||!p)return false;var set=(e,v)=>{var d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');d.set.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));};set(u,\u0024{JSONObject.quote(user)});set(p,\u0024{JSONObject.quote(pass)});return true;})()"
+                                            tabs.getOrNull(cur)?.evaluateJavascript(script) { result -> runOnUiThread { toast(if (result == "true") "Login filled" else "Login fields not found") } }
+                                        } catch (_: Exception) { toast("Could not decrypt saved login") }
+                                    } else newTab(origin)
+                                }.setNegativeButton("Cancel", null).show()
+                        }.setNegativeButton("Close", null).show()
+                }
+            }.setNegativeButton("Close", null).show()
+    }
+
     private fun showSitePermissionManager() {
         val items = arrayOf("Clear saved location permissions", "Open Android app permissions")
         AlertDialog.Builder(this).setTitle("Website Permissions")
@@ -4954,6 +5083,7 @@ window.vxFeedErr=function(){
             Tool(23, "History", "Websites and searches") { dismissToolbox(); showHistory(false) },
             Tool(24, "Clear History", "Delete browsing data") { dismissToolbox(); showClearDialog() },
             Tool(25, "Website Permissions", "Manage saved website location access") { dismissToolbox(); showSitePermissionManager() },
+            Tool(25, "Password Manager", "Save and fill encrypted website logins") { dismissToolbox(); showPasswordManager() },
             Tool(25, "Privacy & Security", "Browser protection and data controls") { dismissToolbox(); showPrivacySettings() },
             Tool(25, "Help & Feedback", "Help, bug reports & suggestions") { dismissToolbox(); showHelp() },
             Tool(38, "About Nexorium", "App information, legal & privacy") { showAboutNexorium() }
@@ -5154,6 +5284,7 @@ window.vxFeedErr=function(){
     }
 
     private fun restoreTabGroupMembership(tab: WebView, url: String) {
+        loadTabGroupNames()
         if (tabGroupByWebView.containsKey(tab) || !(url.startsWith("http://") || url.startsWith("https://"))) return
         val saved = try { JSONArray(prefs.getString("tab_group_membership", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
         for (i in 0 until saved.length()) {
