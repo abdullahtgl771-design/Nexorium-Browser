@@ -5545,6 +5545,10 @@ window.vxFeedErr=function(){
                 popup.menu.add("New tab").setOnMenuItemClickListener {
                     closeTabsOverview { newTab("home", animateSwitch = false) }; true
                 }
+                popup.menu.add("♫  Media Player").setOnMenuItemClickListener {
+                    startActivity(Intent(this@MainActivity, MediaCenterActivity::class.java))
+                    true
+                }
                 popup.menu.add("Close all tabs").setOnMenuItemClickListener {
                     val dialog = AlertDialog.Builder(this@MainActivity)
                         .setCustomTitle(TextView(this@MainActivity).apply {
@@ -5589,15 +5593,6 @@ window.vxFeedErr=function(){
         head.addView(add, lp(dp(40), dp(40)))
         head.addView(View(this), lp(0, 1, 1f))
         head.addView(switcher, lp(dp(46), dp(46)))
-        val mediaCenter = TextView(this).apply {
-            text = "♫ Player"
-            textSize = 13f
-            gravity = Gravity.CENTER
-            contentDescription = "Video & Audio Player"
-            setTextColor(cText)
-            setOnClickListener { startActivity(Intent(this@MainActivity, MediaCenterActivity::class.java)) }
-        }
-        head.addView(mediaCenter, lp(dp(76), dp(42)))
         head.addView(View(this), lp(0, 1, 1f))
         head.addView(more, lp(dp(30), dp(40)))
 
