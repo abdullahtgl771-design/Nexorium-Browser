@@ -357,7 +357,8 @@ class MediaCenterActivity : Activity() {
                 prefs.edit().putBoolean("media_fav_${item.uri}", favorite).apply()
                 text = if (favorite) "♥" else "♡"
                 setTextColor(if (favorite) accent else Color.WHITE)
-                background = ovalButtonBackground(if (favorite) accent else Color.WHITE, 0.16f)
+                background = null
+                setShadowLayer(dp(5).toFloat(), 0f, 0f, if (favorite) accent else 0x66FFFFFF)
                 animate().cancel()
                 scaleX = 0.82f
                 scaleY = 0.82f
