@@ -4553,40 +4553,38 @@ window.vxFeedErr=function(){
     private fun showPasswordManager() {
         val vault = try { JSONArray(prefs.getString("password_vault", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
         val entries = (0 until vault.length()).mapNotNull { i ->
-            vault.optJSONObject(i)?.let { i to (it.optString("origin") + "\n" + runCatching { decryptVaultValue(it.getJSONObject("username")) }.getOrDefault("Saved login")) }
+            vault.optJSONObject(i)?.let { i to (it.optString("origin") + " · " + runCatching { decryptVaultValue(it.getJSONObject("username")) }.getOrDefault("Saved login")) }
         }
-        val actions = arrayOf("Save login for this website", "Saved passwords")
-        AlertDialog.Builder(this).setTitle("Password Manager")
-            .setItems(actions) { _, which ->
-                if (which == 0) saveLoginForCurrentSite()
-                else if (entries.isEmpty()) {
-                    AlertDialog.Builder(this).setTitle("Saved passwords").setMessage("No logins saved yet.").setPositiveButton("OK", null).show()
-                } else {
-                    AlertDialog.Builder(this).setTitle("Saved passwords")
-                        .setItems(entries.map { it.second }.toTypedArray()) { _, selected ->
-                            val record = vault.optJSONObject(entries[selected].first) ?: return@setItems
-                            val origin = record.optString("origin")
-                            val current = currentSiteOrigin()
-                            val choices = if (current == origin) arrayOf("Fill login", "Delete") else arrayOf("Open website", "Delete")
-                            AlertDialog.Builder(this).setTitle(Uri.parse(origin).host)
-                                .setItems(choices) { _, action ->
-                                    if (action == 1) {
-                                        val updated = JSONArray()
-                                        for (i in 0 until vault.length()) if (i != entries[selected].first) updated.put(vault.getJSONObject(i))
-                                        prefs.edit().putString("password_vault", updated.toString()).apply()
-                                        toast("Login deleted")
-                                    } else if (current == origin) {
-                                        try {
-                                            val user = decryptVaultValue(record.getJSONObject("username"))
-                                            val pass = decryptVaultValue(record.getJSONObject("password"))
-                                            val script = "(function(){var u=document.querySelector('input[autocomplete=username],input[type=email],input[name*=user i],input[type=text]');var p=document.querySelector('input[type=password]');if(!u||!p)return false;var set=(e,v)=>{var d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');d.set.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));};set(u,${JSONObject.quote(user)});set(p,${JSONObject.quote(pass)});return true;})()"
-                                            tabs.getOrNull(cur)?.evaluateJavascript(script) { result -> runOnUiThread { toast(if (result == "true") "Login filled" else "Login fields not found") } }
-                                        } catch (_: Exception) { toast("Could not decrypt saved login") }
-                                    } else newTab(origin)
-                                }.setNegativeButton("Cancel", null).show()
-                        }.setNegativeButton("Close", null).show()
-                }
-            }.setNegativeButton("Close", null).show()
+        val items = mutableListOf(
+            Tool(37, "Save login for this website", "Encrypt and store the current site's credentials") { saveLoginForCurrentSite() }
+        )
+        if (entries.isEmpty()) {
+            items.add(Tool(28, "No saved passwords", "Your encrypted vault is currently empty") { toast("No logins saved yet") })
+        } else {
+            entries.forEach { (index, label) ->
+                val record = vault.optJSONObject(index) ?: return@forEach
+                val origin = record.optString("origin")
+                val isCurrent = currentSiteOrigin() == origin
+                items.add(Tool(37, label, if (isCurrent) "Tap to fill this website" else "Tap to open website · saved securely") {
+                    if (isCurrent) {
+                        try {
+                            val user = decryptVaultValue(record.getJSONObject("username"))
+                            val pass = decryptVaultValue(record.getJSONObject("password"))
+                            val script = "(function(){var u=document.querySelector('input[autocomplete=username],input[type=email],input[name*=user i],input[type=text]');var p=document.querySelector('input[type=password]');if(!u||!p)return false;var set=(e,v)=>{var d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');d.set.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));};set(u,${JSONObject.quote(user)});set(p,${JSONObject.quote(pass)});return true;})()"
+                            tabs.getOrNull(cur)?.evaluateJavascript(script) { result -> runOnUiThread { toast(if (result == "true") "Login filled" else "Login fields not found") } }
+                        } catch (_: Exception) { toast("Could not decrypt saved login") }
+                    } else newTab(origin)
+                })
+                items.add(Tool(24, "Delete · " + (Uri.parse(origin).host ?: "saved site"), "Remove this encrypted login") {
+                    val updated = JSONArray()
+                    for (i in 0 until vault.length()) if (i != index) updated.put(vault.getJSONObject(i))
+                    prefs.edit().putString("password_vault", updated.toString()).apply()
+                    toast("Login deleted")
+                    showPasswordManager()
+                })
+            }
+        }
+        showToolboxSubpage("Password Manager", "Encrypted on this device · ${entries.size} saved logins", items)
     }
 
     private fun showSitePermissionManager() {
@@ -4606,17 +4604,20 @@ window.vxFeedErr=function(){
         val labels = arrayOf("Block known trackers", "Accept cookies", "Allow third-party cookies", "HTTPS-only navigation", "Fingerprinting reduction", "Clipboard read warning", "Warn before sending passwords over HTTP", "Block pop-up windows", "Google Safe Browsing", "Auto-clear history when app closes")
         val keys = arrayOf("tracker_blocking", "cookie_control", "third_party_cookies", "https_only", "fingerprint_protection", "clipboard_warn", "password_warn", "popup_blocker", "safe_browsing", "auto_clear_history")
         val defaults = booleanArrayOf(true, true, false, false, false, true, true, true, true, false)
-        val checked = BooleanArray(keys.size) { i -> prefBool(keys[i], defaults[i]) }
-        AlertDialog.Builder(this).setTitle("Privacy & Security")
-            .setMultiChoiceItems(labels, checked) { _, i, value ->
-                prefs.edit().putBoolean(keys[i], value).apply()
+        val items = keys.indices.map { i ->
+            val enabled = prefBool(keys[i], defaults[i])
+            Tool(if (enabled) 10 else 7, labels[i], if (enabled) "Enabled · tap to turn off" else "Disabled · tap to turn on") {
+                val next = !prefBool(keys[i], defaults[i])
+                prefs.edit().putBoolean(keys[i], next).apply()
                 if (i == 0) dnsCache.clear()
                 tabs.forEach { applyPrivacySettings(it); if (i == 1 || i == 2) it.reload() }
                 tabs.getOrNull(cur)?.let { installPrivacyGuards(it) }
+                showPrivacySettings()
             }
-            .setNeutralButton("Secure DNS") { _, _ -> showDnsProviderSettings() }
-            .setPositiveButton("Clear data") { _, _ -> showClearDataCategories() }
-            .setNegativeButton("Done", null).show()
+        }.toMutableList()
+        items.add(Tool(23, "Secure DNS provider", "Choose Nexorium's DNS-over-HTTPS provider") { showDnsProviderSettings() })
+        items.add(Tool(24, "Clear browsing data", "Choose data categories to remove") { showClearDataCategories() })
+        showToolboxSubpage("Privacy & Security", "Protection controls · tap a setting to toggle", items)
     }
 
     private fun showDnsProviderSettings() {
