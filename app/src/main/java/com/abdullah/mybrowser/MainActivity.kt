@@ -4342,7 +4342,7 @@ window.vxFeedErr=function(){
 
     private fun showCollectionHub(key: String, titleText: String, subtitle: String, iconKind: Int) {
         val list = try { JSONArray(prefs.getString(key, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(16)); background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, if (themeMode == "light") intArrayOf(Color.rgb(250,249,253), Color.rgb(239,238,245)) else if (themeMode == "oled") intArrayOf(Color.rgb(24,24,28), Color.BLACK) else intArrayOf(Color.rgb(43,37,61), Color.rgb(23,20,34))).apply { cornerRadius = dp(26).toFloat(); setStroke(dp(1), Color.argb(55, Color.red(cAccent), Color.green(cAccent), Color.blue(cAccent))) } }
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(18), dp(20), dp(16)); background = GradientDrawable().apply { setColor(if (themeMode == "light") Color.WHITE else if (themeMode == "oled") Color.BLACK else Color.rgb(31,25,46)); cornerRadius = dp(16).toFloat() } }
         val heading = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         heading.addView(IconView(this, iconKind).apply { tint = cAccent }, lp(dp(44), dp(44)))
         val titles = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -4356,7 +4356,7 @@ window.vxFeedErr=function(){
         actions.addView(actionButton("Manage", "☷") { showCollectionManage(key,titleText) }, lp(0, dp(46), 1f)); panel.addView(actions)
         panel.addView(TextView(this).apply { text = "SAVED PAGES  ·  ${list.length()}"; textSize = 11f; typeface = Typeface.DEFAULT_BOLD; setTextColor(cGray); setPadding(dp(2), dp(8), 0, dp(8)) })
         val scroll = ScrollView(this); val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        if (list.length() == 0) rows.addView(TextView(this).apply { text = "Nothing saved yet. Add the page you are viewing to keep it here."; textSize = 14f; setTextColor(cGray); gravity = Gravity.CENTER; setPadding(dp(14), dp(30), dp(14), dp(30)); background = glass(18) }, lp(-1, wc))
+        if (list.length() == 0) rows.addView(TextView(this).apply { text = "Nothing saved yet. Add the page you are viewing to keep it here."; textSize = 14f; setTextColor(cGray); gravity = Gravity.CENTER; setPadding(dp(14), dp(30), dp(14), dp(30)); background = GradientDrawable().apply { setColor(if (themeMode == "light") Color.rgb(244,244,247) else if (themeMode == "oled") Color.rgb(18,18,18) else Color.rgb(44,36,62)); cornerRadius = dp(10).toFloat() } }, lp(-1, wc))
         else for (i in 0 until list.length()) {
             val item = list.optJSONObject(i) ?: continue; val url = item.optString("url")
             val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(11), dp(14), dp(11)); background = GradientDrawable().apply { cornerRadius = dp(15).toFloat(); setColor(if (themeMode == "light") Color.WHITE else Color.argb(30,255,255,255)); setStroke(dp(1), Color.argb(28,Color.red(cAccent),Color.green(cAccent),Color.blue(cAccent))) }; setOnClickListener { if (url.startsWith("http")) { dismissToolbox(); newTab(url) } } }
@@ -4365,8 +4365,12 @@ window.vxFeedErr=function(){
             rows.addView(row, lp(-1, wc).apply { bottomMargin = dp(7) })
         }
         scroll.addView(rows); panel.addView(scroll, lp(-1, dp(250)))
-        val dialog = AlertDialog.Builder(this).setView(panel).setNegativeButton("Close", null).create()
-        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent); dialog.show(); dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        val dialog = android.app.Dialog(this)
+        panel.addView(TextView(this).apply { text = "Close"; textSize = 14f; gravity = Gravity.CENTER; setTextColor(cAccent); setOnClickListener { dialog.dismiss() } }, lp(-1, dp(42)))
+        dialog.setContentView(panel)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels - dp(34), dp(420)), wc)
     }
 
