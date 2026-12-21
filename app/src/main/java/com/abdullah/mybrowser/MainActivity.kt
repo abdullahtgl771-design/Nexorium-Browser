@@ -2146,7 +2146,7 @@ class MainActivity : Activity() {
                         value.startsWith("http://", true) ||
                         Regex("^[a-zA-Z0-9-]+(\\.[a-zA-Z0-9-]+)+(?:[:/].*)?$").matches(value)
                     val target = if (isWebUrl && !value.startsWith("http", true)) "https://$value" else value
-                    val message = if (isWebUrl) "Open this website?\\n\\n$target" else value
+                    val message = if (isWebUrl) "Open this website?\n\n$target" else value
                     val builder = AlertDialog.Builder(this)
                         .setTitle(if (isWebUrl) "QR code detected" else "QR text detected")
                         .setMessage(message)
