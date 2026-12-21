@@ -229,6 +229,8 @@ class MediaCenterActivity : Activity() {
 
     private fun showLibrary() {
         showingPlayer = false
+        videoProgressTask?.let { handler.removeCallbacks(it) }
+        videoProgressTask = null
         releaseVideoOnly()
         root.removeAllViews()
         root.setBackgroundColor(pageColor)
@@ -332,6 +334,8 @@ class MediaCenterActivity : Activity() {
     private fun showAudio(index: Int) {
         if (index !in tracks.indices || tracks[index].isVideo) return
         showingPlayer = true
+        videoProgressTask?.let { handler.removeCallbacks(it) }
+        videoProgressTask = null
         currentIndex = index
         val item = tracks[index]
         stopPlayer()
@@ -484,13 +488,12 @@ class MediaCenterActivity : Activity() {
         if (art != null) {
             cover.setImageBitmap(art)
             fallback.visibility = View.GONE
-            backdrop.setImageBitmap(art)
-            if (Build.VERSION.SDK_INT >= 31) backdrop.setRenderEffect(RenderEffect.createBlurEffect(38f, 38f, Shader.TileMode.CLAMP))
+            backdrop.setImageDrawable(null)
+            backdrop.setBackgroundColor(pageColor)
         } else {
             fallback.visibility = View.VISIBLE
             backdrop.setImageDrawable(null)
-            backdrop.setBackground(GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(accent, if (light) 0xFF7D8998.toInt() else 0xFF171722.toInt(), Color.rgb(12, 28, 38))))
+            backdrop.setBackgroundColor(pageColor)
         }
         startAudio(item, seek)
         handler.removeCallbacks(progressTask)
