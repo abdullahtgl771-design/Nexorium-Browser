@@ -713,13 +713,22 @@ class MediaCenterActivity : Activity() {
     }
 
     private fun showQueue() {
-        val popup = PopupMenu(this, findViewWithTag<View>("nex_audio_cover") ?: root)
-        tracks.filter { !it.isVideo }.forEachIndexed { index, track ->
-            popup.menu.add(track.title).setOnMenuItemClickListener { showAudio(tracks.indexOf(track)); true }
+        val items = tracks.filter { !it.isVideo }
+        if (items.isEmpty()) { toast("No music in library"); return }
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(12)); background = rounded(surfaceColor, 12) }
+        val dialog = Dialog(this)
+        panel.addView(label("Music queue", 18, textColor, true), lp(-1, dp(42)))
+        val scroll = ScrollView(this)
+        val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        items.forEach { track ->
+            rows.addView(label(track.title, 14, textColor).apply { setPadding(dp(12), 0, dp(8), 0); background = rounded(if (light) Color.rgb(240,240,244) else if (themeMode == "oled") Color.rgb(22,22,22) else Color.rgb(48,40,66), 8); setOnClickListener { dialog.dismiss(); showAudio(tracks.indexOf(track)) } }, lp(-1, dp(44)).apply { topMargin = dp(5) })
         }
-        popup.show()
+        scroll.addView(rows); panel.addView(scroll, lp(-1, dp(280)))
+        panel.addView(label("Close", 14, accent, true).apply { gravity = Gravity.CENTER; setOnClickListener { dialog.dismiss() } }, lp(-1, dp(42)))
+        dialog.setContentView(panel); dialog.window?.setBackgroundDrawableResource(android.R.color.transparent); dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels - dp(48), dp(360)), ViewGroup.LayoutParams.WRAP_CONTENT)
     }
-
     private fun playPrevious() {
         val list = tracks.indices.filter { !tracks[it].isVideo }
         if (list.isEmpty()) return
