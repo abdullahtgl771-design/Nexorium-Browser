@@ -3861,8 +3861,8 @@ window.vxFeedErr=function(){
         val w = tabs.getOrNull(cur) ?: return
         try {
             val picture = w.capturePicture()
-            val pageWidth = picture.width()
-            val pageHeight = picture.height()
+            val pageWidth = picture.width
+            val pageHeight = picture.height
             if (pageWidth <= 0 || pageHeight <= 0) {
                 toast("Full-page capture is unavailable on this website")
                 return
