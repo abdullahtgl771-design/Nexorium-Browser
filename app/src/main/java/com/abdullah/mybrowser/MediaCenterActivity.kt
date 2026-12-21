@@ -10,6 +10,12 @@ import android.database.Cursor
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.ColorFilter
+import android.graphics.PixelFormat
+import android.graphics.drawable.Drawable
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -29,6 +35,23 @@ import android.view.WindowManager
 import android.widget.*
 import android.graphics.drawable.GradientDrawable
 import java.util.Locale
+
+private class RoundedLevelDrawable(private val color: Int, private val radius: Float) : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = Paint.Style.FILL }
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        val fraction = level.coerceIn(0, 10000) / 10000f
+        val right = b.left + (b.width() * fraction)
+        if (right <= b.left) return
+        val r = minOf(radius, (right - b.left) / 2f, b.height() / 2f)
+        canvas.drawRoundRect(RectF(b.left.toFloat(), b.top.toFloat(), right, b.bottom.toFloat()), r, r, paint)
+    }
+    override fun onLevelChange(level: Int): Boolean { invalidateSelf(); return true }
+    override fun setAlpha(alpha: Int) { paint.alpha = alpha; invalidateSelf() }
+    override fun setColorFilter(colorFilter: ColorFilter?) { paint.colorFilter = colorFilter; invalidateSelf() }
+    @Deprecated("Deprecated in Android")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+}
 
 private data class LocalTrack(
     val uri: Uri,
@@ -379,14 +402,8 @@ class MediaCenterActivity : Activity() {
                 setColor(if (light) 0x66808088 else 0x668F8B9B)
                 cornerRadius = dp(8).toFloat()
             }
-            val played = GradientDrawable().apply {
-                setColor(accent)
-                cornerRadius = dp(8).toFloat()
-            }
-            progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(
-                track,
-                android.graphics.drawable.ClipDrawable(played, Gravity.LEFT, android.graphics.drawable.ClipDrawable.HORIZONTAL)
-            )).apply {
+            val played = RoundedLevelDrawable(accent, dp(8).toFloat())
+            progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(track, played)).apply {
                 setId(0, android.R.id.background)
                 setId(1, android.R.id.progress)
             }
