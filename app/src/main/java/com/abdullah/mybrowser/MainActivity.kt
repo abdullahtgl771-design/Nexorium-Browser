@@ -4377,10 +4377,26 @@ window.vxFeedErr=function(){
     private fun showCollectionManage(key: String, label: String) {
         val list = try { JSONArray(prefs.getString(key, "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
         if (list.length() == 0) { toast("Nothing to manage"); return }
-        val names = (0 until list.length()).map { list.optJSONObject(it)?.optString("title", "Saved page") ?: "Saved page" }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Remove from $label").setItems(names) { _, index -> val updated = JSONArray(); for (i in 0 until list.length()) if (i != index) updated.put(list.getJSONObject(i)); prefs.edit().putString(key, updated.toString()).apply(); toast("Removed from $label") }.setNegativeButton("Close", null).show()
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(16), dp(18), dp(12)); background = GradientDrawable().apply { setColor(if (themeMode == "light") Color.WHITE else if (themeMode == "oled") Color.BLACK else Color.rgb(31,25,46)); cornerRadius = dp(14).toFloat() } }
+        val dialog = android.app.Dialog(this)
+        panel.addView(TextView(this).apply { text = "Remove from " + label; textSize = 18f; typeface = Typeface.DEFAULT_BOLD; setTextColor(cText) }, lp(mp, dp(44)))
+        for (i in 0 until list.length()) {
+            val item = list.optJSONObject(i) ?: continue
+            panel.addView(TextView(this).apply {
+                text = item.optString("title", "Saved page"); textSize = 14f; setTextColor(cText); gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), 0, dp(12), 0)
+                background = GradientDrawable().apply { setColor(if (themeMode == "light") Color.rgb(244,244,247) else if (themeMode == "oled") Color.rgb(20,20,20) else Color.rgb(45,37,63)); cornerRadius = dp(9).toFloat() }
+                setOnClickListener {
+                    val updated = JSONArray()
+                    for (j in 0 until list.length()) if (j != i) updated.put(list.getJSONObject(j))
+                    prefs.edit().putString(key, updated.toString()).apply(); dialog.dismiss(); toast("Removed from " + label)
+                }
+            }, lp(mp, dp(44)).apply { topMargin = dp(5) })
+        }
+        panel.addView(TextView(this).apply { text = "Close"; textSize = 14f; gravity = Gravity.CENTER; setTextColor(cAccent); setOnClickListener { dialog.dismiss() } }, lp(mp, dp(42)))
+        dialog.setContentView(panel); dialog.window?.setBackgroundDrawableResource(android.R.color.transparent); dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels - dp(40), dp(400)), wc)
     }
-
     private fun toggleBackgroundAudio() {
         backgroundAudioEnabled = !backgroundAudioEnabled
         prefs.edit().putBoolean("background_audio", backgroundAudioEnabled).apply()
