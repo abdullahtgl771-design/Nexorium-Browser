@@ -4523,7 +4523,7 @@ window.vxFeedErr=function(){
         }
         val username = EditText(this).apply {
             hint = "Username or email"
-            singleLine = true
+            maxLines = 1
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
             setTextColor(cText); setHintTextColor(cGray)
             background = glass(14, 0x30, 0x18)
@@ -4531,7 +4531,7 @@ window.vxFeedErr=function(){
         }
         val password = EditText(this).apply {
             hint = "Password"
-            singleLine = true
+            maxLines = 1
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
             setTextColor(cText); setHintTextColor(cGray)
             background = glass(14, 0x30, 0x18)
