@@ -1,0 +1,553 @@
+package com.nexorium.browser
+
+import android.Manifest
+import android.app.Activity
+import android.content.ContentUris
+import android.content.ContentValues
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.database.Cursor
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.graphics.Typeface
+import android.media.MediaMetadataRetriever
+import android.media.MediaPlayer
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.view.Window
+import android.view.WindowManager
+import android.widget.*
+import android.graphics.drawable.GradientDrawable
+import java.util.Locale
+
+private data class LocalTrack(
+    val uri: Uri,
+    val title: String,
+    val artist: String,
+    val duration: Long,
+    val isVideo: Boolean
+)
+
+class MediaCenterActivity : Activity() {
+    private val prefs by lazy { getSharedPreferences("vortex", MODE_PRIVATE) }
+    private val handler = Handler(Looper.getMainLooper())
+    private var tracks = mutableListOf<LocalTrack>()
+    private var currentIndex = -1
+    private var player: MediaPlayer? = null
+    private var activeMode = "music"
+    private var repeatOne = false
+    private var shuffle = false
+    private var favorite = false
+    private var currentArt: Bitmap? = null
+    private var seekByUser = false
+    private lateinit var root: FrameLayout
+    private val light get() = prefs.getString("theme", "oled") == "light"
+    private val accent get() = prefs.getInt("custom_accent_color", 0).takeIf { it != 0 }
+        ?: if (light) Color.DKGRAY else Color.rgb(154, 134, 255)
+    private val textColor get() = if (light) Color.rgb(22, 22, 22) else Color.WHITE
+    private val mutedColor get() = if (light) Color.rgb(90, 90, 90) else Color.rgb(190, 190, 200)
+    private val surfaceColor get() = if (light) Color.rgb(244, 244, 246) else Color.rgb(30, 30, 36)
+    private val progressTask = object : Runnable {
+        override fun run() {
+            val p = player
+            if (p != null && p.isPlaying && !seekByUser) {
+                val bar = findViewWithTag<SeekBar>("nex_audio_seek")
+                val elapsed = findViewWithTag<TextView>("nex_audio_elapsed")
+                if (bar != null) bar.progress = p.currentPosition
+                if (elapsed != null) elapsed.text = time(p.currentPosition.toLong())
+            }
+            handler.postDelayed(this, 450)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = if (light) Color.rgb(238, 238, 240) else Color.rgb(18, 18, 22)
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
+        }
+        root = FrameLayout(this)
+        setContentView(root)
+        val incoming = intent?.data
+        if (incoming != null && (intent.type?.startsWith("audio/") == true || intent.type?.startsWith("video/") == true)) {
+            val video = intent.type?.startsWith("video/") == true
+            activeMode = if (video) "videos" else "music"
+            if (hasMediaPermission()) openIncoming(incoming, video) else requestMediaPermission()
+        } else if (hasMediaPermission()) {
+            loadLibrary()
+            showLibrary()
+        } else {
+            requestMediaPermission()
+        }
+    }
+
+    private fun hasMediaPermission(): Boolean {
+        val permission = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+        return checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+    }
+
+    private fun requestMediaPermission() {
+        val permissions = if (Build.VERSION.SDK_INT >= 33) arrayOf(
+            Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.READ_MEDIA_VIDEO
+        ) else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        requestPermissions(permissions, 7301)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 7301) {
+            if (grantResults.any { it == PackageManager.PERMISSION_GRANTED }) {
+                loadLibrary()
+                showLibrary()
+            } else {
+                showPermissionMessage()
+            }
+        }
+    }
+
+    private fun loadLibrary() {
+        tracks.clear()
+        val audioUri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        val audioProjection = arrayOf(
+            MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE,
+            MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.DURATION
+        )
+        try {
+            contentResolver.query(audioUri, audioProjection, "${MediaStore.Audio.Media.IS_MUSIC}!=0", null,
+                "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC")?.use { c ->
+                while (c.moveToNext()) {
+                    val id = c.getLong(0)
+                    tracks.add(LocalTrack(
+                        ContentUris.withAppendedId(audioUri, id),
+                        c.getString(1)?.takeIf { it.isNotBlank() } ?: "Unknown title",
+                        c.getString(2)?.takeIf { it.isNotBlank() && it != "<unknown>" } ?: "<unknown>",
+                        c.getLong(3), false
+                    ))
+                }
+            }
+        } catch (_: Exception) { }
+        val videoUri = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        val videoProjection = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.TITLE, MediaStore.Video.Media.DURATION)
+        try {
+            contentResolver.query(videoUri, videoProjection, null, null,
+                "${MediaStore.Video.Media.DATE_ADDED} DESC")?.use { c ->
+                while (c.moveToNext()) {
+                    val id = c.getLong(0)
+                    tracks.add(LocalTrack(
+                        ContentUris.withAppendedId(videoUri, id),
+                        c.getString(1)?.takeIf { it.isNotBlank() } ?: "Video",
+                        "Video", c.getLong(2), true
+                    ))
+                }
+            }
+        } catch (_: Exception) { }
+    }
+
+    private fun openIncoming(uri: Uri, video: Boolean) {
+        val name = queryName(uri) ?: if (video) "Video" else "Unknown title"
+        val item = LocalTrack(uri, name, "<unknown>", 0L, video)
+        tracks.removeAll { it.uri == uri }
+        tracks.add(0, item)
+        currentIndex = 0
+        if (video) showVideo(item) else showAudio(0)
+    }
+
+    private fun queryName(uri: Uri): String? {
+        return try {
+            contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use {
+                if (it.moveToFirst()) it.getString(0)?.substringBeforeLast('.') else null
+            }
+        } catch (_: Exception) { null }
+    }
+
+    private fun showPermissionMessage() {
+        root.removeAllViews()
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(28), dp(24), dp(28), dp(24))
+        }
+        col.addView(label("Allow media access to show music and videos stored on your phone.", 16, textColor), lp(-1, -2))
+        val retry = pillButton("Grant permission")
+        retry.setOnClickListener { requestMediaPermission() }
+        col.addView(retry, lp(-1, dp(48)).apply { topMargin = dp(20) })
+        root.addView(col, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    private fun showLibrary() {
+        releaseVideoOnly()
+        root.removeAllViews()
+        root.background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            if (light) intArrayOf(Color.rgb(248,248,250), Color.rgb(226,229,235))
+            else intArrayOf(Color.rgb(25,25,32), Color.rgb(9,9,14)))
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(12), dp(18), dp(12))
+        }
+        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val back = label("‹", 34, textColor).apply { gravity = Gravity.CENTER; setOnClickListener { finish() } }
+        header.addView(back, lp(dp(44), dp(48)))
+        header.addView(label("Media Center", 21, textColor, true), lp(0, -2, 1f))
+        header.addView(label("↻", 25, mutedColor).apply {
+            gravity = Gravity.CENTER
+            setOnClickListener { loadLibrary(); showLibrary() }
+        }, lp(dp(42), dp(44)))
+        page.addView(header, lp(-1, dp(52)))
+
+        val tabs = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = rounded(if (light) 0xFFE1E1E6.toInt() else 0xFF292932.toInt(), 28)
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+        }
+        val musicTab = pillButton("Music")
+        val videoTab = pillButton("Videos")
+        fun styleTab(v: TextView, selected: Boolean) {
+            v.background = rounded(if (selected) accent else Color.TRANSPARENT, 24)
+            v.setTextColor(if (selected && Color.luminance(accent) > .55f) Color.BLACK else if (selected) Color.WHITE else mutedColor)
+        }
+        styleTab(musicTab, activeMode == "music")
+        styleTab(videoTab, activeMode == "videos")
+        musicTab.setOnClickListener { activeMode = "music"; showLibrary() }
+        videoTab.setOnClickListener { activeMode = "videos"; showLibrary() }
+        tabs.addView(musicTab, lp(0, dp(42), 1f))
+        tabs.addView(videoTab, lp(0, dp(42), 1f))
+        page.addView(tabs, lp(-1, dp(50)).apply { topMargin = dp(12) })
+
+        val filtered = tracks.filter { if (activeMode == "music") !it.isVideo else it.isVideo }
+        page.addView(label(if (activeMode == "music") "Your music" else "Your videos", 18, textColor, true).apply {
+            setPadding(dp(2), dp(20), 0, dp(8))
+        }, lp(-1, -2))
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val scroll = ScrollView(this).apply { isFillViewport = true; addView(list) }
+        if (filtered.isEmpty()) {
+            list.addView(label(if (activeMode == "music") "No music files found" else "No video files found", 15, mutedColor).apply {
+                gravity = Gravity.CENTER
+                setPadding(0, dp(60), 0, dp(60))
+            }, lp(-1, -2))
+        } else filtered.forEach { item ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(10), dp(8), dp(10), dp(8))
+                background = rounded(if (light) 0x44FFFFFF else 0x332FFFFFF, 16)
+                setOnClickListener {
+                    val index = tracks.indexOf(item)
+                    if (item.isVideo) showVideo(item) else showAudio(index)
+                }
+            }
+            val thumb = TextView(this).apply {
+                text = if (item.isVideo) "▶" else "♫"
+                textSize = 23f
+                gravity = Gravity.CENTER
+                setTextColor(accent)
+                background = rounded(if (light) 0xFFE8E8ED.toInt() else 0xFF383842.toInt(), 13)
+            }
+            row.addView(thumb, lp(dp(54), dp(54)))
+            val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
+            info.addView(label(item.title, 15, textColor, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
+            info.addView(label(if (item.isVideo) time(item.duration) else item.artist, 12, mutedColor).apply { maxLines = 1 })
+            row.addView(info, lp(0, -2, 1f).apply { leftMargin = dp(12) })
+            row.addView(label("⋮", 23, mutedColor).apply { gravity = Gravity.CENTER }, lp(dp(30), dp(48)))
+            list.addView(row, lp(-1, dp(72)).apply { bottomMargin = dp(7) })
+        }
+        page.addView(scroll, lp(-1, 0, 1f).apply { topMargin = dp(4) })
+        root.addView(page, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    private fun showAudio(index: Int) {
+        if (index !in tracks.indices || tracks[index].isVideo) return
+        currentIndex = index
+        val item = tracks[index]
+        stopPlayer()
+        root.removeAllViews()
+        val backdrop = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setBackgroundColor(if (light) Color.rgb(180,190,200) else Color.rgb(35,35,45))
+        }
+        root.addView(backdrop, FrameLayout.LayoutParams(-1, -1))
+        val shade = View(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                if (light) intArrayOf(0x55000000, 0x66000000, 0xDD111820.toInt())
+                else intArrayOf(0x33000000, 0x88000000.toInt(), 0xEE080A10.toInt()))
+        }
+        root.addView(shade, FrameLayout.LayoutParams(-1, -1))
+        val page = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(8), dp(22), dp(18))
+        }
+        val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        top.addView(label("‹", 34, Color.WHITE).apply {
+            gravity = Gravity.CENTER
+            setOnClickListener { showLibrary() }
+        }, lp(dp(44), dp(48)))
+        top.addView(label("NOW PLAYING", 12, 0xCCFFFFFF.toInt(), true).apply { gravity = Gravity.CENTER }, lp(0, dp(48), 1f))
+        top.addView(label("⋮", 25, Color.WHITE).apply {
+            gravity = Gravity.CENTER
+            setOnClickListener { showAudioOptions() }
+        }, lp(dp(40), dp(48)))
+        page.addView(top, lp(-1, dp(50)))
+
+        val coverFrame = FrameLayout(this).apply {
+            background = rounded(0x22FFFFFF, 24)
+            clipToOutline = true
+            elevation = dp(8).toFloat()
+        }
+        val cover = ImageView(this).apply {
+            tag = "nex_audio_cover"
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setImageDrawable(null)
+        }
+        coverFrame.addView(cover, FrameLayout.LayoutParams(-1, -1))
+        val fallback = TextView(this).apply {
+            tag = "nex_audio_fallback"
+            text = "♫"
+            textSize = 88f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(accent, if (light) 0xFF778899.toInt() else 0xFF252536.toInt()))
+        }
+        coverFrame.addView(fallback, FrameLayout.LayoutParams(-1, -1))
+        val coverWrap = FrameLayout(this).apply { addView(coverFrame, FrameLayout.LayoutParams(-1, -1)) }
+        val coverLp = LinearLayout.LayoutParams(dp(280), dp(280)).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+            topMargin = dp(18)
+            bottomMargin = dp(20)
+        }
+        page.addView(coverWrap, coverLp)
+
+        val titleRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val names = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        names.addView(label(item.title, 25, Color.WHITE, true).apply {
+            maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
+        }, lp(-1, -2))
+        names.addView(label(item.artist.ifBlank { "<unknown>" }, 14, 0xBFFFFFFF.toInt()).apply {
+            setPadding(0, dp(4), 0, 0)
+        }, lp(-1, -2))
+        titleRow.addView(names, lp(0, -2, 1f))
+        val heart = label(if (prefs.getBoolean("media_fav_${item.uri}", false)) "♥" else "♡", 30, Color.WHITE).apply {
+            gravity = Gravity.CENTER
+            setOnClickListener {
+                favorite = !prefs.getBoolean("media_fav_${item.uri}", false)
+                prefs.edit().putBoolean("media_fav_${item.uri}", favorite).apply()
+                text = if (favorite) "♥" else "♡"
+            }
+        }
+        titleRow.addView(heart, lp(dp(48), dp(52)))
+        page.addView(titleRow, lp(-1, -2))
+
+        val seek = SeekBar(this).apply {
+            tag = "nex_audio_seek"
+            max = item.duration.coerceAtMost(Int.MAX_VALUE.toLong()).toInt().coerceAtLeast(1)
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x66888888)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser) findViewWithTag<TextView>("nex_audio_elapsed")?.text = time(p.toLong()) }
+                override fun onStartTrackingTouch(sb: SeekBar?) { seekByUser = true }
+                override fun onStopTrackingTouch(sb: SeekBar?) { player?.seekTo(sb?.progress ?: 0); seekByUser = false }
+            })
+        }
+        page.addView(seek, lp(-1, dp(32)).apply { topMargin = dp(16) })
+        val timeRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        timeRow.addView(label("00:00", 12, 0xCCFFFFFF.toInt()).apply { tag = "nex_audio_elapsed" }, lp(0, -2, 1f))
+        timeRow.addView(label(time(item.duration), 12, 0xCCFFFFFF.toInt()).apply { gravity = Gravity.END }, lp(-2, -2))
+        page.addView(timeRow, lp(-1, dp(22)))
+
+        val controls = LinearLayout(this).apply {
+            gravity = Gravity.CENTER
+            setPadding(0, dp(22), 0, dp(8))
+        }
+        val repeat = control("↻", 27) { repeatOne = !repeatOne; toast(if (repeatOne) "Repeat one" else "Repeat off") }
+        val prev = control("|◀", 30) { playPrevious() }
+        val play = control("Ⅱ", 42) {
+            val p = player
+            if (p?.isPlaying == true) { p.pause(); (it as TextView).text = "▶" }
+            else { p?.start(); (it as TextView).text = "Ⅱ" }
+        }
+        play.tag = "nex_audio_play"
+        val next = control("▶|", 30) { playNext() }
+        val queue = control("☷", 26) { showQueue() }
+        controls.addView(repeat, lp(0, dp(66), 1f))
+        controls.addView(prev, lp(0, dp(66), 1f))
+        controls.addView(play, lp(0, dp(72), 1.2f))
+        controls.addView(next, lp(0, dp(66), 1f))
+        controls.addView(queue, lp(0, dp(66), 1f))
+        page.addView(controls, lp(-1, dp(88)))
+        page.addView(View(this), lp(-1, 0, 1f))
+        root.addView(page, FrameLayout.LayoutParams(-1, -1))
+
+        val art = loadArtwork(item.uri)
+        currentArt = art
+        if (art != null) {
+            cover.setImageBitmap(art)
+            fallback.visibility = View.GONE
+            backdrop.setImageBitmap(art)
+            if (Build.VERSION.SDK_INT >= 31) backdrop.setRenderEffect(RenderEffect.createBlurEffect(38f, 38f, Shader.TileMode.CLAMP))
+        } else {
+            fallback.visibility = View.VISIBLE
+            backdrop.setImageDrawable(null)
+            backdrop.setBackground(GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(accent, if (light) 0xFF7D8998.toInt() else 0xFF171722.toInt(), Color.rgb(12, 28, 38))))
+        }
+        startAudio(item, seek)
+        handler.removeCallbacks(progressTask)
+        handler.post(progressTask)
+    }
+
+    private fun loadArtwork(uri: Uri): Bitmap? {
+        return try {
+            val retriever = MediaMetadataRetriever()
+            retriever.setDataSource(this, uri)
+            val bytes = retriever.embeddedPicture
+            retriever.release()
+            bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+        } catch (_: Exception) { null }
+    }
+
+    private fun startAudio(item: LocalTrack, seek: SeekBar) {
+        val mp = MediaPlayer()
+        player = mp
+        try {
+            mp.setDataSource(this, item.uri)
+            mp.setOnPreparedListener {
+                seek.max = it.duration
+                it.start()
+                findViewWithTag<TextView>("nex_audio_play")?.text = "Ⅱ"
+            }
+            mp.setOnCompletionListener {
+                if (repeatOne) { it.seekTo(0); it.start() } else playNext()
+            }
+            mp.setOnErrorListener { _, _, _ -> toast("Can't play this audio file"); true }
+            mp.prepareAsync()
+        } catch (_: Exception) {
+            toast("Unable to open this audio file")
+            mp.release()
+            player = null
+        }
+    }
+
+    private fun showVideo(item: LocalTrack) {
+        stopPlayer()
+        root.removeAllViews()
+        root.setBackgroundColor(Color.BLACK)
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK) }
+        val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), 0, dp(12), 0) }
+        top.addView(label("‹", 34, Color.WHITE).apply { gravity = Gravity.CENTER; setOnClickListener { showLibrary() } }, lp(dp(44), dp(52)))
+        top.addView(label(item.title, 16, Color.WHITE, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, lp(0, dp(52), 1f))
+        page.addView(top, lp(-1, dp(52)))
+        val video = VideoView(this)
+        page.addView(video, lp(-1, 0, 1f))
+        val controller = MediaController(this)
+        controller.setAnchorView(video)
+        video.setMediaController(controller)
+        video.setVideoURI(item.uri)
+        video.setOnPreparedListener { mp ->
+            mp.isLooping = false
+            video.start()
+        }
+        video.setOnErrorListener { _, _, _ -> toast("Can't play this video"); true }
+        root.addView(page, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    private fun showAudioOptions() {
+        val popup = PopupMenu(this, findViewWithTag<View>("nex_audio_cover") ?: root)
+        popup.menu.add(if (shuffle) "Shuffle: On" else "Shuffle: Off").setOnMenuItemClickListener { shuffle = !shuffle; true }
+        popup.menu.add(if (repeatOne) "Repeat one: On" else "Repeat one: Off").setOnMenuItemClickListener { repeatOne = !repeatOne; true }
+        popup.menu.add("Open music library").setOnMenuItemClickListener { showLibrary(); true }
+        popup.show()
+    }
+
+    private fun showQueue() {
+        val popup = PopupMenu(this, findViewWithTag<View>("nex_audio_cover") ?: root)
+        tracks.filter { !it.isVideo }.forEachIndexed { index, track ->
+            popup.menu.add(track.title).setOnMenuItemClickListener { showAudio(tracks.indexOf(track)); true }
+        }
+        popup.show()
+    }
+
+    private fun playPrevious() {
+        val list = tracks.indices.filter { !tracks[it].isVideo }
+        if (list.isEmpty()) return
+        val pos = list.indexOf(currentIndex)
+        showAudio(list[if (pos <= 0) list.lastIndex else pos - 1])
+    }
+
+    private fun playNext() {
+        val list = tracks.indices.filter { !tracks[it].isVideo }
+        if (list.isEmpty()) return
+        val pos = list.indexOf(currentIndex)
+        val next = if (shuffle && list.size > 1) list.filter { it != currentIndex }.random()
+            else list[(pos + 1).mod(list.size)]
+        showAudio(next)
+    }
+
+    private fun stopPlayer() {
+        handler.removeCallbacks(progressTask)
+        try { player?.stop() } catch (_: Exception) { }
+        try { player?.release() } catch (_: Exception) { }
+        player = null
+    }
+
+    private fun releaseVideoOnly() { /* VideoView releases its own playback when its view is removed. */ }
+
+    private fun <T : View> findViewWithTag(tag: String): T? = root.findViewWithTag(tag) as? T
+    private fun control(text: String, size: Int, click: (View) -> Unit): TextView =
+        label(text, size, Color.WHITE, true).apply {
+            gravity = Gravity.CENTER
+            setOnClickListener { click(this) }
+        }
+
+    private fun pillButton(text: String) = TextView(this).apply {
+        this.text = text
+        textSize = 14f
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        setPadding(dp(12), 0, dp(12), 0)
+        setTextColor(textColor)
+        background = rounded(surfaceColor, 24)
+    }
+
+    private fun label(text: String, size: Int, color: Int, bold: Boolean = false) = TextView(this).apply {
+        this.text = text
+        textSize = size.toFloat()
+        setTextColor(color)
+        if (bold) typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER_VERTICAL
+    }
+
+    private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radius).toFloat()
+    }
+
+    private fun lp(w: Int, h: Int, weight: Float = 0f) = LinearLayout.LayoutParams(w, h, weight)
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun time(ms: Long): String {
+        val seconds = (ms.coerceAtLeast(0) / 1000).toInt()
+        return String.format(Locale.getDefault(), "%02d:%02d", seconds / 60, seconds % 60)
+    }
+    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+
+    override fun onBackPressed() {
+        if (currentIndex >= 0) { currentIndex = -1; showLibrary() } else super.onBackPressed()
+    }
+
+    override fun onDestroy() {
+        stopPlayer()
+        currentArt?.let { if (!it.isRecycled) it.recycle() }
+        super.onDestroy()
+    }
+}
