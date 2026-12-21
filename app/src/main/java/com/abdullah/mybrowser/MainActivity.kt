@@ -3851,7 +3851,7 @@ window.vxFeedErr=function(){
 
     private fun showFindInPage() {
         val w = tabs.getOrNull(cur) ?: return
-        val field = EditText(this).apply { hint = "Find text on this page"; singleLine = true; setPadding(dp(14), dp(10), dp(14), dp(10)) }
+        val field = EditText(this).apply { hint = "Find text on this page"; setSingleLine(true); setPadding(dp(14), dp(10), dp(14), dp(10)) }
         val dialog = AlertDialog.Builder(this).setTitle("Find in page").setView(field)
             .setPositiveButton("Next", null).setNeutralButton("Previous", null).setNegativeButton("Done", null).create()
         dialog.setOnShowListener {
