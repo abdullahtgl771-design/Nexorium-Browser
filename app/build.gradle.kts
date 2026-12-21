@@ -15,8 +15,8 @@ android {
         applicationId = "com.nexorium.browser"
         minSdk = 26
         targetSdk = 34
-        versionCode = 260
-        versionName = "2.5.0"
+        versionCode = 261
+        versionName = "2.5.1"
     }
 
     signingConfigs {
