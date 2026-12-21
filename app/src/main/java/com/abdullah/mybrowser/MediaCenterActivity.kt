@@ -651,14 +651,20 @@ class MediaCenterActivity : Activity() {
 
     private fun showTrackInfo() {
         val item = tracks.getOrNull(currentIndex) ?: return
-        showFlatChoiceDialog("Track information", listOf(
-            ("Title: " + item.title) to {},
-            ("Artist: " + item.artist) to {},
-            ("Duration: " + time(item.duration)) to {},
-            ("Location: " + (item.uri.lastPathSegment ?: "Unknown")) to {}
-        ))
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(16), dp(18), dp(12)); background = rounded(surfaceColor, 12) }
+        panel.addView(label("Media information", 18, textColor, true), lp(-1, dp(42)))
+        listOf("Title" to item.title, "Artist" to item.artist, "Duration" to time(item.duration), "Type" to if (item.isVideo) "Video" else "Audio", "Location" to (item.uri.lastPathSegment ?: "Unknown")).forEach { (name, value) ->
+            val row = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(8)); background = rounded(if (light) Color.rgb(242,242,245) else if (themeMode == "oled") Color.rgb(20,20,20) else Color.rgb(47,39,65), 8) }
+            row.addView(label(name, 11, mutedColor, true))
+            row.addView(label(value, 14, textColor))
+            panel.addView(row, lp(-1, -2).apply { topMargin = dp(6) })
+        }
+        val dialog = Dialog(this)
+        panel.addView(label("Close", 14, accent, true).apply { gravity = Gravity.CENTER; setOnClickListener { dialog.dismiss() } }, lp(-1, dp(42)))
+        dialog.setContentView(panel); dialog.window?.setBackgroundDrawableResource(android.R.color.transparent); dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels - dp(48), dp(360)), ViewGroup.LayoutParams.WRAP_CONTENT)
     }
-
     private fun confirmDeleteCurrentTrack() {
         val item = tracks.getOrNull(currentIndex) ?: return
         showFlatChoiceDialog("Delete this file?", listOf("Delete permanently" to { deleteCurrentTrack(item) }))
