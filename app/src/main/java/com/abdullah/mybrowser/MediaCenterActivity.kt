@@ -711,32 +711,6 @@ class MediaCenterActivity : Activity() {
         }
     }
 
-    private fun showSortOptions() {
-        val choices = listOf("Name: A to Z", "Name: Z to A", "Duration: shortest first", "Duration: longest first", "Newest first")
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(12), dp(16), dp(12)); background = rounded(surfaceColor, 12) }
-        val dialog = Dialog(this)
-        panel.addView(label("Sort by", 18, textColor, true), lp(-1, dp(42)))
-        choices.forEachIndexed { index, title ->
-            panel.addView(label(title, 14, textColor).apply {
-                setPadding(dp(12), 0, 0, 0)
-                background = rounded(if (light) Color.rgb(240,240,244) else if (themeMode == "oled") Color.rgb(22,22,22) else Color.rgb(48,40,66), 8)
-                setOnClickListener {
-                    sortMode = listOf("name_asc", "name_desc", "duration_asc", "duration_desc", "newest")[index]
-                    dialog.dismiss(); showLibrary()
-                }
-            }, lp(-1, dp(44)).apply { topMargin = dp(5) })
-        }
-        dialog.setContentView(panel); dialog.window?.setBackgroundDrawableResource(android.R.color.transparent); dialog.show()
-        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-        dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels - dp(48), dp(340)), ViewGroup.LayoutParams.WRAP_CONTENT)
-    }
-
-    private fun loadVideoThumbnail(uri: Uri): Bitmap? {
-        return try {
-            if (Build.VERSION.SDK_INT >= 29) contentResolver.loadThumbnail(uri, android.util.Size(dp(58), dp(58)), null)
-            else MediaStore.Video.Thumbnails.getThumbnail(contentResolver, ContentUris.parseId(uri), MediaStore.Video.Thumbnails.MICRO_KIND, null)
-        } catch (_: Exception) { null }
-    }
     private fun showQueue() {
         val popup = PopupMenu(this, findViewWithTag<View>("nex_audio_cover") ?: root)
         tracks.filter { !it.isVideo }.forEachIndexed { index, track ->
