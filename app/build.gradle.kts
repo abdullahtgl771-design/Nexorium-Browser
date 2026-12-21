@@ -15,7 +15,7 @@ android {
         applicationId = "com.nexorium.browser"
         minSdk = 26
         targetSdk = 34
-        versionCode = 257
+        versionCode = 258
         versionName = "2.5.0"
     }
 
