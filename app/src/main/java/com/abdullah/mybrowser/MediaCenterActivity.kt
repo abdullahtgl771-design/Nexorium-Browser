@@ -285,9 +285,10 @@ class MediaCenterActivity : Activity() {
         }
         root.addView(backdrop, FrameLayout.LayoutParams(-1, -1))
         val shade = View(this).apply {
+            val tint = Color.argb(if (light) 42 else 58, Color.red(accent), Color.green(accent), Color.blue(accent))
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                if (light) intArrayOf(0x55000000, 0x66000000, 0xDD111820.toInt())
-                else intArrayOf(0x33000000, 0x88000000.toInt(), 0xEE080A10.toInt()))
+                if (light) intArrayOf(tint, 0x66000000, 0xDD111820.toInt())
+                else intArrayOf(tint, 0x88000000.toInt(), 0xEE080A10.toInt()))
         }
         root.addView(shade, FrameLayout.LayoutParams(-1, -1))
         val page = LinearLayout(this).apply {
@@ -344,15 +345,27 @@ class MediaCenterActivity : Activity() {
             setPadding(0, dp(4), 0, 0)
         }, lp(-1, -2))
         titleRow.addView(names, lp(0, -2, 1f))
-        val heart = label(if (prefs.getBoolean("media_fav_${item.uri}", false)) "♥" else "♡", 30, Color.WHITE).apply {
+        val heart = label(if (prefs.getBoolean("media_fav_${item.uri}", false)) "♥" else "♡", 29,
+            if (prefs.getBoolean("media_fav_${item.uri}", false)) accent else Color.WHITE, true).apply {
             gravity = Gravity.CENTER
+            background = ovalButtonBackground(if (prefs.getBoolean("media_fav_${item.uri}", false)) accent else Color.WHITE, 0.16f)
+            elevation = dp(2).toFloat()
+            contentDescription = "Favorite"
             setOnClickListener {
                 favorite = !prefs.getBoolean("media_fav_${item.uri}", false)
                 prefs.edit().putBoolean("media_fav_${item.uri}", favorite).apply()
                 text = if (favorite) "♥" else "♡"
+                setTextColor(if (favorite) accent else Color.WHITE)
+                background = ovalButtonBackground(if (favorite) accent else Color.WHITE, 0.16f)
+                animate().cancel()
+                scaleX = 0.82f
+                scaleY = 0.82f
+                animate().scaleX(1.16f).scaleY(1.16f).setDuration(145).withEndAction {
+                    animate().scaleX(1f).scaleY(1f).setDuration(115).start()
+                }.start()
             }
         }
-        titleRow.addView(heart, lp(dp(48), dp(52)))
+        titleRow.addView(heart, lp(dp(48), dp(48)))
         page.addView(titleRow, lp(-1, -2))
 
         val seek = SeekBar(this).apply {
@@ -377,21 +390,25 @@ class MediaCenterActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, dp(22), 0, dp(8))
         }
-        val repeat = control("↻", 27) { repeatOne = !repeatOne; toast(if (repeatOne) "Repeat one" else "Repeat off") }
-        val prev = control("|◀", 30) { playPrevious() }
-        val play = control("Ⅱ", 42) {
+        val repeat = control("↻", 24) { repeatOne = !repeatOne; toast(if (repeatOne) "Repeat one" else "Repeat off") }
+        val prev = control("‹|", 25) { playPrevious() }
+        val play = control("Ⅱ", 32, prominent = true) {
             val p = player
             if (p?.isPlaying == true) { p.pause(); (it as TextView).text = "▶" }
             else { p?.start(); (it as TextView).text = "Ⅱ" }
+            it.animate().cancel()
+            it.scaleX = 0.9f
+            it.scaleY = 0.9f
+            it.animate().scaleX(1f).scaleY(1f).setDuration(160).start()
         }
         play.tag = "nex_audio_play"
-        val next = control("▶|", 30) { playNext() }
-        val queue = control("☷", 26) { showQueue() }
-        controls.addView(repeat, lp(0, dp(66), 1f))
-        controls.addView(prev, lp(0, dp(66), 1f))
-        controls.addView(play, lp(0, dp(72), 1.2f))
-        controls.addView(next, lp(0, dp(66), 1f))
-        controls.addView(queue, lp(0, dp(66), 1f))
+        val next = control("|›", 25) { playNext() }
+        val queue = control("≡", 25) { showQueue() }
+        controls.addView(repeat, lp(0, dp(62), 1f))
+        controls.addView(prev, lp(0, dp(62), 1f))
+        controls.addView(play, lp(0, dp(70), 1.18f))
+        controls.addView(next, lp(0, dp(62), 1f))
+        controls.addView(queue, lp(0, dp(62), 1f))
         page.addView(controls, lp(-1, dp(88)))
         page.addView(View(this), lp(-1, 0, 1f))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
@@ -512,10 +529,26 @@ class MediaCenterActivity : Activity() {
     private fun releaseVideoOnly() { /* VideoView releases its own playback when its view is removed. */ }
 
     private fun <T : View> findViewWithTag(tag: String): T? = root.findViewWithTag(tag) as? T
-    private fun control(text: String, size: Int, click: (View) -> Unit): TextView =
-        label(text, size, Color.WHITE, true).apply {
+
+    private fun ovalButtonBackground(color: Int, alpha: Float): GradientDrawable =
+        GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.argb((255 * alpha).toInt(), Color.red(color), Color.green(color), Color.blue(color)))
+            setStroke(dp(1), Color.argb(48, Color.red(color), Color.green(color), Color.blue(color)))
+        }
+
+    private fun control(text: String, size: Int, prominent: Boolean = false, click: (View) -> Unit): TextView =
+        label(text, size, if (prominent && Color.luminance(accent) > 0.55f) Color.BLACK else Color.WHITE, true).apply {
             gravity = Gravity.CENTER
-            setOnClickListener { click(this) }
+            background = ovalButtonBackground(if (prominent) accent else Color.WHITE, if (prominent) 1f else 0.12f)
+            elevation = if (prominent) dp(5).toFloat() else dp(1).toFloat()
+            setOnClickListener {
+                animate().cancel()
+                scaleX = 0.9f
+                scaleY = 0.9f
+                animate().scaleX(1f).scaleY(1f).setDuration(155).start()
+                click(this)
+            }
         }
 
     private fun pillButton(text: String) = TextView(this).apply {
