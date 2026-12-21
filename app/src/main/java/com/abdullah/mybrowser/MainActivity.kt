@@ -4514,40 +4514,84 @@ window.vxFeedErr=function(){
     private fun saveLoginForCurrentSite() {
         val origin = currentSiteOrigin()
         if (origin == null) { toast("Open a website first"); return }
+        showToolboxSubpage("Save login", "Securely store credentials for ${Uri.parse(origin).host ?: "this website"}", emptyList())
+        val col = toolboxContent ?: return
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = glass(22, 0x38, 0x20)
+        }
         val username = EditText(this).apply {
             hint = "Username or email"
+            singleLine = true
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            setTextColor(cText); setHintTextColor(cGray)
+            background = glass(14, 0x30, 0x18)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
         }
         val password = EditText(this).apply {
             hint = "Password"
+            singleLine = true
             inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setTextColor(cText); setHintTextColor(cGray)
+            background = glass(14, 0x30, 0x18)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
         }
-        val form = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(8), dp(20), dp(4))
-            addView(username, LinearLayout.LayoutParams(-1, dp(52)))
-            addView(password, LinearLayout.LayoutParams(-1, dp(52)))
+        card.addView(TextView(this).apply {
+            text = Uri.parse(origin).host ?: origin
+            textSize = 14f; typeface = Typeface.DEFAULT_BOLD; setTextColor(cText)
+            setPadding(0, 0, 0, dp(12))
+        })
+        card.addView(username, lp(mp, dp(52)))
+        val gap = View(this); card.addView(gap, lp(1, dp(10)))
+        card.addView(password, lp(mp, dp(52)))
+        val save = TextView(this).apply {
+            text = "Save encrypted login"
+            gravity = Gravity.CENTER
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(if (themeMode == "light") Color.WHITE else Color.WHITE)
+            background = GradientDrawable().apply {
+                setColor(cAccent); cornerRadius = dp(16).toFloat()
+            }
+            setPadding(dp(16), dp(13), dp(16), dp(13))
         }
-        AlertDialog.Builder(this).setTitle("Save login · ${Uri.parse(origin).host}")
-            .setView(form).setNegativeButton("Cancel", null)
-            .setPositiveButton("Save") { _, _ ->
-                val user = username.text.toString()
-                val pass = password.text.toString()
-                if (user.isBlank() || pass.isBlank()) { toast("Enter both username and password"); return@setPositiveButton }
-                try {
-                    val vault = try { JSONArray(prefs.getString("password_vault", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
-                    val updated = JSONArray()
-                    for (i in 0 until vault.length()) {
-                        val old = vault.optJSONObject(i) ?: continue
-                        if (old.optString("origin") != origin) updated.put(old)
-                    }
-                    val encryptedUser = encryptVaultValue(user)
-                    val encryptedPass = encryptVaultValue(pass)
-                    updated.put(JSONObject().put("origin", origin).put("username", encryptedUser).put("password", encryptedPass).put("savedAt", System.currentTimeMillis()))
-                    prefs.edit().putString("password_vault", updated.toString()).apply()
-                    toast("Login saved in encrypted device vault")
-                } catch (_: Exception) { toast("Could not save login securely") }
-            }.show()
+        val cancel = TextView(this).apply {
+            text = "Cancel"
+            gravity = Gravity.CENTER
+            textSize = 13f
+            setTextColor(cText)
+            background = glass(16, 0x28, 0x18)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        actions.addView(save, lp(0, wc, 1f))
+        val spacer = View(this); actions.addView(spacer, lp(dp(10), 1))
+        actions.addView(cancel, lp(dp(92), wc))
+        val topGap = View(this); card.addView(topGap, lp(1, dp(14)))
+        card.addView(actions, lp(mp, wc))
+        col.addView(card, lp(mp, wc))
+        cancel.setOnClickListener { navigateToolboxBack() }
+        pressAnim(save); pressAnim(cancel)
+        save.setOnClickListener {
+            val user = username.text.toString()
+            val pass = password.text.toString()
+            if (user.isBlank() || pass.isBlank()) { toast("Enter both username and password"); return@setOnClickListener }
+            try {
+                val vault = try { JSONArray(prefs.getString("password_vault", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+                val updated = JSONArray()
+                for (i in 0 until vault.length()) {
+                    val old = vault.optJSONObject(i) ?: continue
+                    if (old.optString("origin") != origin) updated.put(old)
+                }
+                val encryptedUser = encryptVaultValue(user)
+                val encryptedPass = encryptVaultValue(pass)
+                updated.put(JSONObject().put("origin", origin).put("username", encryptedUser).put("password", encryptedPass).put("savedAt", System.currentTimeMillis()))
+                prefs.edit().putString("password_vault", updated.toString()).apply()
+                toast("Login saved in encrypted device vault")
+                showPasswordManager()
+            } catch (_: Exception) { toast("Could not save login securely") }
+        }
     }
 
     private fun showPasswordManager() {
