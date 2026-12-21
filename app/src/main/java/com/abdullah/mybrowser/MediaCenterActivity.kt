@@ -318,8 +318,16 @@ class MediaCenterActivity : Activity() {
             thumbFrame.addView(thumb, FrameLayout.LayoutParams(-1, -1))
             val fallback = TextView(this).apply { text = if (item.isVideo) "▶" else "♫"; textSize = 22f; gravity = Gravity.CENTER; setTextColor(accent) }
             thumbFrame.addView(fallback, FrameLayout.LayoutParams(-1, -1))
-            val art = if (item.isVideo) loadVideoThumbnail(item.uri) else loadArtwork(item.uri)
-            if (art != null) { thumb.setImageBitmap(art); fallback.visibility = View.GONE }
+            thumb.tag = item.uri
+            Thread {
+                val art = if (item.isVideo) loadVideoThumbnail(item.uri) else loadArtwork(item.uri)
+                runOnUiThread {
+                    if (thumb.tag == item.uri && art != null) {
+                        thumb.setImageBitmap(art)
+                        fallback.visibility = View.GONE
+                    }
+                }
+            }.start()
             row.addView(thumbFrame, lp(dp(58), dp(58)))
             val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
             info.addView(label(item.title, 15, textColor, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
@@ -343,13 +351,14 @@ class MediaCenterActivity : Activity() {
         root.removeAllViews()
         val backdrop = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundColor(if (light) Color.rgb(180,190,200) else Color.rgb(35,35,45))
+            setBackgroundColor(if (light) Color.rgb(180,190,200) else if (themeMode == "purple") Color.rgb(46,35,72) else Color.rgb(18,18,22))
         }
         root.addView(backdrop, FrameLayout.LayoutParams(-1, -1))
         val shade = View(this).apply {
+            val tint = Color.argb(if (light) 42 else 58, Color.red(accent), Color.green(accent), Color.blue(accent))
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                if (light) intArrayOf(0x55000000, 0x66000000, 0xDD111820.toInt())
-                else intArrayOf(0x33000000, 0x88000000.toInt(), 0xEE080A10.toInt()))
+                if (light) intArrayOf(tint, 0x66000000, 0xDD111820.toInt())
+                else intArrayOf(tint, 0x88000000.toInt(), 0xEE080A10.toInt()))
         }
         root.addView(shade, FrameLayout.LayoutParams(-1, -1))
         val page = LinearLayout(this).apply {
@@ -362,6 +371,10 @@ class MediaCenterActivity : Activity() {
             setOnClickListener { showLibrary() }
         }, lp(dp(44), dp(48)))
         top.addView(label("NOW PLAYING", 12, 0xCCFFFFFF.toInt(), true).apply { gravity = Gravity.CENTER }, lp(0, dp(48), 1f))
+        top.addView(label("⋮", 25, Color.WHITE).apply {
+            gravity = Gravity.CENTER
+            setOnClickListener { showAudioOptions(this) }
+        }, lp(dp(40), dp(48)))
         page.addView(top, lp(-1, dp(50)))
 
         val coverFrame = FrameLayout(this).apply {
@@ -382,7 +395,7 @@ class MediaCenterActivity : Activity() {
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(accent, if (light) 0xFF778899.toInt() else 0xFF252536.toInt()))
+                intArrayOf(accent, if (light) 0xFF778899.toInt() else if (themeMode == "purple") 0xFF28213D.toInt() else 0xFF17171D.toInt()))
         }
         coverFrame.addView(fallback, FrameLayout.LayoutParams(-1, -1))
         val coverWrap = FrameLayout(this).apply { addView(coverFrame, FrameLayout.LayoutParams(-1, -1)) }
@@ -402,36 +415,53 @@ class MediaCenterActivity : Activity() {
             setPadding(0, dp(4), 0, 0)
         }, lp(-1, -2))
         titleRow.addView(names, lp(0, -2, 1f))
-        val heart = label(if (prefs.getBoolean("media_fav_${item.uri}", false)) "♥" else "♡", 30, Color.WHITE).apply {
+        val heart = label(if (prefs.getBoolean("media_fav_${item.uri}", false)) "♥" else "♡", 29,
+            if (prefs.getBoolean("media_fav_${item.uri}", false)) accent else Color.WHITE, true).apply {
             gravity = Gravity.CENTER
+            background = null
+            elevation = 0f
+            setShadowLayer(dp(5).toFloat(), 0f, 0f, if (prefs.getBoolean("media_fav_${item.uri}", false)) accent else 0x66FFFFFF)
+            contentDescription = "Favorite"
             setOnClickListener {
                 favorite = !prefs.getBoolean("media_fav_${item.uri}", false)
                 prefs.edit().putBoolean("media_fav_${item.uri}", favorite).apply()
                 text = if (favorite) "♥" else "♡"
+                setTextColor(if (favorite) accent else Color.WHITE)
+                background = null
+                setShadowLayer(dp(5).toFloat(), 0f, 0f, if (favorite) accent else 0x66FFFFFF)
+                animate().cancel()
+                scaleX = 0.82f
+                scaleY = 0.82f
+                animate().scaleX(1.16f).scaleY(1.16f).setDuration(145).withEndAction {
+                    animate().scaleX(1f).scaleY(1f).setDuration(115).start()
+                }.start()
             }
         }
-        titleRow.addView(heart, lp(dp(48), dp(52)))
+        titleRow.addView(heart, lp(dp(48), dp(48)))
+        page.addView(View(this), lp(-1, 0, 1f))
         page.addView(titleRow, lp(-1, -2))
 
         val seek = SeekBar(this).apply {
             tag = "nex_audio_seek"
             max = item.duration.coerceAtMost(Int.MAX_VALUE.toLong()).toInt().coerceAtLeast(1)
             val track = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = dp(4).toFloat()
-                setColor(if (light) 0x66777777 else 0x66888888)
-                setSize(-1, dp(6))
+                setColor(if (light) 0x66808088 else 0x668F8B9B)
+                cornerRadius = dp(8).toFloat()
             }
-            val filled = RoundedLevelDrawable(progressColor, dp(4).toFloat())
-            progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(track, filled)).apply {
+            val played = RoundedLevelDrawable(accent, dp(8).toFloat())
+            progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(track, played)).apply {
                 setId(0, android.R.id.background)
                 setId(1, android.R.id.progress)
             }
-            progress = 0
-            thumb = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT).apply { setBounds(0, 0, dp(1), dp(1)) }
+            thumb = GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+                setSize(0, 0)
+            }
             thumbOffset = 0
+            splitTrack = false
+            minimumHeight = dp(6)
+            maxHeight = dp(6)
             setPadding(0, 0, 0, 0)
-            minimumHeight = dp(20)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser) findViewWithTag<TextView>("nex_audio_elapsed")?.text = time(p.toLong()) }
                 override fun onStartTrackingTouch(sb: SeekBar?) { seekByUser = true }
@@ -450,31 +480,26 @@ class MediaCenterActivity : Activity() {
         timeRow.addView(label(time(item.duration), 12, 0xCCFFFFFF.toInt()).apply { gravity = Gravity.END }, lp(-2, -2))
         page.addView(timeRow, lp(-1, dp(22)))
 
-        page.addView(View(this), lp(-1, 0, 1f))
         val controls = LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            setPadding(dp(8), dp(5), dp(8), dp(5))
-            background = rounded(
-                if (light) 0xFFE9E9ED.toInt() else if (themeMode == "oled") 0xFF171719.toInt() else 0xFF302941.toInt(),
-                18
-            )
+            setPadding(0, dp(22), 0, dp(8))
         }
-        val repeat = control("↻", 27) { repeatOne = !repeatOne; toast(if (repeatOne) "Repeat one" else "Repeat off") }
-        val prev = control("◀|", 27) { playPrevious() }
-        val play = control("Ⅱ", 36, true) {
+        val repeat = control("⟲", 25) { repeatOne = !repeatOne; toast(if (repeatOne) "Repeat one" else "Repeat off") }
+        val prev = control("⏮", 26) { playPrevious() }
+        val play = control("Ⅱ", 32, prominent = true) {
             val p = player
             if (p?.isPlaying == true) { p.pause(); (it as TextView).text = "▶" }
             else { p?.start(); (it as TextView).text = "Ⅱ" }
         }
         play.tag = "nex_audio_play"
-        val next = control("|▶", 27) { playNext() }
-        val menu = control("⋮", 27) { showAudioOptions(it) }
-        controls.addView(repeat, lp(0, dp(58), 1f))
-        controls.addView(prev, lp(0, dp(58), 1f))
-        controls.addView(play, lp(0, dp(62), 1.15f))
-        controls.addView(next, lp(0, dp(58), 1f))
-        controls.addView(menu, lp(0, dp(58), 0.85f))
-        page.addView(controls, lp(-1, dp(68)).apply { bottomMargin = dp(8) })
+        val next = control("⏭", 26) { playNext() }
+        val queue = control("☷", 25) { showQueue() }
+        controls.addView(repeat, lp(0, dp(62), 1f))
+        controls.addView(prev, lp(0, dp(62), 1f))
+        controls.addView(play, lp(0, dp(70), 1.18f))
+        controls.addView(next, lp(0, dp(62), 1f))
+        controls.addView(queue, lp(0, dp(62), 1f))
+        page.addView(controls, lp(-1, dp(88)))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
 
         val art = loadArtwork(item.uri)
