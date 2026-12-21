@@ -163,6 +163,15 @@ class IconView(ctx: Context, private val kind: Int) : View(ctx) {
             36 -> { c.drawRoundRect(8f, 3f, 21f, 16f, 2f, 2f, p); c.drawRoundRect(3f, 8f, 16f, 21f, 2f, 2f, p) }
             37 -> { path.moveTo(4f, 17f); path.lineTo(16.5f, 4.5f); path.quadTo(18f, 3f, 19.5f, 4.5f); path.lineTo(20f, 5f); path.quadTo(21.5f, 6.5f, 20f, 8f); path.lineTo(7.5f, 20.5f); path.lineTo(3f, 21f); path.close(); c.drawPath(path, p) }
             38 -> { c.drawCircle(12f, 12f, 9f, p); c.drawCircle(12f, 7f, 1.15f, t); c.drawLine(12f, 10.5f, 12f, 17f, p) }
+            39 -> { c.drawCircle(7f, 17f, 3f, p); c.drawLine(9f, 15f, 19f, 5f, p); c.drawLine(16f, 8f, 19f, 11f, p); c.drawLine(13f, 11f, 16f, 14f, p) }
+            40 -> { c.drawCircle(12f, 12f, 9f, p); c.drawOval(RectF(7f, 3f, 17f, 21f), p); c.drawLine(3.5f, 12f, 20.5f, 12f, p); c.drawArc(RectF(4f, 7f, 20f, 17f), 0f, 180f, false, p) }
+            41 -> { c.drawCircle(12f, 12f, 3f, p); for (a in 0..7) { val rad = Math.toRadians((a * 45).toDouble()); c.drawLine(12f + 5f * kotlin.math.cos(rad).toFloat(), 12f + 5f * kotlin.math.sin(rad).toFloat(), 12f + 9f * kotlin.math.cos(rad).toFloat(), 12f + 9f * kotlin.math.sin(rad).toFloat(), p) } }
+            42 -> { c.drawCircle(12f, 12f, 9f, p); c.drawCircle(8f, 8f, 1.5f, t); c.drawCircle(15f, 7f, 1.5f, t); c.drawCircle(8f, 15f, 1.5f, t); c.drawCircle(15f, 15f, 1.5f, t); c.drawCircle(17f, 18f, 2f, p) }
+            43 -> { c.drawRoundRect(4f, 3f, 20f, 21f, 2f, 2f, p); c.drawLine(12f, 4f, 12f, 20f, p); c.drawLine(7f, 8f, 10f, 8f, p); c.drawLine(14f, 8f, 17f, 8f, p); c.drawLine(7f, 12f, 10f, 12f, p); c.drawLine(14f, 12f, 17f, 12f, p) }
+            44 -> { c.drawCircle(12f, 12f, 9f, p); c.drawLine(3f, 12f, 21f, 12f, p); c.drawArc(RectF(7f, 3f, 17f, 21f), 0f, 180f, false, p); c.drawArc(RectF(7f, 3f, 17f, 21f), 180f, 180f, false, p); c.drawLine(7f, 7f, 17f, 17f, p) }
+            45 -> { c.drawRoundRect(4f, 3f, 20f, 15f, 2f, 2f, p); c.drawLine(7f, 18f, 17f, 18f, p); c.drawLine(8f, 15f, 8f, 21f, p); c.drawLine(16f, 15f, 16f, 21f, p); c.drawLine(8f, 8f, 16f, 8f, p) }
+            46 -> { c.drawLine(4f, 10f, 7f, 10f, p); c.drawLine(7f, 10f, 10f, 5f, p); c.drawLine(10f, 5f, 13f, 19f, p); c.drawLine(13f, 19f, 16f, 8f, p); c.drawLine(16f, 8f, 19f, 14f, p); c.drawLine(19f, 14f, 21f, 14f, p) }
+            47 -> { path.moveTo(12f, 3f); path.lineTo(20f, 6f); path.lineTo(19f, 14f); path.quadTo(17f, 19f, 12f, 21f); path.quadTo(7f, 19f, 5f, 14f); path.lineTo(4f, 6f); path.close(); c.drawPath(path, p); path.reset(); path.moveTo(8f, 12f); path.lineTo(11f, 15f); path.lineTo(16f, 9f); c.drawPath(path, p) }
             35 -> { path.moveTo(17.5f, 3.5f); path.quadTo(8f, 4f, 8f, 12f); path.quadTo(8f, 20f, 17.5f, 20.5f); path.quadTo(12f, 23f, 6f, 19f); path.quadTo(1f, 12f, 6f, 5f); path.quadTo(11f, 1f, 17.5f, 3.5f); c.drawPath(path, p) }
         }
         c.restore()
@@ -2042,7 +2051,7 @@ class MainActivity : Activity() {
             "Red" to Color.rgb(225, 75, 85)
         )
         val items = colors.map { (name, color) ->
-            Tool(34, name, if (prefs.getInt("custom_accent_color", 0) == color) "Selected accent" else String.format(Locale.US, "#%06X", 0xFFFFFF and color)) {
+            Tool(42, name, if (prefs.getInt("custom_accent_color", 0) == color) "Selected accent" else String.format(Locale.US, "#%06X", 0xFFFFFF and color)) {
                 prefs.edit().putInt("custom_accent_color", color).apply()
                 applyAccentColor()
                 showAccentColorDialog()
@@ -2089,7 +2098,7 @@ class MainActivity : Activity() {
                 showThemeDialog()
             }
         }.toMutableList()
-        items.add(Tool(37, "Accent color", "Customize browser highlight color") { showAccentColorDialog() })
+        items.add(Tool(42, "Accent color", "Customize browser highlight color") { showAccentColorDialog() })
         showToolboxSubpage("Theme", "Personalize Nexorium appearance", items)
     }
 
@@ -4600,7 +4609,7 @@ window.vxFeedErr=function(){
             vault.optJSONObject(i)?.let { i to (it.optString("origin") + " · " + runCatching { decryptVaultValue(it.getJSONObject("username")) }.getOrDefault("Saved login")) }
         }
         val items = mutableListOf(
-            Tool(37, "Save login for this website", "Encrypt and store the current site's credentials") { saveLoginForCurrentSite() }
+            Tool(39, "Save login for this website", "Encrypt and store the current site's credentials") { saveLoginForCurrentSite() }
         )
         if (entries.isEmpty()) {
             items.add(Tool(28, "No saved passwords", "Your encrypted vault is currently empty") { toast("No logins saved yet") })
@@ -4609,7 +4618,7 @@ window.vxFeedErr=function(){
                 val record = vault.optJSONObject(index) ?: return@forEach
                 val origin = record.optString("origin")
                 val isCurrent = currentSiteOrigin() == origin
-                items.add(Tool(37, label, if (isCurrent) "Tap to fill this website" else "Tap to open website · saved securely") {
+                items.add(Tool(39, label, if (isCurrent) "Tap to fill this website" else "Tap to open website · saved securely") {
                     if (isCurrent) {
                         try {
                             val user = decryptVaultValue(record.getJSONObject("username"))
@@ -4633,11 +4642,11 @@ window.vxFeedErr=function(){
 
     private fun showSitePermissionManager() {
         showToolboxSubpage("Website Permissions", "Manage browser and Android site access", listOf(
-            Tool(24, "Clear saved location permissions", "Remove remembered website location grants") {
+            Tool(40, "Clear saved location permissions", "Remove remembered website location grants") {
                 GeolocationPermissions.getInstance().clearAll()
                 toast("Saved location permissions cleared")
             },
-            Tool(5, "Android app permissions", "Open Nexorium's system permission controls") {
+            Tool(41, "Android app permissions", "Open Nexorium's system permission controls") {
                 val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName))
                 try { startActivity(intent) } catch (_: Exception) { toast("Settings unavailable") }
             }
@@ -4650,7 +4659,7 @@ window.vxFeedErr=function(){
         val defaults = booleanArrayOf(true, true, false, false, false, true, true, true, true, false)
         val items = keys.indices.map { i ->
             val enabled = prefBool(keys[i], defaults[i])
-            Tool(if (enabled) 10 else 7, labels[i], if (enabled) "Enabled · tap to turn off" else "Disabled · tap to turn on") {
+            Tool(41, labels[i], if (enabled) "Enabled · tap to turn off" else "Disabled · tap to turn on") {
                 val next = !prefBool(keys[i], defaults[i])
                 prefs.edit().putBoolean(keys[i], next).apply()
                 if (i == 0) dnsCache.clear()
@@ -4659,7 +4668,7 @@ window.vxFeedErr=function(){
                 showPrivacySettings()
             }
         }.toMutableList()
-        items.add(Tool(23, "Secure DNS provider", "Choose Nexorium's DNS-over-HTTPS provider") { showDnsProviderSettings() })
+        items.add(Tool(40, "Secure DNS provider", "Choose Nexorium's DNS-over-HTTPS provider") { showDnsProviderSettings() })
         items.add(Tool(24, "Clear browsing data", "Choose data categories to remove") { showClearDataCategories() })
         showToolboxSubpage("Privacy & Security", "Protection controls · tap a setting to toggle", items)
     }
@@ -5100,39 +5109,39 @@ window.vxFeedErr=function(){
         toolboxContent = col
         panel.addView(col)
         val tools = listOf(
-            Tool(28, "Homepage Settings", "Shortcuts, Discover & background") { showHomepageSettings() },
-            Tool(35, "Theme", "Purple, Light & OLED Dark · Accent color") { showThemeDialog() },
-            Tool(21, "Reload", "Reload the current page") { dismissToolbox(); tabs.getOrNull(cur)?.reload() },
-            Tool(13, "Scan QR code", "Scan a QR code and open or search its content") { dismissToolbox(); startQrScanner() },
-            Tool(26, "Add Bookmark", "Save the current website") { dismissToolbox(); saveCurrentLinkToCollection("nex_bookmarks", "Bookmarks") },
+            Tool(282"Homepage Settings", "Shortcuts, Discover & background") { showHomepageSettings() },
+            Tool(3542"Theme", "Purple, Light & OLED Dark · Accent color") { showThemeDialog() },
+            Tool(2121"Reload", "Reload the current page") { dismissToolbox(); tabs.getOrNull(cur)?.reload() },
+            Tool(1313"Scan QR code", "Scan a QR code and open or search its content") { dismissToolbox(); startQrScanner() },
+            Tool(2626"Add Bookmark", "Save the current website") { dismissToolbox(); saveCurrentLinkToCollection("nex_bookmarks", "Bookmarks") },
             Tool(27, "Bookmarks", "Open and manage saved websites") { dismissToolbox(); showSavedCollection("nex_bookmarks", "Bookmarks") },
-            Tool(23, "Add to Reading List", "Save this page to read later") { dismissToolbox(); saveCurrentLinkToCollection("nex_reading_list", "Reading List") },
+            Tool(2343"Add to Reading List", "Save this page to read later") { dismissToolbox(); saveCurrentLinkToCollection("nex_reading_list", "Reading List") },
             Tool(31, "Reading List", "Pages saved to read later") { dismissToolbox(); showSavedCollection("nex_reading_list", "Reading List") },
-            Tool(6, "Find in Page", "Search text on the current website") { dismissToolbox(); showFindInPage() },
-            Tool(14, "Reader Mode", "Show a clean, readable page") { dismissToolbox(); toggleReaderMode() },
-            Tool(16, "Translate Page", "Translate into English or Bangla") { dismissToolbox(); translateCurrentPage() },
-            Tool(15, "Save Page Offline", "Keep a local copy for offline reading") { dismissToolbox(); savePageForOffline() },
-            Tool(30, "Offline Pages", "Open pages saved on this device") { dismissToolbox(); showOfflinePages() },
-            Tool(10, "Ad Blocker", "AdGuard DNS: " + onOff(adblock)) { adblock = !adblock; tabs[cur].reload(); dismissToolbox() },
-            Tool(5, "Incognito Mode", "Browse privately") { dismissToolbox(); newTab("home", true) },
-            Tool(3, "Screenshot", "Capture visible screen or full webpage") { dismissToolbox(); showScreenshotOptions() },
-            Tool(2, "Desktop Mode", "Desktop site: " + onOff(desktop)) { dismissToolbox(); toggleDesktop() },
-            Tool(17, "Downloads", "Progress and saved files") { dismissToolbox(); showDownloadsPage() },
-            Tool(22, "Share Page", "Share current page") { dismissToolbox(); sharePage() },
-            Tool(18, "Print Page", "Print webpage or save it as PDF") { dismissToolbox(); printPage() },
-            Tool(7, "Search Engine", engines[engineIdx].first + " · choose provider") { dismissToolbox(); showSearchEngineSettings() },
-            Tool(4, "Background Audio", if (backgroundAudioEnabled) "Enabled · keep audio playing in background" else "Disabled · tap to enable") { toggleBackgroundAudio() },
-            Tool(11, "Install and create shortcut", "Add this website to your home screen") { dismissToolbox(); installAndCreateShortcut() },
-            Tool(29, "History", "Websites and searches") { dismissToolbox(); showHistory(false) },
-            Tool(24, "Clear History", "Delete browsing data") { dismissToolbox(); showClearDialog() },
-            Tool(25, "Website Permissions", "Manage saved website location access") { dismissToolbox(); showSitePermissionManager() },
-            Tool(37, "Password Manager", "Save and fill encrypted website logins") { dismissToolbox(); showPasswordManager() },
-            Tool(9, "Privacy & Security", "Browser protection and data controls") { dismissToolbox(); showPrivacySettings() },
-            Tool(38, "Help & Feedback", "Help, bug reports & suggestions") { dismissToolbox(); showHelp() },
-            Tool(19, "About Nexorium", "App information, legal & privacy") { showAboutNexorium() }
+            Tool(6,6"Find in Page", "Search text on the current website") { dismissToolbox(); showFindInPage() },
+            Tool(1443"Reader Mode", "Show a clean, readable page") { dismissToolbox(); toggleReaderMode() },
+            Tool(1644"Translate Page", "Translate into English or Bangla") { dismissToolbox(); translateCurrentPage() },
+            Tool(1515"Save Page Offline", "Keep a local copy for offline reading") { dismissToolbox(); savePageForOffline() },
+            Tool(3028"Offline Pages", "Open pages saved on this device") { dismissToolbox(); showOfflinePages() },
+            Tool(1047"Ad Blocker", "AdGuard DNS: " + onOff(adblock)) { adblock = !adblock; tabs[cur].reload(); dismissToolbox() },
+            Tool(5,5"Incognito Mode", "Browse privately") { dismissToolbox(); newTab("home", true) },
+            Tool(3,30"Screenshot", "Capture visible screen or full webpage") { dismissToolbox(); showScreenshotOptions() },
+            Tool(2,14"Desktop Mode", "Desktop site: " + onOff(desktop)) { dismissToolbox(); toggleDesktop() },
+            Tool(1715"Downloads", "Progress and saved files") { dismissToolbox(); showDownloadsPage() },
+            Tool(2216"Share Page", "Share current page") { dismissToolbox(); sharePage() },
+            Tool(1845"Print Page", "Print webpage or save it as PDF") { dismissToolbox(); printPage() },
+            Tool(7,40"Search Engine", engines[engineIdx].first + " · choose provider") { dismissToolbox(); showSearchEngineSettings() },
+            Tool(4,46"Background Audio", if (backgroundAudioEnabled) "Enabled · keep audio playing in background" else "Disabled · tap to enable") { toggleBackgroundAudio() },
+            Tool(1136"Install and create shortcut", "Add this website to your home screen") { dismissToolbox(); installAndCreateShortcut() },
+            Tool(2923"History", "Websites and searches") { dismissToolbox(); showHistory(false) },
+            Tool(2424"Clear History", "Delete browsing data") { dismissToolbox(); showClearDialog() },
+            Tool(2540"Website Permissions", "Manage saved website location access") { dismissToolbox(); showSitePermissionManager() },
+            Tool(3739"Password Manager", "Save and fill encrypted website logins") { dismissToolbox(); showPasswordManager() },
+            Tool(9,47"Privacy & Security", "Browser protection and data controls") { dismissToolbox(); showPrivacySettings() },
+            Tool(3825"Help & Feedback", "Help, bug reports & suggestions") { dismissToolbox(); showHelp() },
+            Tool(1938"About Nexorium", "App information, legal & privacy") { showAboutNexorium() }
         )
         toolboxCurrentPageKey = "Nexorium Browser"
-        toolboxCurrentPage = { populateToolboxPage("Nexorium Browser", "Quick tools & settings", tools, false) }
+        toolboxCurrentPage = { populateToolboxPage("Nexorium Browser", "Quick tools & settings", tools, true) }
         toolboxCurrentPage?.invoke()
         val width = minOf(resources.displayMetrics.widthPixels - dp(28), dp(390))
         val height = minOf(resources.displayMetrics.heightPixels - tbH - dp(28), dp(660))
