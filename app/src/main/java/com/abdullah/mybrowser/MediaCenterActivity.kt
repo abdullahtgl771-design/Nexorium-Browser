@@ -554,12 +554,137 @@ class MediaCenterActivity : Activity() {
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
     }
 
-    private fun showAudioOptions() {
-        val popup = PopupMenu(this, findViewWithTag<View>("nex_audio_cover") ?: root)
-        popup.menu.add(if (shuffle) "Shuffle: On" else "Shuffle: Off").setOnMenuItemClickListener { shuffle = !shuffle; true }
-        popup.menu.add(if (repeatOne) "Repeat one: On" else "Repeat one: Off").setOnMenuItemClickListener { repeatOne = !repeatOne; true }
-        popup.menu.add("Open music library").setOnMenuItemClickListener { showLibrary(); true }
-        popup.show()
+    private fun showAudioOptions(anchor: View) {
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(8), dp(8), dp(8)); background = rounded(surfaceColor, 12) }
+        val popup = PopupWindow(panel, dp(220), ViewGroup.LayoutParams.WRAP_CONTENT, true).apply { isOutsideTouchable = true; elevation = 0f; setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)) }
+        fun option(title: String, action: () -> Unit) {
+            panel.addView(TextView(this).apply { text = title; textSize = 14f; setTextColor(textColor); gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), 0, dp(12), 0); setOnClickListener { popup.dismiss(); action() } }, lp(-1, dp(46)))
+        }
+        option("Audio Channel") { showAudioChannelOptions() }
+        option("Timer") { showSleepTimerOptions() }
+        option("Speed") { showSpeedOptions() }
+        option("Share") { shareCurrentTrack() }
+        option("Info") { showTrackInfo() }
+        option("Delete") { confirmDeleteCurrentTrack() }
+        popup.showAsDropDown(anchor, -dp(168), -dp(300), Gravity.END)
+    }
+
+    private fun showFlatChoiceDialog(title: String, choices: List<Pair<String, () -> Unit>>) {
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(16), dp(18), dp(12)); background = rounded(surfaceColor, 12) }
+        panel.addView(label(title, 18, textColor, true), lp(-1, dp(42)))
+        val dialog = Dialog(this)
+        choices.forEach { (name, action) ->
+            panel.addView(TextView(this).apply {
+                text = name; textSize = 14f; setTextColor(textColor); gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), 0, dp(12), 0)
+                background = rounded(if (light) Color.rgb(240,240,244) else if (themeMode == "oled") Color.rgb(22,22,22) else Color.rgb(48,40,66), 8)
+                setOnClickListener { dialog.dismiss(); action() }
+            }, lp(-1, dp(46)).apply { topMargin = dp(5) })
+        }
+        panel.addView(TextView(this).apply { text = "Cancel"; textSize = 14f; gravity = Gravity.CENTER; setTextColor(accent); setOnClickListener { dialog.dismiss() } }, lp(-1, dp(42)))
+        dialog.setContentView(panel); dialog.window?.setBackgroundDrawableResource(android.R.color.transparent); dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels - dp(48), dp(360)), ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
+
+    private fun showAudioChannelOptions() {
+        showFlatChoiceDialog("Audio Channel", listOf(
+            "Stereo" to { player?.setVolume(1f, 1f); toast("Stereo audio") },
+            "Left only" to { player?.setVolume(1f, 0f); toast("Left channel") },
+            "Right only" to { player?.setVolume(0f, 1f); toast("Right channel") }
+        ))
+    }
+
+    private fun showSpeedOptions() {
+        val speeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
+        showFlatChoiceDialog("Playback speed", speeds.map { speed ->
+            (if (speed == 1f) "Normal (1.0×)" else speed.toString() + "×") to {
+                playbackSpeed = speed
+                try { player?.playbackParams = (player?.playbackParams ?: android.media.PlaybackParams()).setSpeed(speed) } catch (_: Exception) {}
+                progressAnchorPosition = player?.currentPosition ?: 0
+                progressAnchorTime = SystemClock.elapsedRealtime()
+            }
+        })
+    }
+
+    private fun showSleepTimerOptions() {
+        showFlatChoiceDialog("Sleep timer", listOf(
+            "15 minutes" to { setSleepTimer(15) },
+            "30 minutes" to { setSleepTimer(30) },
+            "45 minutes" to { setSleepTimer(45) },
+            "60 minutes" to { setSleepTimer(60) },
+            "Cancel timer" to { sleepTimer?.let { handler.removeCallbacks(it) }; sleepTimer = null; toast("Sleep timer cancelled") }
+        ))
+    }
+
+    private fun setSleepTimer(minutes: Int) {
+        sleepTimer?.let { handler.removeCallbacks(it) }
+        val task = Runnable { player?.pause(); findViewWithTag<TextView>("nex_audio_play")?.text = "▶"; toast("Sleep timer finished") }
+        sleepTimer = task
+        handler.postDelayed(task, minutes * 60_000L)
+        toast("Sleep timer set for " + minutes + " minutes")
+    }
+
+    private fun shareCurrentTrack() {
+        val item = tracks.getOrNull(currentIndex) ?: return
+        val send = Intent(Intent.ACTION_SEND).apply { type = if (item.isVideo) "video/*" else "audio/*"; putExtra(Intent.EXTRA_STREAM, item.uri); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        startActivity(Intent.createChooser(send, "Share media"))
+    }
+
+    private fun showTrackInfo() {
+        val item = tracks.getOrNull(currentIndex) ?: return
+        showFlatChoiceDialog("Track information", listOf(
+            ("Title: " + item.title) to {},
+            ("Artist: " + item.artist) to {},
+            ("Duration: " + time(item.duration)) to {},
+            ("Location: " + (item.uri.lastPathSegment ?: "Unknown")) to {}
+        ))
+    }
+
+    private fun confirmDeleteCurrentTrack() {
+        val item = tracks.getOrNull(currentIndex) ?: return
+        showFlatChoiceDialog("Delete this file?", listOf("Delete permanently" to { deleteCurrentTrack(item) }))
+    }
+
+    private fun deleteCurrentTrack(item: LocalTrack) {
+        try {
+            if (Build.VERSION.SDK_INT >= 30) {
+                val request = MediaStore.createDeleteRequest(contentResolver, listOf(item.uri))
+                startIntentSenderForResult(request.intentSender, 7302, null, 0, 0, 0)
+            } else {
+                val deleted = contentResolver.delete(item.uri, null, null) > 0
+                if (deleted) { tracks.remove(item); showLibrary(); toast("Media deleted") } else toast("Unable to delete media")
+            }
+        } catch (_: Exception) { toast("Delete permission required") }
+    }
+
+    private fun showSortOptions() {
+        showFlatChoiceDialog("Sort by", listOf(
+            "Name: A to Z" to { sortMode = "name_asc"; showLibrary() },
+            "Name: Z to A" to { sortMode = "name_desc"; showLibrary() },
+            "Duration: shortest first" to { sortMode = "duration_asc"; showLibrary() },
+            "Duration: longest first" to { sortMode = "duration_desc"; showLibrary() },
+            "Newest first" to { sortMode = "newest"; showLibrary() }
+        ))
+    }
+
+    private fun loadVideoThumbnail(uri: Uri): Bitmap? {
+        return try {
+            if (Build.VERSION.SDK_INT >= 29) contentResolver.loadThumbnail(uri, android.util.Size(dp(58), dp(58)), null)
+            else {
+                val id = ContentUris.parseId(uri)
+                MediaStore.Video.Thumbnails.getThumbnail(contentResolver, id, MediaStore.Video.Thumbnails.MICRO_KIND, null)
+            }
+        } catch (_: Exception) { null }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 7302 && resultCode == RESULT_OK) {
+            currentIndex = -1
+            loadLibrary()
+            showLibrary()
+            toast("Media deleted")
+        }
     }
 
     private fun showQueue() {
