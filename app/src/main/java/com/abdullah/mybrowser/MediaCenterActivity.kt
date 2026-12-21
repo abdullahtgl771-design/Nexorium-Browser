@@ -52,12 +52,13 @@ class MediaCenterActivity : Activity() {
     private var seekByUser = false
     private var showingPlayer = false
     private lateinit var root: FrameLayout
-    private val light get() = prefs.getString("theme", "oled") == "light"
+    private val themeMode get() = prefs.getString("theme", "oled") ?: "oled"
+    private val light get() = themeMode == "light"
     private val accent get() = prefs.getInt("custom_accent_color", 0).takeIf { it != 0 }
-        ?: if (light) Color.DKGRAY else Color.rgb(154, 134, 255)
+        ?: when (themeMode) { "light" -> Color.rgb(65, 63, 72); "oled" -> Color.rgb(190, 190, 205); else -> Color.rgb(154, 134, 255) }
     private val textColor get() = if (light) Color.rgb(22, 22, 22) else Color.WHITE
     private val mutedColor get() = if (light) Color.rgb(90, 90, 90) else Color.rgb(190, 190, 200)
-    private val surfaceColor get() = if (light) Color.rgb(244, 244, 246) else Color.rgb(30, 30, 36)
+    private val surfaceColor get() = when (themeMode) { "light" -> Color.rgb(244,244,246); "oled" -> Color.rgb(20,20,24); else -> Color.rgb(39,34,54) }
     private val progressTask = object : Runnable {
         override fun run() {
             val p = player
@@ -67,14 +68,14 @@ class MediaCenterActivity : Activity() {
                 if (bar != null) bar.progress = p.currentPosition
                 if (elapsed != null) elapsed.text = time(p.currentPosition.toLong())
             }
-            handler.postDelayed(this, 450)
+            handler.postDelayed(this, 16)
         }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.TRANSPARENT
-        window.navigationBarColor = if (light) Color.rgb(238, 238, 240) else Color.rgb(18, 18, 22)
+        window.navigationBarColor = if (light) Color.rgb(238, 238, 240) else if (themeMode == "purple") Color.rgb(24, 17, 39) else Color.rgb(8, 8, 10)
         if (Build.VERSION.SDK_INT >= 29) {
             window.isNavigationBarContrastEnforced = false
             window.isStatusBarContrastEnforced = false
@@ -281,7 +282,7 @@ class MediaCenterActivity : Activity() {
         root.removeAllViews()
         val backdrop = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
-            setBackgroundColor(if (light) Color.rgb(180,190,200) else Color.rgb(35,35,45))
+            setBackgroundColor(if (light) Color.rgb(180,190,200) else if (themeMode == "purple") Color.rgb(46,35,72) else Color.rgb(18,18,22))
         }
         root.addView(backdrop, FrameLayout.LayoutParams(-1, -1))
         val shade = View(this).apply {
@@ -325,7 +326,7 @@ class MediaCenterActivity : Activity() {
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(accent, if (light) 0xFF778899.toInt() else 0xFF252536.toInt()))
+                intArrayOf(accent, if (light) 0xFF778899.toInt() else if (themeMode == "purple") 0xFF28213D.toInt() else 0xFF17171D.toInt()))
         }
         coverFrame.addView(fallback, FrameLayout.LayoutParams(-1, -1))
         val coverWrap = FrameLayout(this).apply { addView(coverFrame, FrameLayout.LayoutParams(-1, -1)) }
@@ -368,17 +369,18 @@ class MediaCenterActivity : Activity() {
             }
         }
         titleRow.addView(heart, lp(dp(48), dp(48)))
+        page.addView(View(this), lp(-1, 0, 1f))
         page.addView(titleRow, lp(-1, -2))
 
         val seek = SeekBar(this).apply {
             tag = "nex_audio_seek"
             max = item.duration.coerceAtMost(Int.MAX_VALUE.toLong()).toInt().coerceAtLeast(1)
             val track = GradientDrawable().apply {
-                setColor(0x66888888)
+                setColor(if (light) 0x66808088 else 0x668F8B9B)
                 cornerRadius = dp(8).toFloat()
             }
             val played = GradientDrawable().apply {
-                setColor(Color.WHITE)
+                setColor(accent)
                 cornerRadius = dp(8).toFloat()
             }
             progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(
@@ -429,7 +431,6 @@ class MediaCenterActivity : Activity() {
         controls.addView(next, lp(0, dp(62), 1f))
         controls.addView(queue, lp(0, dp(62), 1f))
         page.addView(controls, lp(-1, dp(88)))
-        page.addView(View(this), lp(-1, 0, 1f))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
 
         val art = loadArtwork(item.uri)
