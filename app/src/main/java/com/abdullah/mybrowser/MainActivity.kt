@@ -4490,8 +4490,8 @@ window.vxFeedErr=function(){
         val scheme = parsed.scheme ?: return null
         val host = parsed.host ?: return null
         if (scheme != "https" && scheme != "http") return null
-        val port = if (parsed.port != -1) ":\u0024{parsed.port}" else ""
-        return "\u0024scheme://\u0024host\u0024port"
+        val port = if (parsed.port != -1) ":${parsed.port}" else ""
+        return "$scheme://$host$port"
     }
 
     private fun encryptVaultValue(value: String): JSONObject {
@@ -4528,7 +4528,7 @@ window.vxFeedErr=function(){
             addView(username, LinearLayout.LayoutParams(-1, dp(52)))
             addView(password, LinearLayout.LayoutParams(-1, dp(52)))
         }
-        AlertDialog.Builder(this).setTitle("Save login · \u0024{Uri.parse(origin).host}")
+        AlertDialog.Builder(this).setTitle("Save login · ${Uri.parse(origin).host}")
             .setView(form).setNegativeButton("Cancel", null)
             .setPositiveButton("Save") { _, _ ->
                 val user = username.text.toString()
@@ -4579,7 +4579,7 @@ window.vxFeedErr=function(){
                                         try {
                                             val user = decryptVaultValue(record.getJSONObject("username"))
                                             val pass = decryptVaultValue(record.getJSONObject("password"))
-                                            val script = "(function(){var u=document.querySelector('input[autocomplete=username],input[type=email],input[name*=user i],input[type=text]');var p=document.querySelector('input[type=password]');if(!u||!p)return false;var set=(e,v)=>{var d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');d.set.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));};set(u,\u0024{JSONObject.quote(user)});set(p,\u0024{JSONObject.quote(pass)});return true;})()"
+                                            val script = "(function(){var u=document.querySelector('input[autocomplete=username],input[type=email],input[name*=user i],input[type=text]');var p=document.querySelector('input[type=password]');if(!u||!p)return false;var set=(e,v)=>{var d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');d.set.call(e,v);e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));};set(u,${JSONObject.quote(user)});set(p,${JSONObject.quote(pass)});return true;})()"
                                             tabs.getOrNull(cur)?.evaluateJavascript(script) { result -> runOnUiThread { toast(if (result == "true") "Login filled" else "Login fields not found") } }
                                         } catch (_: Exception) { toast("Could not decrypt saved login") }
                                     } else newTab(origin)
