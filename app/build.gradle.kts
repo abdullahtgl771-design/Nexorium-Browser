@@ -3,6 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+dependencies {
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
+}
+
 android {
     namespace = "com.nexorium.browser"
     compileSdk = 35
@@ -11,7 +15,7 @@ android {
         applicationId = "com.nexorium.browser"
         minSdk = 26
         targetSdk = 34
-        versionCode = 251
+        versionCode = 252
         versionName = "2.5.0"
     }
 
