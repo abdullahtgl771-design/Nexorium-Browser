@@ -64,8 +64,8 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.webkit.*
 import android.widget.*
-import com.google.android.gms.mlkit.vision.barcode.GmsBarcodeScanning
-import com.google.android.gms.mlkit.vision.barcode.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.barcode.common.Barcode
 import org.json.JSONArray
 import org.json.JSONObject
