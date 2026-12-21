@@ -44,6 +44,8 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
+import android.print.PrintAttributes
+import android.print.PrintManager
 import android.speech.RecognizerIntent
 import android.text.Editable
 import android.text.TextUtils
@@ -4018,9 +4020,30 @@ window.vxFeedErr=function(){
     }
 
     private fun sharePage() {
-        val u = tabs[cur].url
+        val w = tabs.getOrNull(cur) ?: return
+        val u = w.url
         if (u == null || shown(u).isEmpty()) { toast("Open a site first"); return }
-        shareText(u)
+        val title = w.title?.takeIf { it.isNotBlank() } ?: u
+        shareText("$title\n$u")
+    }
+
+    private fun printPage() {
+        val w = tabs.getOrNull(cur) ?: return
+        val u = w.url
+        if (u == null || shown(u).isEmpty()) { toast("Open a webpage first"); return }
+        try {
+            val title = (w.title?.takeIf { it.isNotBlank() } ?: "Nexorium webpage")
+                .replace(Regex("[\\\\/:*?\"<>|]"), "_")
+                .take(80)
+            val manager = getSystemService(Context.PRINT_SERVICE) as PrintManager
+            manager.print(
+                title,
+                w.createPrintDocumentAdapter(title),
+                PrintAttributes.Builder().build()
+            )
+        } catch (_: Exception) {
+            toast("Print service is not available")
+        }
     }
 
     private fun cycleEngine() {
@@ -4924,6 +4947,7 @@ window.vxFeedErr=function(){
             Tool(14, "Desktop Mode", "Desktop site: " + onOff(desktop)) { dismissToolbox(); toggleDesktop() },
             Tool(15, "Downloads", "Progress and saved files") { dismissToolbox(); showDownloadsPage() },
             Tool(16, "Share Page", "Share current page") { dismissToolbox(); sharePage() },
+            Tool(14, "Print Page", "Print webpage or save it as PDF") { dismissToolbox(); printPage() },
             Tool(6, "Search Engine", engines[engineIdx].first + " · choose provider") { dismissToolbox(); showSearchEngineSettings() },
             Tool(5, "Background Audio", if (backgroundAudioEnabled) "Enabled · keep audio playing in background" else "Disabled · tap to enable") { toggleBackgroundAudio() },
             Tool(26, "Install and create shortcut", "Add this website to your home screen") { dismissToolbox(); installAndCreateShortcut() },
