@@ -5138,6 +5138,35 @@ window.vxFeedErr=function(){
         prefs.edit().putStringSet("tab_group_names", HashSet(tabGroupNames)).apply()
     }
 
+    // Keep group assignments keyed by page URL so they can be restored when a tab
+    // is reopened, even though WebView instances themselves are session objects.
+    private fun saveTabGroupMembership() {
+        val saved = JSONArray()
+        tabs.forEach { tab ->
+            val group = tabGroupByWebView[tab]
+            val url = tab.url
+            if (!group.isNullOrBlank() && !url.isNullOrBlank() &&
+                (url.startsWith("http://") || url.startsWith("https://"))) {
+                saved.put(JSONObject().put("url", url).put("group", group))
+            }
+        }
+        prefs.edit().putString("tab_group_membership", saved.toString()).apply()
+    }
+
+    private fun restoreTabGroupMembership(tab: WebView, url: String) {
+        if (tabGroupByWebView.containsKey(tab) || !(url.startsWith("http://") || url.startsWith("https://"))) return
+        val saved = try { JSONArray(prefs.getString("tab_group_membership", "[]") ?: "[]") } catch (_: Exception) { JSONArray() }
+        for (i in 0 until saved.length()) {
+            val item = saved.optJSONObject(i) ?: continue
+            val savedUrl = item.optString("url")
+            val group = item.optString("group")
+            if (savedUrl == url && group in tabGroupNames) {
+                tabGroupByWebView[tab] = group
+                break
+            }
+        }
+    }
+
     private fun showTabGroups() {
         loadTabGroupNames()
         val names = tabGroupNames.toList()
@@ -5195,6 +5224,7 @@ window.vxFeedErr=function(){
                                     tabGroupNames.add(name)
                                     tabGroupByWebView[tab] = name
                                     saveTabGroupNames()
+                                    saveTabGroupMembership()
                                     tabsOverviewRefresh?.invoke()
                                     toast("Tab added to $name")
                                 }
@@ -5202,11 +5232,13 @@ window.vxFeedErr=function(){
                     }
                     which == rows.size - 1 -> {
                         tabGroupByWebView.remove(tabs[index])
+                        saveTabGroupMembership()
                         tabsOverviewRefresh?.invoke()
                         toast("Tab removed from group")
                     }
                     which in names.indices -> {
                         tabGroupByWebView[tabs[index]] = names[which]
+                        saveTabGroupMembership()
                         tabsOverviewRefresh?.invoke()
                         toast("Moved to ${names[which]}")
                     }
@@ -5255,6 +5287,7 @@ window.vxFeedErr=function(){
                                         tabGroupNames.add(updated)
                                         tabs.forEach { if (tabGroupByWebView[it] == name) tabGroupByWebView[it] = updated }
                                         saveTabGroupNames()
+                                        saveTabGroupMembership()
                                         tabsOverviewRefresh?.invoke()
                                         toast("Group renamed")
                                     }
@@ -5267,6 +5300,7 @@ window.vxFeedErr=function(){
                                     tabGroupNames.remove(name)
                                     tabs.forEach { if (tabGroupByWebView[it] == name) tabGroupByWebView.remove(it) }
                                     saveTabGroupNames()
+                                    saveTabGroupMembership()
                                     tabsOverviewRefresh?.invoke()
                                     toast("Group deleted")
                                 }.show()
@@ -5654,6 +5688,14 @@ window.vxFeedErr=function(){
         s.loadWithOverviewMode = true
         s.useWideViewPort = true
         s.mediaPlaybackRequiresUserGesture = false
+        // Prefer the platform Autofill service for standards-based login and form filling.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            w.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_YES
+            s.saveFormData = true
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            s.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        }
         if (desktop) s.userAgentString = desktopUa
         if (incognito) {
             incog.add(w)
@@ -5698,7 +5740,25 @@ window.vxFeedErr=function(){
                 }
             }
 
+            override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: android.net.http.SslError) {
+                // Never allow a page with an invalid, expired, or untrusted certificate to continue.
+                handler.cancel()
+                if (view === tabs.getOrNull(cur)) runOnUiThread { toast("Secure connection blocked: certificate error") }
+            }
+
+            override fun onSafeBrowsingHit(
+                view: WebView,
+                request: WebResourceRequest,
+                threatType: Int,
+                callback: SafeBrowsingResponse
+            ) {
+                // Default to safety; users should not be offered a one-tap bypass.
+                callback.backToSafety(true)
+                if (view === tabs.getOrNull(cur)) runOnUiThread { toast("Unsafe website blocked by Safe Browsing") }
+            }
+
             override fun onPageFinished(view: WebView, url: String) {
+                restoreTabGroupMembership(view, url)
                 inject(view, url)
                 installPrivacyGuards(view)
                 installMediaMonitor(view)
