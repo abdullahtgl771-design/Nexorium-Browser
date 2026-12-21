@@ -244,7 +244,7 @@ class MediaCenterActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(10), dp(8), dp(10), dp(8))
-                background = rounded(if (light) 0x44FFFFFF else 0x332FFFFFF, 16)
+                background = rounded(if (light) 0x44FFFFFF else 0x33FFFFFF, 16)
                 setOnClickListener {
                     val index = tracks.indexOf(item)
                     if (item.isVideo) showVideo(item) else showAudio(index)
