@@ -3836,20 +3836,78 @@ window.vxFeedErr=function(){
         showRuleEditor(h.removePrefix("www.").removePrefix("m."))
     }
 
+    private fun showScreenshotOptions() {
+        AlertDialog.Builder(this)
+            .setTitle("Screenshot")
+            .setItems(arrayOf("Visible screen", "Full webpage")) { _, which ->
+                if (which == 0) screenshot() else screenshotFullPage()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun screenshot() {
-        val w = tabs[cur]
-        if (w.width <= 0 || w.height <= 0) return
+        val w = tabs.getOrNull(cur) ?: return
+        if (w.width <= 0 || w.height <= 0) { toast("Nothing to capture"); return }
         try {
             val bmp = Bitmap.createBitmap(w.width, w.height, Bitmap.Config.ARGB_8888)
             w.draw(Canvas(bmp))
-            val cv = ContentValues()
-            cv.put(MediaStore.Images.Media.DISPLAY_NAME, "Nexorium_" + System.currentTimeMillis() + ".png")
-            cv.put(MediaStore.Images.Media.MIME_TYPE, "image/png")
-            if (Build.VERSION.SDK_INT >= 29) cv.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Nexorium")
-            val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv) ?: return
-            contentResolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            toast("Saved: Pictures/Nexorium")
-        } catch (e: Exception) { toast("Screenshot save failed") }
+            saveScreenshotBitmap(bmp, "Nexorium screenshot")
+        } catch (_: Exception) { toast("Screenshot save failed") }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun screenshotFullPage() {
+        val w = tabs.getOrNull(cur) ?: return
+        try {
+            val picture = w.capturePicture()
+            val pageWidth = picture.width()
+            val pageHeight = picture.height()
+            if (pageWidth <= 0 || pageHeight <= 0) {
+                toast("Full-page capture is unavailable on this website")
+                return
+            }
+            // Keep very long pages within a safe bitmap memory budget.
+            val pixelLimit = 12_000_000.0
+            val pixelScale = Math.sqrt(pixelLimit / (pageWidth.toDouble() * pageHeight.toDouble()))
+            val dimensionScale = 16_000.0 / maxOf(pageWidth, pageHeight).toDouble()
+            val scale = minOf(1.0, pixelScale, dimensionScale).toFloat()
+            val outWidth = (pageWidth * scale).toInt().coerceAtLeast(1)
+            val outHeight = (pageHeight * scale).toInt().coerceAtLeast(1)
+            val bmp = Bitmap.createBitmap(outWidth, outHeight, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            canvas.scale(scale, scale)
+            picture.draw(canvas)
+            saveScreenshotBitmap(bmp, "Nexorium full page")
+        } catch (_: OutOfMemoryError) {
+            toast("Page is too large to capture")
+        } catch (_: Exception) {
+            toast("Full-page screenshot failed")
+        }
+    }
+
+    private fun saveScreenshotBitmap(bmp: Bitmap, title: String) {
+        try {
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, "Nexorium_" + System.currentTimeMillis() + ".png")
+                put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                if (Build.VERSION.SDK_INT >= 29) put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Nexorium")
+            }
+            val uri = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            if (uri == null) {
+                bmp.recycle()
+                toast("Screenshot save failed")
+                return
+            }
+            val saved = contentResolver.openOutputStream(uri)?.use {
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, it)
+            } ?: false
+            bmp.recycle()
+            toast(if (saved) "Saved: Pictures/Nexorium" else "Screenshot save failed")
+        } catch (_: Exception) {
+            if (!bmp.isRecycled) bmp.recycle()
+            toast("Screenshot save failed")
+        }
     }
 
     private fun toggleDesktop() {
@@ -4862,7 +4920,7 @@ window.vxFeedErr=function(){
             Tool(15, "Offline Pages", "Open pages saved on this device") { dismissToolbox(); showOfflinePages() },
             Tool(10, "Ad Blocker", "AdGuard DNS: " + onOff(adblock)) { adblock = !adblock; tabs[cur].reload(); dismissToolbox() },
             Tool(11, "Incognito Mode", "Browse privately") { dismissToolbox(); newTab("home", true) },
-            Tool(13, "Screenshot", "Capture screen") { dismissToolbox(); screenshot() },
+            Tool(13, "Screenshot", "Capture visible screen or full webpage") { dismissToolbox(); showScreenshotOptions() },
             Tool(14, "Desktop Mode", "Desktop site: " + onOff(desktop)) { dismissToolbox(); toggleDesktop() },
             Tool(15, "Downloads", "Progress and saved files") { dismissToolbox(); showDownloadsPage() },
             Tool(16, "Share Page", "Share current page") { dismissToolbox(); sharePage() },
