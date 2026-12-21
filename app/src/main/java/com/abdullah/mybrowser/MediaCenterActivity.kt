@@ -377,7 +377,7 @@ class MediaCenterActivity : Activity() {
             text = "♫"
             textSize = 88f
             gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
+            setTextColor(accent)
             background = rounded(surfaceColor, 18)
         }
         coverFrame.addView(fallback, FrameLayout.LayoutParams(-1, -1))
@@ -409,7 +409,7 @@ class MediaCenterActivity : Activity() {
                 favorite = !prefs.getBoolean("media_fav_${item.uri}", false)
                 prefs.edit().putBoolean("media_fav_${item.uri}", favorite).apply()
                 text = if (favorite) "♥" else "♡"
-                setTextColor(if (favorite) accent else Color.WHITE)
+                setTextColor(if (favorite) accent else textColor)
                 background = null
                 setShadowLayer(dp(5).toFloat(), 0f, 0f, if (favorite) accent else 0x66FFFFFF)
                 animate().cancel()
