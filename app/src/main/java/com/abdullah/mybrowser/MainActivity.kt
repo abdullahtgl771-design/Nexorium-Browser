@@ -172,6 +172,9 @@ class IconView(ctx: Context, private val kind: Int) : View(ctx) {
             45 -> { c.drawRoundRect(4f, 3f, 20f, 15f, 2f, 2f, p); c.drawLine(7f, 18f, 17f, 18f, p); c.drawLine(8f, 15f, 8f, 21f, p); c.drawLine(16f, 15f, 16f, 21f, p); c.drawLine(8f, 8f, 16f, 8f, p) }
             46 -> { c.drawLine(4f, 10f, 7f, 10f, p); c.drawLine(7f, 10f, 10f, 5f, p); c.drawLine(10f, 5f, 13f, 19f, p); c.drawLine(13f, 19f, 16f, 8f, p); c.drawLine(16f, 8f, 19f, 14f, p); c.drawLine(19f, 14f, 21f, 14f, p) }
             48 -> { path.moveTo(14f, 3f); path.lineTo(14f, 16f); c.drawPath(path, p); path.moveTo(14f, 5f); path.lineTo(20f, 4f); path.lineTo(20f, 15f); c.drawPath(path, p); c.drawCircle(9f, 18f, 3f, p); c.drawCircle(17f, 17f, 3f, p) }
+            49 -> { c.drawRoundRect(3f, 4f, 21f, 20f, 4f, 4f, p); path.moveTo(10f, 8f); path.lineTo(16f, 12f); path.lineTo(10f, 16f); path.close(); c.drawPath(path, p) }
+            50 -> { path.moveTo(3f, 9f); path.quadTo(12f, 2f, 21f, 9f); path.lineTo(19f, 16f); path.quadTo(12f, 21f, 5f, 16f); path.close(); c.drawPath(path, p); c.drawRoundRect(5f, 10f, 10.5f, 14f, 2f, 2f, p); c.drawRoundRect(13.5f, 10f, 19f, 14f, 2f, 2f, p); c.drawLine(10.5f, 12f, 13.5f, 12f, p) }
+            51 -> { c.drawRoundRect(4f, 3f, 20f, 21f, 2f, 2f, p); c.drawLine(12f, 4f, 12f, 20f, p); c.drawLine(7f, 8f, 10f, 8f, p); c.drawLine(14f, 8f, 17f, 8f, p); c.drawLine(7f, 12f, 10f, 12f, p); c.drawLine(14f, 12f, 17f, 12f, p); c.drawLine(7f, 16f, 10f, 16f, p); c.drawLine(14f, 16f, 17f, 16f, p) }
             47 -> { path.moveTo(12f, 3f); path.lineTo(20f, 6f); path.lineTo(19f, 14f); path.quadTo(17f, 19f, 12f, 21f); path.quadTo(7f, 19f, 5f, 14f); path.lineTo(4f, 6f); path.close(); c.drawPath(path, p); path.reset(); path.moveTo(8f, 12f); path.lineTo(11f, 15f); path.lineTo(16f, 9f); c.drawPath(path, p) }
             35 -> { path.moveTo(17.5f, 3.5f); path.quadTo(8f, 4f, 8f, 12f); path.quadTo(8f, 20f, 17.5f, 20.5f); path.quadTo(12f, 23f, 6f, 19f); path.quadTo(1f, 12f, 6f, 5f); path.quadTo(11f, 1f, 17.5f, 3.5f); c.drawPath(path, p) }
         }
@@ -4334,6 +4337,28 @@ window.vxFeedErr=function(){
         showSearchWidgetSettings()
     }
 
+    private fun showBookmarkActions() {
+        AlertDialog.Builder(this)
+            .setTitle("Bookmarks")
+            .setItems(arrayOf("Add current page", "View bookmarks")) { _, which ->
+                if (which == 0) saveCurrentLinkToCollection("nex_bookmarks", "Bookmarks")
+                else showSavedCollection("nex_bookmarks", "Bookmarks")
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showReadingListActions() {
+        AlertDialog.Builder(this)
+            .setTitle("Reading List")
+            .setItems(arrayOf("Add current page", "View reading list")) { _, which ->
+                if (which == 0) saveCurrentLinkToCollection("nex_reading_list", "Reading List")
+                else showSavedCollection("nex_reading_list", "Reading List")
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun toggleBackgroundAudio() {
         backgroundAudioEnabled = !backgroundAudioEnabled
         prefs.edit().putBoolean("background_audio", backgroundAudioEnabled).apply()
@@ -5112,27 +5137,24 @@ window.vxFeedErr=function(){
         val tools = listOf(
             Tool(2, "Homepage Settings", "Shortcuts, Discover & background") { showHomepageSettings() },
             Tool(42, "Theme", "Purple, Light & OLED Dark · Accent color") { showThemeDialog() },
-            Tool(48, "Media Player", "Play music and videos on this device") { dismissToolbox(); startActivity(Intent(this@MainActivity, MediaCenterActivity::class.java)) },
+            Tool(49, "Media Player", "Play music and videos on this device") { dismissToolbox(); startActivity(Intent(this@MainActivity, MediaCenterActivity::class.java)) },
             Tool(21, "Reload", "Reload the current page") { dismissToolbox(); tabs.getOrNull(cur)?.reload() },
             Tool(13, "Scan QR code", "Scan a QR code and open or search its content") { dismissToolbox(); startQrScanner() },
-            Tool(26, "Add Bookmark", "Save the current website") { dismissToolbox(); saveCurrentLinkToCollection("nex_bookmarks", "Bookmarks") },
-            Tool(43, "Bookmarks", "Open and manage saved websites") { dismissToolbox(); showSavedCollection("nex_bookmarks", "Bookmarks") },
-            Tool(43, "Add to Reading List", "Save this page to read later") { dismissToolbox(); saveCurrentLinkToCollection("nex_reading_list", "Reading List") },
-            Tool(43, "Reading List", "Pages saved to read later") { dismissToolbox(); showSavedCollection("nex_reading_list", "Reading List") },
+            Tool(26, "Bookmarks", "Add or manage saved websites") { showBookmarkActions() },
+            Tool(28, "Reading List", "Save pages or open saved reading items") { showReadingListActions() },
             Tool(6, "Find in Page", "Search text on the current website") { dismissToolbox(); showFindInPage() },
-            Tool(43, "Reader Mode", "Show a clean, readable page") { dismissToolbox(); toggleReaderMode() },
+            Tool(51, "Reader Mode", "Show a clean, readable page") { dismissToolbox(); toggleReaderMode() },
             Tool(44, "Translate Page", "Translate into English or Bangla") { dismissToolbox(); translateCurrentPage() },
             Tool(15, "Save Page Offline", "Keep a local copy for offline reading") { dismissToolbox(); savePageForOffline() },
             Tool(28, "Offline Pages", "Open pages saved on this device") { dismissToolbox(); showOfflinePages() },
             Tool(47, "Ad Blocker", "AdGuard DNS: " + onOff(adblock)) { adblock = !adblock; tabs[cur].reload(); dismissToolbox() },
-            Tool(5, "Incognito Mode", "Browse privately") { dismissToolbox(); newTab("home", true) },
+            Tool(50, "Incognito Mode", "Browse privately") { dismissToolbox(); newTab("home", true) },
             Tool(30, "Screenshot", "Capture visible screen or full webpage") { dismissToolbox(); showScreenshotOptions() },
             Tool(14, "Desktop Mode", "Desktop site: " + onOff(desktop)) { dismissToolbox(); toggleDesktop() },
             Tool(15, "Downloads", "Progress and saved files") { dismissToolbox(); showDownloadsPage() },
             Tool(16, "Share Page", "Share current page") { dismissToolbox(); sharePage() },
             Tool(45, "Print Page", "Print webpage or save it as PDF") { dismissToolbox(); printPage() },
             Tool(40, "Search Engine", engines[engineIdx].first + " · choose provider") { dismissToolbox(); showSearchEngineSettings() },
-            Tool(46, "Background Audio", if (backgroundAudioEnabled) "Enabled · keep audio playing in background" else "Disabled · tap to enable") { toggleBackgroundAudio() },
             Tool(36, "Install and create shortcut", "Add this website to your home screen") { dismissToolbox(); installAndCreateShortcut() },
             Tool(23, "History", "Websites and searches") { dismissToolbox(); showHistory(false) },
             Tool(24, "Clear History", "Delete browsing data") { dismissToolbox(); showClearDialog() },
