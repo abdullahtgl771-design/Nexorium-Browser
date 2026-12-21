@@ -88,7 +88,7 @@ import java.util.Locale
 
 class DownloadItem(val name: String, val url: String, val path: String, val ms: Long, val id: Long = -1L)
 class Rule(var host: String, var css: String, var js: String, var on: Boolean)
-class Tool(val kind: Int, val title: String, val sub: String, val action: () -> Unit)
+class Tool(val kind: Int, val title: String, val sub: String, val action: () -> Unit) { var tint: Int? = null }
 class HistItem(val t: String, val u: String, val ms: Long)
 
 class IconView(ctx: Context, private val kind: Int) : View(ctx) {
@@ -2041,22 +2041,19 @@ class MainActivity : Activity() {
             "Rose" to Color.rgb(235, 105, 145),
             "Red" to Color.rgb(225, 75, 85)
         )
-        val labels = colors.map { it.first }.toTypedArray()
-        val current = prefs.getInt("custom_accent_color", 0)
-        val selected = colors.indexOfFirst { it.second == current }
-        AlertDialog.Builder(this)
-            .setTitle("Accent color")
-            .setSingleChoiceItems(labels, selected) { dialog, which ->
-                prefs.edit().putInt("custom_accent_color", colors[which].second).apply()
+        val items = colors.map { (name, color) ->
+            Tool(34, name, if (prefs.getInt("custom_accent_color", 0) == color) "Selected accent" else String.format(Locale.US, "#%06X", 0xFFFFFF and color)) {
+                prefs.edit().putInt("custom_accent_color", color).apply()
                 applyAccentColor()
-                dialog.dismiss()
-            }
-            .setNeutralButton("Reset") { _, _ ->
-                prefs.edit().remove("custom_accent_color").apply()
-                applyAccentColor()
-            }
-            .setNegativeButton("Close", null)
-            .show()
+                showAccentColorDialog()
+            }.apply { tint = color }
+        }.toMutableList()
+        items.add(Tool(24, "Reset accent", "Restore the default theme accent") {
+            prefs.edit().remove("custom_accent_color").apply()
+            applyAccentColor()
+            showAccentColorDialog()
+        })
+        showToolboxSubpage("Accent color", "Choose a highlight color for Nexorium", items)
     }
 
     private fun applyAccentColor() {
@@ -2071,10 +2068,14 @@ class MainActivity : Activity() {
     }
 
     private fun showThemeDialog() {
-        val modes = listOf("purple" to "Purple", "light" to "Light", "oled" to "OLED Dark")
-        showToolboxSubpage("Appearance", "Choose your browser theme", modes.mapIndexed { i, pair ->
-            Tool(33 + i, pair.second, if (themeMode == pair.first) "Currently selected" else "Tap to apply") {
-                setTheme(pair.first)
+        val modes = listOf(
+            Triple("purple", "Purple", 35),
+            Triple("light", "Light", 34),
+            Triple("oled", "OLED Dark", 10)
+        )
+        val items = modes.map { (mode, label, icon) ->
+            Tool(icon, label, if (themeMode == mode) "Currently selected" else "Apply $label theme") {
+                setTheme(mode)
                 val colors = when (themeMode) {
                     "light" -> intArrayOf(Color.parseColor("#F7F6FA"), Color.parseColor("#EFEEF4"))
                     "oled" -> intArrayOf(Color.parseColor("#18181B"), Color.parseColor("#09090B"))
@@ -2087,7 +2088,9 @@ class MainActivity : Activity() {
                 if (Build.VERSION.SDK_INT >= 31) mainFrame?.setRenderEffect(RenderEffect.createBlurEffect(dp(10).toFloat(), dp(10).toFloat(), Shader.TileMode.CLAMP))
                 showThemeDialog()
             }
-        })
+        }.toMutableList()
+        items.add(Tool(37, "Accent color", "Customize browser highlight color") { showAccentColorDialog() })
+        showToolboxSubpage("Theme", "Personalize Nexorium appearance", items)
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -3845,13 +3848,10 @@ window.vxFeedErr=function(){
     }
 
     private fun showScreenshotOptions() {
-        AlertDialog.Builder(this)
-            .setTitle("Screenshot")
-            .setItems(arrayOf("Visible screen", "Full webpage")) { _, which ->
-                if (which == 0) screenshot() else screenshotFullPage()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
+        showToolboxSubpage("Screenshot", "Choose what you want to capture", listOf(
+            Tool(30, "Visible screen", "Capture the current viewport") { dismissToolbox(); screenshot() },
+            Tool(13, "Full webpage", "Capture the complete page when supported") { dismissToolbox(); screenshotFullPage() }
+        ))
     }
 
     private fun screenshot() {
@@ -4590,17 +4590,16 @@ window.vxFeedErr=function(){
     }
 
     private fun showSitePermissionManager() {
-        val items = arrayOf("Clear saved location permissions", "Open Android app permissions")
-        AlertDialog.Builder(this).setTitle("Website Permissions")
-            .setItems(items) { _, which ->
-                if (which == 0) {
-                    GeolocationPermissions.getInstance().clearAll()
-                    toast("Saved location permissions cleared")
-                } else {
-                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName))
-                    try { startActivity(intent) } catch (_: Exception) { toast("Settings unavailable") }
-                }
-            }.setNegativeButton("Close", null).show()
+        showToolboxSubpage("Website Permissions", "Manage browser and Android site access", listOf(
+            Tool(24, "Clear saved location permissions", "Remove remembered website location grants") {
+                GeolocationPermissions.getInstance().clearAll()
+                toast("Saved location permissions cleared")
+            },
+            Tool(5, "Android app permissions", "Open Nexorium's system permission controls") {
+                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName))
+                try { startActivity(intent) } catch (_: Exception) { toast("Settings unavailable") }
+            }
+        ))
     }
 
     private fun showPrivacySettings() {
@@ -5057,36 +5056,35 @@ window.vxFeedErr=function(){
         panel.addView(col)
         val tools = listOf(
             Tool(28, "Homepage Settings", "Shortcuts, Discover & background") { showHomepageSettings() },
-            Tool(27, "Theme", "Purple, Light & OLED Dark") { showThemeDialog() },
-            Tool(34, "Accent color", "Customize browser highlight color") { showAccentColorDialog() },
+            Tool(35, "Theme", "Purple, Light & OLED Dark · Accent color") { showThemeDialog() },
             Tool(21, "Reload", "Reload the current page") { dismissToolbox(); tabs.getOrNull(cur)?.reload() },
-            Tool(15, "Scan QR code", "Scan a QR code and open or search its content") { dismissToolbox(); startQrScanner() },
-            Tool(28, "Add Bookmark", "Save the current website") { dismissToolbox(); saveCurrentLinkToCollection("nex_bookmarks", "Bookmarks") },
+            Tool(13, "Scan QR code", "Scan a QR code and open or search its content") { dismissToolbox(); startQrScanner() },
+            Tool(26, "Add Bookmark", "Save the current website") { dismissToolbox(); saveCurrentLinkToCollection("nex_bookmarks", "Bookmarks") },
             Tool(28, "Bookmarks", "Open and manage saved websites") { dismissToolbox(); showSavedCollection("nex_bookmarks", "Bookmarks") },
             Tool(23, "Add to Reading List", "Save this page to read later") { dismissToolbox(); saveCurrentLinkToCollection("nex_reading_list", "Reading List") },
-            Tool(23, "Reading List", "Pages saved to read later") { dismissToolbox(); showSavedCollection("nex_reading_list", "Reading List") },
+            Tool(31, "Reading List", "Pages saved to read later") { dismissToolbox(); showSavedCollection("nex_reading_list", "Reading List") },
             Tool(6, "Find in Page", "Search text on the current website") { dismissToolbox(); showFindInPage() },
-            Tool(28, "Reader Mode", "Show a clean, readable page") { dismissToolbox(); toggleReaderMode() },
+            Tool(14, "Reader Mode", "Show a clean, readable page") { dismissToolbox(); toggleReaderMode() },
             Tool(16, "Translate Page", "Translate into English or Bangla") { dismissToolbox(); translateCurrentPage() },
             Tool(15, "Save Page Offline", "Keep a local copy for offline reading") { dismissToolbox(); savePageForOffline() },
-            Tool(15, "Offline Pages", "Open pages saved on this device") { dismissToolbox(); showOfflinePages() },
+            Tool(30, "Offline Pages", "Open pages saved on this device") { dismissToolbox(); showOfflinePages() },
             Tool(10, "Ad Blocker", "AdGuard DNS: " + onOff(adblock)) { adblock = !adblock; tabs[cur].reload(); dismissToolbox() },
-            Tool(11, "Incognito Mode", "Browse privately") { dismissToolbox(); newTab("home", true) },
+            Tool(5, "Incognito Mode", "Browse privately") { dismissToolbox(); newTab("home", true) },
             Tool(13, "Screenshot", "Capture visible screen or full webpage") { dismissToolbox(); showScreenshotOptions() },
             Tool(14, "Desktop Mode", "Desktop site: " + onOff(desktop)) { dismissToolbox(); toggleDesktop() },
             Tool(15, "Downloads", "Progress and saved files") { dismissToolbox(); showDownloadsPage() },
-            Tool(16, "Share Page", "Share current page") { dismissToolbox(); sharePage() },
-            Tool(14, "Print Page", "Print webpage or save it as PDF") { dismissToolbox(); printPage() },
-            Tool(6, "Search Engine", engines[engineIdx].first + " · choose provider") { dismissToolbox(); showSearchEngineSettings() },
-            Tool(5, "Background Audio", if (backgroundAudioEnabled) "Enabled · keep audio playing in background" else "Disabled · tap to enable") { toggleBackgroundAudio() },
+            Tool(17, "Share Page", "Share current page") { dismissToolbox(); sharePage() },
+            Tool(18, "Print Page", "Print webpage or save it as PDF") { dismissToolbox(); printPage() },
+            Tool(7, "Search Engine", engines[engineIdx].first + " · choose provider") { dismissToolbox(); showSearchEngineSettings() },
+            Tool(23, "Background Audio", if (backgroundAudioEnabled) "Enabled · keep audio playing in background" else "Disabled · tap to enable") { toggleBackgroundAudio() },
             Tool(26, "Install and create shortcut", "Add this website to your home screen") { dismissToolbox(); installAndCreateShortcut() },
-            Tool(23, "History", "Websites and searches") { dismissToolbox(); showHistory(false) },
+            Tool(29, "History", "Websites and searches") { dismissToolbox(); showHistory(false) },
             Tool(24, "Clear History", "Delete browsing data") { dismissToolbox(); showClearDialog() },
             Tool(25, "Website Permissions", "Manage saved website location access") { dismissToolbox(); showSitePermissionManager() },
-            Tool(25, "Password Manager", "Save and fill encrypted website logins") { dismissToolbox(); showPasswordManager() },
-            Tool(25, "Privacy & Security", "Browser protection and data controls") { dismissToolbox(); showPrivacySettings() },
-            Tool(25, "Help & Feedback", "Help, bug reports & suggestions") { dismissToolbox(); showHelp() },
-            Tool(38, "About Nexorium", "App information, legal & privacy") { showAboutNexorium() }
+            Tool(37, "Password Manager", "Save and fill encrypted website logins") { dismissToolbox(); showPasswordManager() },
+            Tool(11, "Privacy & Security", "Browser protection and data controls") { dismissToolbox(); showPrivacySettings() },
+            Tool(38, "Help & Feedback", "Help, bug reports & suggestions") { dismissToolbox(); showHelp() },
+            Tool(19, "About Nexorium", "App information, legal & privacy") { showAboutNexorium() }
         )
         toolboxCurrentPageKey = "Nexorium Browser"
         toolboxCurrentPage = { populateToolboxPage("Nexorium Browser", "Quick tools & settings", tools, false) }
@@ -5226,7 +5224,7 @@ window.vxFeedErr=function(){
             setColor(if (themeMode == "light") Color.rgb(241, 239, 247) else iconTint)
             cornerRadius = dp(12).toFloat()
         }
-        val ic = IconView(this, tool.kind); ic.tint = cAccent; ic.ratio = 0.58f; ic.isClickable = false
+        val ic = IconView(this, tool.kind); ic.tint = tool.tint ?: cAccent; ic.ratio = 0.58f; ic.isClickable = false
         iconBg.addView(ic, FrameLayout.LayoutParams(mp, mp))
         val texts = LinearLayout(this); texts.orientation = LinearLayout.VERTICAL
         texts.setPadding(dp(14), 0, 0, 0)
