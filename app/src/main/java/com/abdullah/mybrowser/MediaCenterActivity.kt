@@ -532,11 +532,13 @@ class MediaCenterActivity : Activity() {
             gravity = Gravity.CENTER
             setOnClickListener { showLibrary() }
         }, lp(dp(44), dp(48)))
-        top.addView(label("NOW PLAYING", 12, 0xCCFFFFFF.toInt(), true).apply { gravity = Gravity.CENTER }, lp(0, dp(48), 1f))
+        top.addView(label("NOW PLAYING", 12, accent, true).apply { gravity = Gravity.CENTER }, lp(0, dp(48), 1f))
         page.addView(top, lp(-1, dp(50)))
 
         val coverFrame = FrameLayout(this).apply {
-            background = rounded(0x22FFFFFF, 24)
+            background = rounded(0x22FFFFFF, 24).apply {
+                setStroke(dp(1), Color.argb(150, Color.red(accent), Color.green(accent), Color.blue(accent)))
+            }
             clipToOutline = true
             elevation = dp(8).toFloat()
         }
@@ -1642,7 +1644,14 @@ class MediaCenterActivity : Activity() {
             "next" -> "Next"
             else -> "More options"
         }
-        if (prominent) elevation = dp(2).toFloat()
+        if (prominent) {
+            elevation = dp(3).toFloat()
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(accent)
+                setStroke(dp(1), Color.argb(110, Color.red(accent), Color.green(accent), Color.blue(accent)))
+            }
+        }
         setOnClickListener {
             animate().cancel()
             scaleX = 0.88f
