@@ -55,6 +55,90 @@ private class RoundedLevelDrawable(private val color: Int, private val radius: F
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 }
 
+private class AudioControlIconView(
+    context: android.content.Context,
+    private val icon: String,
+    private val iconColor: Int,
+    private val iconSize: Float
+) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = iconColor
+        style = Paint.Style.FILL
+        strokeWidth = iconSize * 0.095f
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    var playing = true
+        set(value) { field = value; invalidate() }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val cx = width / 2f
+        val cy = height / 2f
+        val u = iconSize / 2f
+        when (icon) {
+            "repeat" -> {
+                paint.style = Paint.Style.STROKE
+                val p = Paint(paint)
+                p.strokeWidth = iconSize * 0.085f
+                val top = android.graphics.Path().apply {
+                    moveTo(cx - u * .78f, cy - u * .05f)
+                    cubicTo(cx - u * .88f, cy - u * .72f, cx - u * .30f, cy - u * .88f, cx + u * .45f, cy - u * .72f)
+                }
+                canvas.drawPath(top, p)
+                val bottom = android.graphics.Path().apply {
+                    moveTo(cx + u * .78f, cy + u * .05f)
+                    cubicTo(cx + u * .88f, cy + u * .72f, cx + u * .30f, cy + u * .88f, cx - u * .45f, cy + u * .72f)
+                }
+                canvas.drawPath(bottom, p)
+                paint.style = Paint.Style.FILL
+                canvas.drawPath(android.graphics.Path().apply {
+                    moveTo(cx + u * .34f, cy - u * .98f); lineTo(cx + u * .75f, cy - u * .62f); lineTo(cx + u * .23f, cy - u * .55f); close()
+                }, paint)
+                canvas.drawPath(android.graphics.Path().apply {
+                    moveTo(cx - u * .34f, cy + u * .98f); lineTo(cx - u * .75f, cy + u * .62f); lineTo(cx - u * .23f, cy + u * .55f); close()
+                }, paint)
+            }
+            "previous", "next" -> {
+                val left = icon == "previous"
+                val barX = if (left) cx - u * .88f else cx + u * .88f
+                canvas.drawRoundRect(barX - u * .075f, cy - u * .78f, barX + u * .075f, cy + u * .78f, u * .07f, u * .07f, paint)
+                val path = android.graphics.Path().apply {
+                    if (left) {
+                        moveTo(cx + u * .70f, cy - u * .98f)
+                        lineTo(cx - u * .66f, cy)
+                        lineTo(cx + u * .70f, cy + u * .98f)
+                    } else {
+                        moveTo(cx - u * .70f, cy - u * .98f)
+                        lineTo(cx + u * .66f, cy)
+                        lineTo(cx - u * .70f, cy + u * .98f)
+                    }
+                    close()
+                }
+                canvas.drawPath(path, paint)
+            }
+            "play" -> {
+                if (playing) {
+                    val w = u * .48f
+                    canvas.drawRoundRect(cx - u * .78f, cy - u, cx - u * .78f + w, cy + u, u * .13f, u * .13f, paint)
+                    canvas.drawRoundRect(cx + u * .30f, cy - u, cx + u * .30f + w, cy + u, u * .13f, u * .13f, paint)
+                } else {
+                    canvas.drawPath(android.graphics.Path().apply {
+                        moveTo(cx - u * .58f, cy - u)
+                        lineTo(cx + u * .88f, cy)
+                        lineTo(cx - u * .58f, cy + u)
+                        close()
+                    }, paint)
+                }
+            }
+            "more" -> {
+                val radius = u * .13f
+                for (offset in listOf(-u * .58f, 0f, u * .58f)) canvas.drawCircle(cx, cy + offset, radius, paint)
+            }
+        }
+    }
+}
+
 private data class LocalTrack(
     val uri: Uri,
     val title: String,
@@ -484,21 +568,22 @@ class MediaCenterActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, dp(22), 0, dp(8))
         }
-        val repeat = control("⟲", 25) { repeatOne = !repeatOne; toast(if (repeatOne) "Repeat one" else "Repeat off") }
-        val prev = control("⏮", 26) { playPrevious() }
-        val play = control("Ⅱ", 32, prominent = true) {
+        val repeat = audioControl("repeat", dp(25), mutedColor) { repeatOne = !repeatOne; toast(if (repeatOne) "Repeat one" else "Repeat off") }
+        val prev = audioControl("previous", dp(27), Color.WHITE) { playPrevious() }
+        val play = audioControl("play", dp(36), Color.WHITE, prominent = true) {
             val p = player
-            if (p?.isPlaying == true) { p.pause(); (it as TextView).text = "▶" }
-            else { p?.start(); (it as TextView).text = "Ⅱ" }
+            val icon = it as AudioControlIconView
+            if (p?.isPlaying == true) { p.pause(); icon.playing = false }
+            else { p?.start(); icon.playing = true }
         }
         play.tag = "nex_audio_play"
-        val next = control("⏭", 26) { playNext() }
-        val queue = control("☷", 25) { showQueue() }
+        val next = audioControl("next", dp(27), Color.WHITE) { playNext() }
+        val more = audioControl("more", dp(25), mutedColor) { showAudioOptions(it) }
         controls.addView(repeat, lp(0, dp(62), 1f))
         controls.addView(prev, lp(0, dp(62), 1f))
         controls.addView(play, lp(0, dp(70), 1.18f))
         controls.addView(next, lp(0, dp(62), 1f))
-        controls.addView(queue, lp(0, dp(62), 1f))
+        controls.addView(more, lp(0, dp(62), 1f))
         page.addView(controls, lp(-1, dp(88)))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
 
@@ -540,7 +625,7 @@ class MediaCenterActivity : Activity() {
                 progressAnchorPosition = 0
                 progressAnchorTime = SystemClock.elapsedRealtime()
                 it.start()
-                findViewWithTag<TextView>("nex_audio_play")?.text = "⏸"
+                findViewWithTag<AudioControlIconView>("nex_audio_play")?.playing = true
             }
             mp.setOnCompletionListener {
                 if (repeatOne) { it.seekTo(0); it.start() } else playNext()
@@ -657,7 +742,7 @@ class MediaCenterActivity : Activity() {
 
     private fun setSleepTimer(minutes: Int) {
         sleepTimer?.let { handler.removeCallbacks(it) }
-        val task = Runnable { player?.pause(); findViewWithTag<TextView>("nex_audio_play")?.text = "▶"; toast("Sleep timer finished") }
+        val task = Runnable { player?.pause(); findViewWithTag<AudioControlIconView>("nex_audio_play")?.playing = false; toast("Sleep timer finished") }
         sleepTimer = task
         handler.postDelayed(task, minutes * 60_000L)
         toast("Sleep timer set for " + minutes + " minutes")
@@ -775,6 +860,32 @@ class MediaCenterActivity : Activity() {
     private fun releaseVideoOnly() { /* VideoView releases its own playback when its view is removed. */ }
 
     private fun <T : View> findViewWithTag(tag: String): T? = root.findViewWithTag(tag) as? T
+
+    private fun audioControl(
+        icon: String,
+        size: Int,
+        color: Int,
+        prominent: Boolean = false,
+        click: (View) -> Unit
+    ): AudioControlIconView = AudioControlIconView(this, icon, color, size.toFloat()).apply {
+        contentDescription = when (icon) {
+            "repeat" -> "Repeat"
+            "previous" -> "Previous"
+            "play" -> "Play or pause"
+            "next" -> "Next"
+            else -> "More options"
+        }
+        if (prominent) elevation = dp(2).toFloat()
+        setOnClickListener {
+            animate().cancel()
+            scaleX = 0.88f
+            scaleY = 0.88f
+            animate().scaleX(1.08f).scaleY(1.08f).setDuration(150)
+                .setInterpolator(android.view.animation.OvershootInterpolator(1.5f))
+                .withEndAction { animate().scaleX(1f).scaleY(1f).setDuration(90).start() }.start()
+            click(this)
+        }
+    }
 
     private fun control(text: String, size: Int, prominent: Boolean = false, click: (View) -> Unit): TextView =
         label(text, size, if (prominent) accent else textColor, true).apply {
