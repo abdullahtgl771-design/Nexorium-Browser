@@ -533,10 +533,6 @@ class MediaCenterActivity : Activity() {
             setOnClickListener { showLibrary() }
         }, lp(dp(44), dp(48)))
         top.addView(label("NOW PLAYING", 12, 0xCCFFFFFF.toInt(), true).apply { gravity = Gravity.CENTER }, lp(0, dp(48), 1f))
-        top.addView(label("⋮", 25, Color.WHITE).apply {
-            gravity = Gravity.CENTER
-            setOnClickListener { showAudioOptions(this) }
-        }, lp(dp(40), dp(48)))
         page.addView(top, lp(-1, dp(50)))
 
         val coverFrame = FrameLayout(this).apply {
@@ -777,6 +773,7 @@ class MediaCenterActivity : Activity() {
             gravity = Gravity.CENTER
             contentDescription = "More video options"
         }
+        more.tag = "nex_video_menu_anchor"
         top.addView(more, lp(dp(42), dp(48)))
         more.setOnClickListener { showVideoOptions(video) }
         page.addView(top, FrameLayout.LayoutParams(-1, dp(54), Gravity.TOP))
@@ -1158,70 +1155,38 @@ class MediaCenterActivity : Activity() {
     }
 
     private fun showVideoOptions(video: ScalableVideoView) {
-        val dialog = Dialog(this)
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(14))
-            background = rounded(surfaceColor, 20)
+        val panel = createMediaMenuPanel("Video options", "Playback and display")
+        val closeMenu = showAnimatedMediaMenu(findViewById<View>(android.R.id.content).let { rootView ->
+            (rootView as? ViewGroup)?.findViewWithTag<View>("nex_video_menu_anchor") ?: rootView
+        }, panel, 264, false)
+        fun option(title: String, subtitle: String, action: () -> Unit) {
+            panel.addView(mediaMenuOption(title, subtitle) { closeMenu(action) }, lp(-1, dp(54)).apply { topMargin = dp(6) })
         }
-        panel.addView(label("Video settings", 19, textColor, true), lp(-1, dp(34)))
-        panel.addView(label("Playback and display", 12, mutedColor), lp(-1, dp(24)))
-        val speeds = listOf(1f, 1.5f, 2f, 2.5f, 3f)
-        panel.addView(label("Playback speed", 13, mutedColor, true), lp(-1, dp(30)).apply { topMargin = dp(8) })
         val speedRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        speeds.forEach { speed ->
+        speedsForVideo().forEach { speed ->
             val selected = speed == videoPlaybackSpeed
             val chip = TextView(this).apply {
                 text = speed.toString() + "×"
-                textSize = 13f
+                textSize = 12f
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 setTextColor(if (selected) Color.WHITE else textColor)
                 gravity = Gravity.CENTER
-                background = rounded(if (selected) accent else if (light) 0xFFF0F0F4.toInt() else if (themeMode == "oled") 0xFF191919.toInt() else 0xFF302842.toInt(), 12)
+                background = rounded(if (selected) accent else mediaMenuRowColor(), 10)
                 setOnClickListener {
-                    videoPlaybackSpeed = speed
-                    if (Build.VERSION.SDK_INT >= 23) {
-                        try { activeVideoPlayer?.playbackParams = (activeVideoPlayer?.playbackParams ?: android.media.PlaybackParams()).setSpeed(speed) } catch (_: Exception) {}
+                    closeMenu {
+                        videoPlaybackSpeed = speed
+                        if (Build.VERSION.SDK_INT >= 23) {
+                            try { activeVideoPlayer?.playbackParams = (activeVideoPlayer?.playbackParams ?: android.media.PlaybackParams()).setSpeed(speed) } catch (_: Exception) {}
+                        }
                     }
-                    dialog.dismiss()
                 }
             }
-            speedRow.addView(chip, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) })
+            speedRow.addView(chip, LinearLayout.LayoutParams(0, dp(38), 1f).apply { marginEnd = dp(5) })
         }
-        panel.addView(speedRow, lp(-1, dp(42)))
-        val timer = TextView(this).apply {
-            text = "Sleep timer"
-            textSize = 14f
-            setTextColor(textColor)
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), 0, dp(12), 0)
-            background = rounded(if (light) 0xFFF0F0F4.toInt() else if (themeMode == "oled") 0xFF191919.toInt() else 0xFF302842.toInt(), 12)
-            setOnClickListener { dialog.dismiss(); showVideoSleepTimer(video) }
-        }
-        panel.addView(timer, lp(-1, dp(46)).apply { topMargin = dp(12) })
-        val scale = TextView(this).apply {
-            text = "Screen fit"
-            textSize = 14f
-            setTextColor(textColor)
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), 0, dp(12), 0)
-            background = rounded(if (light) 0xFFF0F0F4.toInt() else if (themeMode == "oled") 0xFF191919.toInt() else 0xFF302842.toInt(), 12)
-            setOnClickListener { dialog.dismiss(); showVideoScaleOptions(video) }
-        }
-        panel.addView(scale, lp(-1, dp(46)).apply { topMargin = dp(7) })
-        val close = TextView(this).apply {
-            text = "Close"
-            textSize = 14f
-            setTextColor(accent)
-            gravity = Gravity.CENTER
-            setOnClickListener { dialog.dismiss() }
-        }
-        panel.addView(close, lp(-1, dp(42)).apply { topMargin = dp(4) })
-        dialog.setContentView(panel)
-        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-        dialog.show()
-        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-        dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels - dp(48), dp(380)), ViewGroup.LayoutParams.WRAP_CONTENT)
+        panel.addView(label("PLAYBACK SPEED", 10, mutedColor, true), lp(-1, dp(22)).apply { topMargin = dp(8) })
+        panel.addView(speedRow, lp(-1, dp(40)))
+        option("Sleep timer", "Set a playback stop time") { showVideoSleepTimer(video) }
+        option("Screen fit", "Fit, crop or stretch video") { showVideoScaleOptions(video) }
     }
 
     private fun showVideoSpeedOptions(anchor: View) {
@@ -1370,19 +1335,129 @@ class MediaCenterActivity : Activity() {
 
     private fun ColorDrawableCompat(color: Int) = android.graphics.drawable.ColorDrawable(color)
     private fun showAudioOptions(anchor: View) {
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), dp(8), dp(8), dp(8)); background = rounded(surfaceColor, 12) }
-        val popup = PopupWindow(panel, dp(220), ViewGroup.LayoutParams.WRAP_CONTENT, true).apply { isOutsideTouchable = true; elevation = 0f; setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)) }
-        fun option(title: String, action: () -> Unit) {
-            panel.addView(TextView(this).apply { text = title; textSize = 14f; setTextColor(textColor); gravity = Gravity.CENTER_VERTICAL; setPadding(dp(14), 0, dp(12), 0); setOnClickListener { popup.dismiss(); action() } }, lp(-1, dp(46)))
+        val panel = createMediaMenuPanel("Music options", "Playback and track")
+        val closeMenu = showAnimatedMediaMenu(anchor, panel, 252, true)
+        fun option(title: String, subtitle: String, action: () -> Unit) {
+            panel.addView(mediaMenuOption(title, subtitle) { closeMenu(action) }, lp(-1, dp(54)).apply { topMargin = dp(6) })
         }
-        option("Audio Channel") { showAudioChannelOptions() }
-        option("Timer") { showSleepTimerOptions() }
-        option("Speed") { showSpeedOptions() }
-        option("Share") { shareCurrentTrack() }
-        option("Info") { showTrackInfo() }
-        option("Delete") { confirmDeleteCurrentTrack() }
-        popup.showAsDropDown(anchor, -dp(168), -dp(300), Gravity.END)
+        option("Audio channel", "Stereo and individual channels") { showAudioChannelOptions() }
+        option("Sleep timer", "Stop playback automatically") { showSleepTimerOptions() }
+        option("Playback speed", "Adjust music speed") { showSpeedOptions() }
+        option("Share track", "Share this audio file") { shareCurrentTrack() }
+        option("Track information", "View file details") { showTrackInfo() }
+        option("Delete track", "Remove this audio file") { confirmDeleteCurrentTrack() }
     }
+
+    private var mediaMenuDismiss: ((() -> Unit) -> Unit)? = null
+
+    private fun mediaMenuRowColor(): Int = when (themeMode) {
+        "light" -> Color.rgb(239, 238, 245)
+        "oled" -> Color.rgb(25, 25, 29)
+        else -> Color.rgb(48, 40, 66)
+    }
+
+    private fun createMediaMenuPanel(title: String, subtitle: String): LinearLayout {
+        val base = when (themeMode) {
+            "light" -> intArrayOf(Color.rgb(250, 249, 253), Color.rgb(235, 233, 243))
+            "oled" -> intArrayOf(Color.rgb(25, 25, 29), Color.rgb(8, 8, 10))
+            else -> intArrayOf(Color.rgb(48, 41, 66), Color.rgb(25, 22, 36))
+        }
+        val bg = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, base).apply {
+            cornerRadius = dp(22).toFloat()
+            setStroke(dp(1), if (themeMode == "light") 0x553B3548 else 0x44FFFFFF)
+        }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = bg
+            elevation = dp(18).toFloat()
+            addView(LinearLayout(this@MediaCenterActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(label(title, 17, textColor, true), lp(-1, dp(25)))
+                addView(label(subtitle, 11, mutedColor), lp(-1, dp(20)))
+            }, lp(-1, dp(46)))
+            addView(View(this@MediaCenterActivity).apply {
+                background = rounded(accent, 2)
+            }, lp(dp(34), dp(3)).apply { topMargin = dp(4); bottomMargin = dp(3) })
+        }
+    }
+
+    private fun mediaMenuOption(title: String, subtitle: String, action: () -> Unit): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), 0, dp(10), 0)
+            background = rounded(mediaMenuRowColor(), 12)
+            isClickable = true
+            isFocusable = true
+        }
+        row.addView(View(this).apply { background = rounded(accent, 3) }, lp(dp(3), dp(28)))
+        val labels = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(10), 0, 0, 0)
+            addView(label(title, 13, textColor, true), lp(-1, dp(20)))
+            addView(label(subtitle, 10, mutedColor), lp(-1, dp(16)))
+        }
+        row.addView(labels, lp(0, -2, 1f))
+        row.addView(label("›", 22, accent, true).apply { gravity = Gravity.CENTER }, lp(dp(20), dp(36)))
+        row.setOnClickListener { action() }
+        return row
+    }
+
+    private fun showAnimatedMediaMenu(anchor: View, panel: View, widthDp: Int, placeAbove: Boolean): ( () -> Unit ) -> Unit {
+        mediaMenuDismiss?.invoke({})
+        val overlay = FrameLayout(this).apply { setBackgroundColor(Color.TRANSPARENT); isClickable = true }
+        overlay.setOnClickListener { mediaMenuDismiss?.invoke({}) }
+        val measuredWidth = dp(widthDp)
+        panel.measure(
+            View.MeasureSpec.makeMeasureSpec(measuredWidth, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val measuredHeight = panel.measuredHeight
+        val anchorPos = IntArray(2)
+        val rootPos = IntArray(2)
+        anchor.getLocationOnScreen(anchorPos)
+        root.getLocationOnScreen(rootPos)
+        val x = (anchorPos[0] - rootPos[0] + anchor.width - measuredWidth).coerceIn(dp(8), (root.width - measuredWidth - dp(8)).coerceAtLeast(dp(8)))
+        val y = if (placeAbove) {
+            (anchorPos[1] - rootPos[1] - measuredHeight - dp(8)).coerceAtLeast(dp(8))
+        } else {
+            (anchorPos[1] - rootPos[1] + anchor.height + dp(6)).coerceAtMost((root.height - measuredHeight - dp(8)).coerceAtLeast(dp(8)))
+        }
+        overlay.addView(panel, FrameLayout.LayoutParams(measuredWidth, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            leftMargin = x
+            topMargin = y
+        })
+        root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
+        panel.pivotX = (anchorPos[0] - rootPos[0] + anchor.width / 2f - x).coerceIn(0f, measuredWidth.toFloat())
+        panel.pivotY = (anchorPos[1] - rootPos[1] + anchor.height / 2f - y).coerceIn(0f, measuredHeight.toFloat())
+        panel.alpha = 0.28f
+        panel.scaleX = 0.14f
+        panel.scaleY = 0.14f
+        val dismiss: ((() -> Unit) -> Unit) = { after ->
+            panel.animate().cancel()
+            panel.animate()
+                .scaleX(0.14f).scaleY(0.14f).alpha(0f)
+                .translationX(dp(2).toFloat()).translationY(dp(2).toFloat())
+                .setDuration(260L)
+                .setInterpolator(android.view.animation.AccelerateInterpolator(1.45f))
+                .withEndAction {
+                    if (mediaMenuDismiss === dismiss) mediaMenuDismiss = null
+                    root.removeView(overlay)
+                    after()
+                }.start()
+        }
+        mediaMenuDismiss = dismiss
+        panel.animate()
+            .scaleX(1f).scaleY(1f).alpha(1f)
+            .translationX(0f).translationY(0f)
+            .setDuration(360L)
+            .setInterpolator(android.view.animation.DecelerateInterpolator(1.65f))
+            .start()
+        return { after -> dismiss(after) }
+    }
+
+    private fun speedsForVideo() = listOf(1f, 1.5f, 2f, 2.5f, 3f)
 
     private fun showFlatChoiceDialog(title: String, choices: List<Pair<String, () -> Unit>>) {
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(18), dp(16), dp(18), dp(12)); background = rounded(surfaceColor, 12) }
