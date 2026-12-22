@@ -240,6 +240,7 @@ class MediaCenterActivity : Activity() {
     private var pendingVideoWasPlaying = true
     private var videoScaleMode = ScalableVideoView.ScaleMode.FIT
     private var videoPlaybackSpeed = 1f
+    private var activeVideoPlayer: MediaPlayer? = null
     private lateinit var root: FrameLayout
     private val themeMode get() = prefs.getString("theme", "oled") ?: "oled"
     private val light get() = themeMode == "light"
@@ -1075,6 +1076,7 @@ class MediaCenterActivity : Activity() {
         video.setVideoURI(item.uri)
         video.setOnPreparedListener { mp ->
             preparedPlayer = mp
+            activeVideoPlayer = mp
             video.setSourceSize(mp.videoWidth, mp.videoHeight)
             seek.durationMs = mp.duration.coerceAtLeast(1)
             total.text = time(mp.duration.toLong())
@@ -1128,11 +1130,8 @@ class MediaCenterActivity : Activity() {
         showFlatChoiceDialog("Playback speed", choices.map { speed ->
             (if (speed == videoPlaybackSpeed) "✓  " else "") + speed.toString() + "×" to {
                 videoPlaybackSpeed = speed
-                val current = root.findViewWithTag<ScalableVideoView>("nex_video_view")
                 if (Build.VERSION.SDK_INT >= 23) {
-                    try { current?.let { view -> view.setOnPreparedListener { mp ->
-                        try { mp.playbackParams = mp.playbackParams.setSpeed(videoPlaybackSpeed) } catch (_: Exception) {}
-                    } } } catch (_: Exception) {}
+                    try { activeVideoPlayer?.playbackParams = (activeVideoPlayer?.playbackParams ?: android.media.PlaybackParams()).setSpeed(videoPlaybackSpeed) } catch (_: Exception) {}
                 }
                 (anchor as? TextView)?.text = speed.toString() + "×"
             }
