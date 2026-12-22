@@ -880,7 +880,6 @@ class MediaCenterActivity : Activity() {
             lockTool.contentDescription = if (value) "Unlock video controls" else "Lock video controls"
             if (value) toast("Video locked · tap the lock icon to unlock")
         }
-        lockTool.setOnClickListener { setLocked(!videoControlsLocked) }
         setLocked(videoControlsLocked)
         tool(R.drawable.ic_video_rotate, "Rotate screen") {
             val current = resources.configuration.orientation
@@ -1021,6 +1020,23 @@ class MediaCenterActivity : Activity() {
             handler.removeCallbacks(hideControls)
             if (visible && !videoControlsLocked) scheduleControlsAutoHide()
         }
+        lockTool.setOnClickListener {
+            setLocked(!videoControlsLocked)
+            if (!videoControlsLocked) scheduleControlsAutoHide()
+            else handler.removeCallbacks(hideControls)
+        }
+        fun attachAutoHideTouchReset(view: View) {
+            view.setOnTouchListener { _, event ->
+                if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) scheduleControlsAutoHide()
+                false
+            }
+            if (view is ViewGroup) {
+                for (index in 0 until view.childCount) attachAutoHideTouchReset(view.getChildAt(index))
+            }
+        }
+        attachAutoHideTouchReset(top)
+        attachAutoHideTouchReset(center)
+        attachAutoHideTouchReset(bottom)
         val detector = android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: android.view.MotionEvent): Boolean {
                 scheduleControlsAutoHide()
