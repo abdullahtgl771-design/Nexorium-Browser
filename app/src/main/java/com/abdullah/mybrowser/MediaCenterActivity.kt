@@ -621,6 +621,8 @@ class MediaCenterActivity : Activity() {
             }
             thumbOffset = 0
             splitTrack = false
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x66FFFFFF)
             minimumHeight = dp(6)
             maxHeight = dp(6)
             setPadding(0, 0, 0, 0)
@@ -734,7 +736,8 @@ class MediaCenterActivity : Activity() {
         val video = ScalableVideoView(this).apply {
             tag = "nex_video_view"
             scaleMode = videoScaleMode
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(Color.TRANSPARENT)
+            holder.setKeepScreenOn(true)
         }
         page.addView(video, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
          
@@ -784,11 +787,6 @@ class MediaCenterActivity : Activity() {
         }
         fun centerControl(iconResource: Int, action: () -> Unit, width: Int, forward: Boolean) {
             val holder = FrameLayout(this)
-            val icon = ImageView(this).apply {
-                setImageResource(iconResource)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-            }
-            holder.addView(icon, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
             val ten = TextView(this).apply {
                 text = if (forward) "+10" else "−10"
                 textSize = 12f
@@ -796,8 +794,9 @@ class MediaCenterActivity : Activity() {
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 gravity = Gravity.CENTER
                 background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x99000000.toInt()) }
+                contentDescription = if (forward) "Forward 10 seconds" else "Rewind 10 seconds"
             }
-            holder.addView(ten, FrameLayout.LayoutParams(dp(46), dp(46), Gravity.CENTER))
+            holder.addView(ten, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER))
             center.addView(holder, lp(dp(width), dp(66)))
             holder.setOnClickListener { action() }
         }
@@ -876,8 +875,8 @@ class MediaCenterActivity : Activity() {
             for (index in 1 until bottom.childCount) {
                 bottom.getChildAt(index).visibility = if (value) View.GONE else View.VISIBLE
             }
-            lockIcon.setImageResource(R.drawable.ic_video_lock)
-            lockIcon.rotation = if (value) 180f else 0f
+            lockIcon.setImageResource(if (value) R.drawable.ic_video_unlock else R.drawable.ic_video_lock)
+            lockIcon.rotation = 0f
             lockTool.contentDescription = if (value) "Unlock video controls" else "Lock video controls"
             if (value) toast("Video locked · tap the lock icon to unlock")
         }
@@ -956,22 +955,21 @@ class MediaCenterActivity : Activity() {
         page.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
 
-        val gestureHud = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            background = rounded(0xCC080808.toInt(), 18)
-            setPadding(dp(16), dp(10), dp(16), dp(10))
+        val gestureHud = FrameLayout(this).apply {
+            background = rounded(0xD9101010.toInt(), 14)
             visibility = View.GONE
+            elevation = dp(8).toFloat()
         }
         val gestureHudTitle = label("", 13, Color.WHITE, true).apply { gravity = Gravity.CENTER }
         val gestureHudTrack = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 1000
             progressTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
             progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x66888888)
+            rotation = 0f
         }
-        gestureHud.addView(gestureHudTitle, lp(dp(116), dp(22)))
-        gestureHud.addView(gestureHudTrack, lp(dp(116), dp(5)).apply { topMargin = dp(5) })
-        page.addView(gestureHud, FrameLayout.LayoutParams(dp(148), dp(62), Gravity.CENTER))
+        gestureHud.addView(gestureHudTitle, FrameLayout.LayoutParams(dp(78), dp(30), Gravity.CENTER))
+        gestureHud.addView(gestureHudTrack, FrameLayout.LayoutParams(dp(58), dp(7), Gravity.CENTER))
+        page.addView(gestureHud, FrameLayout.LayoutParams(dp(88), dp(38), Gravity.CENTER))
         var controlsVisible = true
         var longPressActive = false
         var gestureSide = 0
@@ -982,33 +980,52 @@ class MediaCenterActivity : Activity() {
         val hideHud = Runnable { gestureHud.visibility = View.GONE }
         fun showHud(message: String) {
             gestureHudTitle.text = message
+            gestureHudTitle.visibility = View.VISIBLE
             gestureHudTrack.visibility = View.GONE
             gestureHud.visibility = View.VISIBLE
             gestureHud.layoutParams = (gestureHud.layoutParams as FrameLayout.LayoutParams).apply { gravity = Gravity.CENTER }
             handler.removeCallbacks(hideHud)
             handler.postDelayed(hideHud, 850)
         }
-        fun showLevelHud(title: String, value: Float, leftSide: Boolean) {
-            gestureHudTitle.text = title
-            gestureHudTrack.visibility = View.VISIBLE
+        fun showLevelHud(value: Float, leftSide: Boolean) {
+            gestureHudTitle.visibility = View.GONE
             gestureHudTrack.progress = (value.coerceIn(0f, 1f) * 1000).toInt()
             gestureHud.visibility = View.VISIBLE
             gestureHud.layoutParams = (gestureHud.layoutParams as FrameLayout.LayoutParams).apply {
                 gravity = if (leftSide) Gravity.CENTER_VERTICAL or Gravity.START else Gravity.CENTER_VERTICAL or Gravity.END
                 leftMargin = if (leftSide) dp(14) else 0
                 rightMargin = if (leftSide) 0 else dp(14)
+                topMargin = 0
+                bottomMargin = 0
             }
             handler.removeCallbacks(hideHud)
             handler.postDelayed(hideHud, 850)
+        }
+        val hideControls = Runnable {
+            if (!videoControlsLocked) {
+                controlsVisible = false
+                top.visibility = View.GONE
+                bottom.visibility = View.GONE
+                center.visibility = View.GONE
+            }
+        }
+        fun scheduleControlsAutoHide() {
+            handler.removeCallbacks(hideControls)
+            if (controlsVisible && !videoControlsLocked) handler.postDelayed(hideControls, 5_000)
         }
         fun setControlsVisible(visible: Boolean) {
             controlsVisible = visible
             top.visibility = if (visible) View.VISIBLE else View.GONE
             bottom.visibility = if (visible) View.VISIBLE else View.GONE
             center.visibility = if (visible) View.VISIBLE else View.GONE
+            handler.removeCallbacks(hideControls)
+            if (visible && !videoControlsLocked) scheduleControlsAutoHide()
         }
         val detector = android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
-            override fun onDown(e: android.view.MotionEvent): Boolean = true
+            override fun onDown(e: android.view.MotionEvent): Boolean {
+                scheduleControlsAutoHide()
+                return true
+            }
             override fun onSingleTapConfirmed(e: android.view.MotionEvent): Boolean {
                 if (!videoControlsLocked) setControlsVisible(!controlsVisible)
                 return true
@@ -1040,11 +1057,11 @@ class MediaCenterActivity : Activity() {
                 if (e1 == null || kotlin.math.abs(distanceY) < kotlin.math.abs(distanceX)) return false
                 if (gestureSide == 0) gestureSide = if (e1.x < page.width / 2f) 1 else 2
                 if (gestureSide == 1) {
-                    // Left side: swipe up dims, swipe down brightens.
-                    val delta = -distanceY / page.height.toFloat() * 1.6f
+                    // Left side: swipe up brightens, swipe down dims.
+                    val delta = distanceY / page.height.toFloat() * 1.6f
                     brightness = (brightness + delta).coerceIn(0.02f, 1f)
                     window.attributes = window.attributes.apply { screenBrightness = brightness }
-                    showLevelHud("Brightness", brightness, true)
+                    showLevelHud(brightness, true)
                 } else {
                     // Right side: retain fractional movement so short swipes are not rounded to zero.
                     volumeRemainder += distanceY / page.height.toFloat() * maxVolume * 2.2f
@@ -1054,17 +1071,17 @@ class MediaCenterActivity : Activity() {
                         val current = audioManager.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
                         val volume = (current + steps).coerceIn(0, maxVolume)
                         audioManager.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, volume, 0)
-                        showLevelHud("Volume", volume.toFloat() / maxVolume, false)
+                        showLevelHud(volume.toFloat() / maxVolume, false)
                     }
                 }
                 return true
             }
         })
-        video.setOnTouchListener { _, event ->
+        fun handleVideoTouch(event: android.view.MotionEvent): Boolean {
             if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
                 gestureSide = 0
                 detector.onTouchEvent(event)
-                return@setOnTouchListener true
+                return true
             }
             detector.onTouchEvent(event)
             if (event.actionMasked == android.view.MotionEvent.ACTION_UP || event.actionMasked == android.view.MotionEvent.ACTION_CANCEL) {
@@ -1074,11 +1091,13 @@ class MediaCenterActivity : Activity() {
                     showHud("1.0×")
                 }
                 gestureSide = 0
+                scheduleControlsAutoHide()
             }
-            true
+            return true
         }
+        video.setOnTouchListener { _, event -> handleVideoTouch(event) }
+        page.setOnTouchListener { _, event -> handleVideoTouch(event) }
 
-        video.setVideoURI(item.uri)
         video.setOnPreparedListener { mp ->
             preparedPlayer = mp
             activeVideoPlayer = mp
@@ -1113,10 +1132,13 @@ class MediaCenterActivity : Activity() {
         }
         seek.onSeek = { target -> video.seekTo(target) }
         video.setOnCompletionListener { playPause.setImageResource(R.drawable.ic_video_play) }
-        video.setOnErrorListener { _, _, _ ->
+        video.setOnErrorListener { _, what, extra ->
+            android.util.Log.e("NexoriumVideo", "Video playback error what=" + what + " extra=" + extra + " uri=" + item.uri)
             toast("Can not play this video")
             true
         }
+        video.setVideoURI(item.uri)
+        scheduleControlsAutoHide()
     }
 
     private fun showVideoOptions(video: ScalableVideoView) {
