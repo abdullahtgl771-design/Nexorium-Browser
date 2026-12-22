@@ -895,31 +895,25 @@ class MediaCenterActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
         }
         fun tool(iconResource: Int, description: String, action: () -> Unit) {
-            val holder = FrameLayout(this)
-            if (portrait) {
-                val circle = View(this).apply {
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(0xAA191919.toInt())
-                    }
+            val holder = FrameLayout(this).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(0xAA191919.toInt())
                 }
-                holder.addView(circle, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER))
             }
             val icon = ImageView(this).apply {
                 setImageResource(iconResource)
                 scaleType = ImageView.ScaleType.FIT_CENTER
             }
             holder.addView(icon, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
-            toolbar.addView(holder, LinearLayout.LayoutParams(dp(46), dp(if (portrait) 48 else 42)))
+            toolbar.addView(holder, LinearLayout.LayoutParams(dp(48), dp(48)))
             holder.contentDescription = description
             holder.setOnClickListener { action() }
         }
         val lockTool = FrameLayout(this).apply {
-            if (portrait) {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(0xAA191919.toInt())
-                }
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0xAA191919.toInt())
             }
         }
         val lockIcon = ImageView(this).apply {
@@ -927,7 +921,7 @@ class MediaCenterActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
         lockTool.addView(lockIcon, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
-        toolbar.addView(lockTool, LinearLayout.LayoutParams(dp(46), dp(if (portrait) 48 else 42)))
+        toolbar.addView(lockTool, LinearLayout.LayoutParams(dp(48), dp(48)))
         lockTool.contentDescription = "Lock video controls"
         fun setLocked(value: Boolean) {
             videoControlsLocked = value
