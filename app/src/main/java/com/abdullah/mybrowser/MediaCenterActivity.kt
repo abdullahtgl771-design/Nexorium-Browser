@@ -17,6 +17,7 @@ import android.graphics.RectF
 import android.graphics.ColorFilter
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.ClipDrawable
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.graphics.Typeface
