@@ -1028,23 +1028,25 @@ class MediaCenterActivity : Activity() {
         page.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
 
-        val gestureHud = FrameLayout(this).apply {
-            background = rounded(0xD9101010.toInt(), 14)
+        val gestureHud = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(20), dp(12), dp(20), dp(12))
+            background = rounded(0xD92B2732.toInt(), 22)
             visibility = View.GONE
             elevation = dp(8).toFloat()
         }
-        val gestureHudTitle = label("", 13, Color.WHITE, true).apply { gravity = Gravity.CENTER }
+        val gestureHudTitle = label("", 15, Color.WHITE, true).apply { gravity = Gravity.CENTER }
         val gestureHudTrack = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 1000
             progressTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
             progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x66888888)
-            rotation = 0f
-            minimumHeight = dp(8)
-            maxHeight = dp(8)
+            minimumHeight = dp(6)
+            maxHeight = dp(6)
         }
-        gestureHud.addView(gestureHudTitle, FrameLayout.LayoutParams(dp(90), dp(30), Gravity.CENTER))
-        gestureHud.addView(gestureHudTrack, FrameLayout.LayoutParams(dp(72), dp(8), Gravity.CENTER))
-        page.addView(gestureHud, FrameLayout.LayoutParams(dp(100), dp(44), Gravity.CENTER))
+        gestureHud.addView(gestureHudTitle, lp(dp(176), dp(30)))
+        gestureHud.addView(gestureHudTrack, lp(dp(176), dp(6)).apply { topMargin = dp(8) })
+        page.addView(gestureHud, FrameLayout.LayoutParams(dp(220), dp(78), Gravity.CENTER))
         var controlsVisible = true
         var longPressActive = false
         var gestureSide = 0
@@ -1063,8 +1065,12 @@ class MediaCenterActivity : Activity() {
             handler.postDelayed(hideHud, 850)
         }
         fun showLevelHud(value: Float, leftSide: Boolean) {
-            gestureHudTitle.visibility = View.GONE
-            gestureHudTrack.progress = (value.coerceIn(0f, 1f) * 1000).toInt()
+            gestureHudTitle.text = (if (leftSide) "Brightness " else "Volume ") + (value.coerceIn(0f, 1f) * 100).toInt() + "%"
+            gestureHudTitle.visibility = View.VISIBLE
+            gestureHudTrack.visibility = View.VISIBLE
+            val target = (value.coerceIn(0f, 1f) * 1000).toInt()
+            if (android.os.Build.VERSION.SDK_INT >= 24) gestureHudTrack.setProgress(target, true)
+            else gestureHudTrack.progress = target
             gestureHud.visibility = View.VISIBLE
             gestureHud.layoutParams = (gestureHud.layoutParams as FrameLayout.LayoutParams).apply {
                 gravity = if (leftSide) Gravity.CENTER_VERTICAL or Gravity.START else Gravity.CENTER_VERTICAL or Gravity.END
