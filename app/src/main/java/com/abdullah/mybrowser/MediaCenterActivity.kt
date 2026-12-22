@@ -140,6 +140,37 @@ private class AudioControlIconView(
     }
 }
 
+private class ScalableVideoView(context: android.content.Context) : VideoView(context) {
+    enum class ScaleMode { FIT, CROP, STRETCH }
+    var scaleMode = ScaleMode.FIT
+        set(value) { field = value; requestLayout() }
+    private var sourceWidth = 0
+    private var sourceHeight = 0
+    fun setSourceSize(width: Int, height: Int) {
+        sourceWidth = width
+        sourceHeight = height
+        requestLayout()
+    }
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val parentWidth = MeasureSpec.getSize(widthMeasureSpec)
+        val parentHeight = MeasureSpec.getSize(heightMeasureSpec)
+        if (parentWidth <= 0 || parentHeight <= 0 || sourceWidth <= 0 || sourceHeight <= 0) {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            return
+        }
+        val ratio = when (scaleMode) {
+            ScaleMode.STRETCH -> 0f
+            ScaleMode.FIT -> minOf(parentWidth.toFloat() / sourceWidth, parentHeight.toFloat() / sourceHeight)
+            ScaleMode.CROP -> maxOf(parentWidth.toFloat() / sourceWidth, parentHeight.toFloat() / sourceHeight)
+        }
+        if (scaleMode == ScaleMode.STRETCH) {
+            setMeasuredDimension(parentWidth, parentHeight)
+        } else {
+            setMeasuredDimension((sourceWidth * ratio).toInt(), (sourceHeight * ratio).toInt())
+        }
+    }
+}
+
 private class VideoProgressView(context: android.content.Context) : View(context) {
     private val density = resources.displayMetrics.density
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66808080; style = Paint.Style.FILL }
@@ -206,6 +237,10 @@ class MediaCenterActivity : Activity() {
     private var currentArt: Bitmap? = null
     private var seekByUser = false
     private var showingPlayer = false
+    private var videoControlsLocked = false
+    private var pendingVideoPosition = 0
+    private var pendingVideoWasPlaying = true
+    private var videoScaleMode = ScalableVideoView.ScaleMode.FIT
     private lateinit var root: FrameLayout
     private val themeMode get() = prefs.getString("theme", "oled") ?: "oled"
     private val light get() = themeMode == "light"
@@ -352,6 +387,8 @@ class MediaCenterActivity : Activity() {
 
     private fun showLibrary() {
         showingPlayer = false
+        videoControlsLocked = false
+        setVideoImmersive(false)
         videoProgressTask?.let { handler.removeCallbacks(it) }
         videoProgressTask = null
         releaseVideoOnly()
@@ -464,8 +501,10 @@ class MediaCenterActivity : Activity() {
     }
 
     private fun showAudio(index: Int) {
-        if (index !in tracks.indices || tracks[index].isVideo) return
+        if (index !in tracks.indices) return
         showingPlayer = true
+        videoControlsLocked = false
+        setVideoImmersive(false)
         videoProgressTask?.let { handler.removeCallbacks(it) }
         videoProgressTask = null
         currentIndex = index
@@ -686,12 +725,17 @@ class MediaCenterActivity : Activity() {
         videoProgressTask = null
         root.removeAllViews()
         root.setBackgroundColor(Color.BLACK)
+        setVideoImmersive(true)
         window.statusBarColor = Color.BLACK
         window.navigationBarColor = Color.BLACK
 
         val portrait = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
         val page = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
-        val video = VideoView(this)
+        val video = ScalableVideoView(this).apply {
+            tag = "nex_video_view"
+            scaleMode = videoScaleMode
+            setBackgroundColor(Color.BLACK)
+        }
         page.addView(video, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
         val gestureLayer = View(this).apply { setBackgroundColor(Color.TRANSPARENT) }
         page.addView(gestureLayer, FrameLayout.LayoutParams(-1, -1))
@@ -733,25 +777,31 @@ class MediaCenterActivity : Activity() {
             gravity = Gravity.CENTER
             orientation = LinearLayout.HORIZONTAL
         }
-        fun centerControl(iconResource: Int, action: () -> Unit, width: Int) {
+        fun centerControl(iconResource: Int, action: () -> Unit, width: Int, forward: Boolean) {
             val holder = FrameLayout(this)
             val icon = ImageView(this).apply {
                 setImageResource(iconResource)
                 scaleType = ImageView.ScaleType.FIT_CENTER
             }
-            holder.addView(icon, FrameLayout.LayoutParams(dp(38), dp(38), Gravity.CENTER))
+            holder.addView(icon, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
             val ten = TextView(this).apply {
                 text = "10"
-                textSize = 10f
+                textSize = 9f
                 setTextColor(Color.WHITE)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 gravity = Gravity.CENTER
+                background = rounded(0x99000000.toInt(), 8)
             }
-            holder.addView(ten, FrameLayout.LayoutParams(dp(18), dp(14), Gravity.CENTER))
+            val badgeGravity = if (forward) Gravity.END or Gravity.BOTTOM else Gravity.START or Gravity.BOTTOM
+            holder.addView(ten, FrameLayout.LayoutParams(dp(18), dp(14), badgeGravity).apply {
+                rightMargin = if (forward) dp(1) else 0
+                leftMargin = if (forward) 0 else dp(1)
+                bottomMargin = dp(1)
+            })
             center.addView(holder, lp(dp(width), dp(66)))
             holder.setOnClickListener { action() }
         }
-        centerControl(R.drawable.ic_video_rewind, { video.seekTo((video.currentPosition - 10_000).coerceAtLeast(0)) }, 62)
+        centerControl(R.drawable.ic_video_rewind, { video.seekTo((video.currentPosition - 10_000).coerceAtLeast(0)) }, 62, false)
         val playHolder = FrameLayout(this)
         val playPause = ImageView(this).apply {
             setImageResource(R.drawable.ic_video_pause)
@@ -771,7 +821,7 @@ class MediaCenterActivity : Activity() {
                 playPause.contentDescription = "Pause"
             }
         }
-        centerControl(R.drawable.ic_video_forward, { video.seekTo((video.currentPosition + 10_000).coerceAtMost(video.duration)) }, 62)
+        centerControl(R.drawable.ic_video_forward, { video.seekTo((video.currentPosition + 10_000).coerceAtMost(video.duration)) }, 62, true)
         page.addView(center, FrameLayout.LayoutParams(-2, dp(74), Gravity.CENTER))
 
         val bottom = LinearLayout(this).apply {
@@ -806,20 +856,52 @@ class MediaCenterActivity : Activity() {
             holder.contentDescription = description
             holder.setOnClickListener { action() }
         }
-        var locked = false
-        tool(R.drawable.ic_video_lock, "Lock controls") {
-            locked = !locked
-            toast(if (locked) "Controls locked" else "Controls unlocked")
+        val lockTool = FrameLayout(this)
+        val lockIcon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_video_lock)
+            scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        tool(R.drawable.ic_video_volume, "Volume") { toast("Adjust volume with your device controls") }
+        lockTool.addView(lockIcon, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+        toolbar.addView(lockTool, LinearLayout.LayoutParams(0, dp(if (portrait) 52 else 44), 1f))
+        lockTool.contentDescription = "Lock video controls"
+        val unlockOverlay = FrameLayout(this).apply {
+            visibility = View.GONE
+            background = rounded(if (themeMode == "light") 0xFFF0F0F4.toInt() else 0xFF191919.toInt(), 28)
+        }
+        val unlockIcon = ImageView(this).apply {
+            setImageResource(R.drawable.ic_video_lock)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            rotation = 180f
+        }
+        unlockOverlay.addView(unlockIcon, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+        page.addView(unlockOverlay, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = dp(28)
+        })
+        fun setLocked(value: Boolean) {
+            videoControlsLocked = value
+            top.visibility = if (value) View.GONE else View.VISIBLE
+            bottom.visibility = if (value) View.GONE else View.VISIBLE
+            center.visibility = if (value) View.GONE else View.VISIBLE
+            unlockOverlay.visibility = if (value) View.VISIBLE else View.GONE
+            lockIcon.setImageResource(if (value) R.drawable.ic_video_lock else R.drawable.ic_video_lock)
+            if (value) showHud("Video locked · tap unlock")
+        }
+        lockTool.setOnClickListener { setLocked(!videoControlsLocked) }
+        unlockOverlay.setOnClickListener { setLocked(false); showHud("Controls unlocked") }
         tool(R.drawable.ic_video_rotate, "Rotate screen") {
-            requestedOrientation = if (portrait) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            val current = resources.configuration.orientation
+            requestedOrientation = if (current == android.content.res.Configuration.ORIENTATION_PORTRAIT)
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
-        tool(R.drawable.ic_video_fit, "Fit screen") { toast("Video is fitted to the available screen") }
+        tool(R.drawable.ic_video_fit, "Video size") { showVideoScaleOptions(video) }
         tool(R.drawable.ic_video_timer, "Sleep timer") { showVideoSleepTimer(video) }
-        tool(R.drawable.ic_video_headphones, "Audio options") { showVideoOptions(video) }
-        tool(R.drawable.ic_video_cast, "Cast") { toast("No cast device connected") }
+        tool(R.drawable.ic_video_headphones, "Play as music") {
+            pendingVideoPosition = video.currentPosition
+            video.pause()
+            val index = tracks.indexOfFirst { it.uri == item.uri }
+            if (index >= 0) showAudio(index)
+        }
 
         val seek = VideoProgressView(this).apply {
             contentDescription = "Video progress"
@@ -934,25 +1016,38 @@ class MediaCenterActivity : Activity() {
                     } catch (_: Exception) { showHud("2× unavailable") }
                 } else showHud("2× unavailable")
             }
+            private var volumeRemainder = 0f
             override fun onScroll(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, distanceX: Float, distanceY: Float): Boolean {
+                if (videoControlsLocked) return true
                 if (e1 == null || kotlin.math.abs(distanceY) < kotlin.math.abs(distanceX)) return false
                 if (gestureSide == 0) gestureSide = if (e1.x < page.width / 2f) 1 else 2
-                val delta = -distanceY / page.height.toFloat() * 1.25f
                 if (gestureSide == 1) {
+                    // Left side: swipe up dims, swipe down brightens.
+                    val delta = distanceY / page.height.toFloat() * 1.6f
                     brightness = (brightness + delta).coerceIn(0.02f, 1f)
                     window.attributes = window.attributes.apply { screenBrightness = brightness }
                     showHud("Brightness " + (brightness * 100).toInt() + "%")
                 } else {
-                    val current = audioManager.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
-                    val volume = (current + (delta * maxVolume).toInt()).coerceIn(0, maxVolume)
-                    audioManager.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, volume, 0)
-                    showHud("Volume " + (volume * 100 / maxVolume) + "%")
+                    // Right side: retain fractional movement so short swipes are not rounded to zero.
+                    volumeRemainder += distanceY / page.height.toFloat() * maxVolume * 2.2f
+                    val steps = volumeRemainder.toInt()
+                    if (steps != 0) {
+                        volumeRemainder -= steps
+                        val current = audioManager.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+                        val volume = (current + steps).coerceIn(0, maxVolume)
+                        audioManager.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, volume, 0)
+                        showHud("Volume " + (volume * 100 / maxVolume) + "%")
+                    }
                 }
                 return true
             }
         })
         gestureLayer.setOnTouchListener { _, event ->
-            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) gestureSide = 0
+            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+                gestureSide = 0
+                detector.onTouchEvent(event)
+                return@setOnTouchListener true
+            }
             detector.onTouchEvent(event)
             if (event.actionMasked == android.view.MotionEvent.ACTION_UP || event.actionMasked == android.view.MotionEvent.ACTION_CANCEL) {
                 if (longPressActive && android.os.Build.VERSION.SDK_INT >= 23) {
@@ -965,13 +1060,24 @@ class MediaCenterActivity : Activity() {
             true
         }
 
+        pendingVideoWasPlaying = true
         video.setVideoURI(item.uri)
         video.setOnPreparedListener { mp ->
             preparedPlayer = mp
+            video.setSourceSize(mp.videoWidth, mp.videoHeight)
             seek.durationMs = mp.duration.coerceAtLeast(1)
             total.text = time(mp.duration.toLong())
-            video.start()
-            playPause.setImageResource(R.drawable.ic_video_pause)
+            if (pendingVideoPosition > 0) {
+                video.seekTo(pendingVideoPosition.coerceAtMost(mp.duration))
+                pendingVideoPosition = 0
+            }
+            if (pendingVideoWasPlaying) {
+                video.start()
+                playPause.setImageResource(R.drawable.ic_video_pause)
+            } else {
+                video.pause()
+                playPause.setImageResource(R.drawable.ic_video_play)
+            }
             val task = object : Runnable {
                 override fun run() {
                     if (video.isPlaying && !seek.isPressed) {
@@ -1003,12 +1109,72 @@ class MediaCenterActivity : Activity() {
     }
 
     private fun showVideoSleepTimer(video: VideoView) {
-        showFlatChoiceDialog("Sleep timer", listOf(
-            "15 minutes" to { setVideoSleepTimer(video, 15) },
-            "30 minutes" to { setVideoSleepTimer(video, 30) },
-            "45 minutes" to { setVideoSleepTimer(video, 45) },
-            "Cancel timer" to { sleepTimer?.let { handler.removeCallbacks(it) }; sleepTimer = null; toast("Sleep timer cancelled") }
-        ))
+        val dialog = Dialog(this)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(14))
+            background = rounded(surfaceColor, 18)
+        }
+        panel.addView(label("Sleep timer", 19, textColor, true), lp(-1, dp(42)))
+        panel.addView(label("Stop playback automatically", 12, mutedColor), lp(-1, dp(24)))
+        val presets = listOf(15, 30, 45, 60)
+        presets.forEach { minutes ->
+            val option = TextView(this).apply {
+                text = "$minutes minutes"
+                textSize = 14f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(textColor)
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14), 0, dp(14), 0)
+                background = rounded(if (themeMode == "light") 0xFFF0F0F4.toInt() else if (themeMode == "oled") 0xFF171717.toInt() else 0xFF302842.toInt(), 10)
+                setOnClickListener { dialog.dismiss(); setVideoSleepTimer(video, minutes) }
+            }
+            panel.addView(option, lp(-1, dp(46)).apply { topMargin = dp(6) })
+        }
+        val actions = LinearLayout(this).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+        val cancelTimer = TextView(this).apply {
+            text = "Cancel timer"
+            textSize = 13f
+            setTextColor(accent)
+            gravity = Gravity.CENTER
+            setPadding(dp(12), 0, dp(12), 0)
+            setOnClickListener {
+                sleepTimer?.let { handler.removeCallbacks(it) }
+                sleepTimer = null
+                dialog.dismiss()
+                toast("Sleep timer cancelled")
+            }
+        }
+        val close = TextView(this).apply {
+            text = "Close"
+            textSize = 13f
+            setTextColor(mutedColor)
+            gravity = Gravity.CENTER
+            setPadding(dp(12), 0, dp(12), 0)
+            setOnClickListener { dialog.dismiss() }
+        }
+        actions.addView(cancelTimer, lp(-2, dp(42)))
+        actions.addView(close, lp(-2, dp(42)))
+        panel.addView(actions, lp(-1, dp(42)).apply { topMargin = dp(4) })
+        dialog.setContentView(panel)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels - dp(48), dp(360)), ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
+
+    private fun showVideoScaleOptions(video: ScalableVideoView) {
+        val choices = listOf(
+            "Fit to screen" to ScalableVideoView.ScaleMode.FIT,
+            "Crop" to ScalableVideoView.ScaleMode.CROP,
+            "Stretch" to ScalableVideoView.ScaleMode.STRETCH
+        )
+        showFlatChoiceDialog("Video size", choices.map { (name, mode) ->
+            (if (video.scaleMode == mode) "✓  $name" else name) to {
+                videoScaleMode = mode
+                video.scaleMode = mode
+            }
+        })
     }
 
     private fun setVideoSleepTimer(video: VideoView, minutes: Int) {
@@ -1016,6 +1182,28 @@ class MediaCenterActivity : Activity() {
         val task = Runnable { video.pause(); toast("Sleep timer finished") }
         sleepTimer = task; handler.postDelayed(task, minutes * 60_000L)
         toast("Sleep timer set for " + minutes + " minutes")
+    }
+
+    private fun setVideoImmersive(enabled: Boolean) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            val controller = window.insetsController
+            if (enabled) {
+                controller?.hide(android.view.WindowInsets.Type.statusBars() or android.view.WindowInsets.Type.navigationBars())
+                controller?.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            } else {
+                controller?.show(android.view.WindowInsets.Type.statusBars() or android.view.WindowInsets.Type.navigationBars())
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = if (enabled) (
+                View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            ) else View.SYSTEM_UI_FLAG_VISIBLE
+        }
     }
 
     private fun ColorDrawableCompat(color: Int) = android.graphics.drawable.ColorDrawable(color)
@@ -1283,7 +1471,29 @@ class MediaCenterActivity : Activity() {
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
     override fun onBackPressed() {
+        if (showingPlayer && videoControlsLocked) {
+            toast("Video is locked · tap unlock to exit")
+            return
+        }
         if (showingPlayer) { showLibrary() } else super.onBackPressed()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && showingPlayer) setVideoImmersive(true)
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (showingPlayer) {
+            val video = findViewWithTag<ScalableVideoView>("nex_video_view")
+            val item = tracks.getOrNull(currentIndex)
+            if (video != null && item?.isVideo == true) {
+                pendingVideoPosition = video.currentPosition
+                pendingVideoWasPlaying = video.isPlaying
+                showVideo(item)
+            }
+        }
     }
 
     override fun onDestroy() {
