@@ -729,7 +729,7 @@ class MediaCenterActivity : Activity() {
             if (video.isPlaying) { video.pause(); playPause.setGlyph("play") }
             else { video.start(); playPause.setGlyph("pause") }
         }
-        centerControl("forward", { video.seekTo((video.currentPosition + video.duration.coerceAtLeast(0) * 1).coerceAtMost(video.duration)) }, 62)
+        centerControl("forward", { video.seekTo((video.currentPosition + 10_000).coerceAtMost(video.duration)) }, 62)
         page.addView(center, FrameLayout.LayoutParams(-2, dp(78), Gravity.CENTER))
 
         val bottom = LinearLayout(this).apply {
