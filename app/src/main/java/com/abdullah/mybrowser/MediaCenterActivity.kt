@@ -758,7 +758,7 @@ class MediaCenterActivity : Activity() {
         fun centerControl(glyph: String, action: () -> Unit, size: Int) {
             val v = VideoGlyphView(this, glyph)
             center.addView(v, lp(dp(size), dp(62)))
-            v.setOnClickListener(action)
+            v.setOnClickListener { action() }
         }
         centerControl("rewind", { video.seekTo((video.currentPosition - 10_000).coerceAtLeast(0)) }, 62)
         val playPause = VideoGlyphView(this, "pause")
@@ -785,7 +785,7 @@ class MediaCenterActivity : Activity() {
                 leftMargin = dp(3); rightMargin = dp(3)
             })
             holder.contentDescription = description
-            holder.setOnClickListener(action)
+            holder.setOnClickListener { action() }
         }
         var locked = false
         tool("lock", "Lock controls") { locked = !locked; toast(if (locked) "Controls locked" else "Controls unlocked") }
