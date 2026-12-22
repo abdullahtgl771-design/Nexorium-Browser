@@ -420,6 +420,8 @@ class MainActivity : Activity() {
     private lateinit var fsTitle: TextView
     private lateinit var fsSpeed: TextView
     private lateinit var fsFit: TextView
+    private lateinit var fsLock: ImageView
+    private var fsLocked = false
     private lateinit var hudBox: LinearLayout
     private lateinit var hudText: TextView
     private lateinit var hudBar: ProgressBar
@@ -1595,11 +1597,17 @@ class MainActivity : Activity() {
         tv.textSize = 12.5f
         tv.setTextColor(Color.parseColor("#FFFFFF"))
         tv.gravity = Gravity.CENTER
-        tv.setPadding(dp(12), dp(7), dp(12), dp(7))
-        tv.background = glass(16, 0x38, 0x18)
+        tv.setPadding(0, 0, 0, 0)
+        tv.background = fsControlBackground()
         pressAnim(tv)
         tv.setOnClickListener { click() }
         return tv
+    }
+
+    private fun fsControlBackground(): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(Color.argb(150, 18, 18, 22))
+        setStroke(dp(1), Color.argb(55, 255, 255, 255))
     }
 
     private fun buildFullscreenUi(frame: FrameLayout) {
@@ -1618,6 +1626,7 @@ class MainActivity : Activity() {
 
         val back = IconView(this, 0)
         back.tint = Color.parseColor("#FFFFFF")
+        back.background = fsControlBackground()
         back.setOnClickListener { exitFullscreen() }
 
         fsTitle = TextView(this)
@@ -1635,7 +1644,32 @@ class MainActivity : Activity() {
         fsSpeed = fsChip("1.0x") { cycleSpeed() }
         val rot = IconView(this, 26)
         rot.tint = Color.parseColor("#FFFFFF")
+        rot.background = fsControlBackground()
         rot.setOnClickListener { cycleRotation() }
+
+        fsLock = ImageView(this).apply {
+            setImageResource(android.R.drawable.ic_lock_lock)
+            setColorFilter(Color.WHITE)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            background = fsControlBackground()
+            contentDescription = "Lock video controls"
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setOnClickListener {
+                fsLocked = !fsLocked
+                setImageResource(if (fsLocked) android.R.drawable.ic_lock_idle_unlock else android.R.drawable.ic_lock_lock)
+                contentDescription = if (fsLocked) "Unlock video controls" else "Lock video controls"
+                listOf(back, fsTitle, skip, fsFit, fsSpeed, rot).forEach {
+                    it.visibility = if (fsLocked) View.GONE else View.VISIBLE
+                }
+                if (fsLocked) {
+                    fsTop.visibility = View.VISIBLE
+                    fsTop.alpha = 1f
+                    barRunnable?.let { handler.removeCallbacks(it) }
+                } else {
+                    scheduleBarHide()
+                }
+            }
+        }
 
         fsTop.addView(back, lp(dp(44), dp(44)))
         fsTop.addView(fsTitle, lp(0, wc, 1f))
@@ -1649,6 +1683,7 @@ class MainActivity : Activity() {
         c3.leftMargin = dp(6)
         fsTop.addView(fsSpeed, c3)
         fsTop.addView(rot, lp(dp(44), dp(44)))
+        fsTop.addView(fsLock, lp(dp(44), dp(44)))
         fs.addView(fsTop, FrameLayout.LayoutParams(mp, wc, Gravity.TOP))
 
         hudBox = LinearLayout(this)
@@ -1759,6 +1794,11 @@ class MainActivity : Activity() {
     }
 
     private fun toggleBar() {
+        if (fsLocked) {
+            fsTop.visibility = View.VISIBLE
+            fsTop.alpha = 1f
+            return
+        }
         if (fsTop.visibility == View.VISIBLE && fsTop.alpha > 0.5f) {
             barRunnable?.let { handler.removeCallbacks(it) }
             fsTop.animate().alpha(0f).setDuration(200).withEndAction {
@@ -1783,6 +1823,10 @@ class MainActivity : Activity() {
         speedIdx = 1
         fitIdx = 0
         fsNoJsToast = false
+        fsLocked = false
+        fsLock.setImageResource(android.R.drawable.ic_lock_lock)
+        fsLock.contentDescription = "Lock video controls"
+        for (index in 0 until fsTop.childCount) fsTop.getChildAt(index).visibility = View.VISIBLE
         fsSpeed.text = "1.0x"
         fsFit.text = fits[0]
         fsTitle.text = tabs.getOrNull(cur)?.title ?: ""
@@ -1834,6 +1878,7 @@ class MainActivity : Activity() {
     }
 
     private fun videoTouch(ev: MotionEvent): Boolean {
+        if (fsLocked) return false
         val w = fs.width.toFloat()
         val h = fs.height.toFloat()
         if (w <= 0f || h <= 0f) return false
