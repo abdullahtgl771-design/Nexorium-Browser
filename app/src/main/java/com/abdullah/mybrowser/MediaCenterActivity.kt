@@ -163,11 +163,9 @@ private class ScalableVideoView(context: android.content.Context) : VideoView(co
             ScaleMode.FIT -> minOf(parentWidth.toFloat() / sourceWidth, parentHeight.toFloat() / sourceHeight)
             ScaleMode.CROP -> maxOf(parentWidth.toFloat() / sourceWidth, parentHeight.toFloat() / sourceHeight)
         }
-        if (scaleMode == ScaleMode.STRETCH) {
-            setMeasuredDimension(parentWidth, parentHeight)
-        } else {
-            setMeasuredDimension((sourceWidth * ratio).toInt(), (sourceHeight * ratio).toInt())
-        }
+        val measuredWidth = if (scaleMode == ScaleMode.STRETCH) parentWidth else (sourceWidth * ratio).toInt().coerceAtLeast(1)
+        val measuredHeight = if (scaleMode == ScaleMode.STRETCH) parentHeight else (sourceHeight * ratio).toInt().coerceAtLeast(1)
+        super.onMeasure(MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY))
     }
 }
 
@@ -607,7 +605,7 @@ class MediaCenterActivity : Activity() {
             tag = "nex_audio_seek"
             max = item.duration.coerceAtMost(Int.MAX_VALUE.toLong()).toInt().coerceAtLeast(1)
             val track = GradientDrawable().apply {
-                setColor(if (light) 0x66808088 else 0x668F8B9B)
+                setColor(0x66FFFFFF)
                 cornerRadius = dp(8).toFloat()
             }
             val played = RoundedLevelDrawable(Color.WHITE, dp(8).toFloat())
@@ -737,8 +735,7 @@ class MediaCenterActivity : Activity() {
             setBackgroundColor(Color.BLACK)
         }
         page.addView(video, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
-        val gestureLayer = View(this).apply { setBackgroundColor(Color.TRANSPARENT) }
-        page.addView(gestureLayer, FrameLayout.LayoutParams(-1, -1))
+         
 
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -768,9 +765,9 @@ class MediaCenterActivity : Activity() {
         }, lp(0, dp(52), 1f))
         val ai = toolbarIcon(R.drawable.ic_video_ai, 42, 48, 22)
         top.addView(ai, lp(dp(42), dp(48)))
-        val menu = toolbarIcon(R.drawable.ic_video_more, 34, 48, 24)
-        top.addView(menu, lp(dp(34), dp(48)))
-        menu.setOnClickListener { showVideoOptions(video) }
+        val speedLabel = label("1×", 14, Color.WHITE, true).apply { gravity = Gravity.CENTER }
+        top.addView(speedLabel, lp(dp(48), dp(48)))
+        speedLabel.setOnClickListener { showVideoSpeedOptions(speedLabel) }
         page.addView(top, FrameLayout.LayoutParams(-1, dp(54), Gravity.TOP))
 
         val center = LinearLayout(this).apply {
@@ -785,19 +782,14 @@ class MediaCenterActivity : Activity() {
             }
             holder.addView(icon, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
             val ten = TextView(this).apply {
-                text = "10"
-                textSize = 9f
+                text = if (forward) "+10" else "−10"
+                textSize = 12f
                 setTextColor(Color.WHITE)
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 gravity = Gravity.CENTER
-                background = rounded(0x99000000.toInt(), 8)
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x99000000.toInt()) }
             }
-            val badgeGravity = if (forward) Gravity.END or Gravity.BOTTOM else Gravity.START or Gravity.BOTTOM
-            holder.addView(ten, FrameLayout.LayoutParams(dp(18), dp(14), badgeGravity).apply {
-                rightMargin = if (forward) dp(1) else 0
-                leftMargin = if (forward) 0 else dp(1)
-                bottomMargin = dp(1)
-            })
+            holder.addView(ten, FrameLayout.LayoutParams(dp(46), dp(46), Gravity.CENTER))
             center.addView(holder, lp(dp(width), dp(66)))
             holder.setOnClickListener { action() }
         }
@@ -833,7 +825,7 @@ class MediaCenterActivity : Activity() {
             )
         }
         val toolbar = LinearLayout(this).apply {
-            gravity = Gravity.CENTER
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
             orientation = LinearLayout.HORIZONTAL
         }
         fun tool(iconResource: Int, description: String, action: () -> Unit) {
@@ -851,8 +843,8 @@ class MediaCenterActivity : Activity() {
                 setImageResource(iconResource)
                 scaleType = ImageView.ScaleType.FIT_CENTER
             }
-            holder.addView(icon, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
-            toolbar.addView(holder, LinearLayout.LayoutParams(0, dp(if (portrait) 52 else 44), 1f))
+            holder.addView(icon, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+            toolbar.addView(holder, LinearLayout.LayoutParams(dp(46), dp(if (portrait) 48 else 42)))
             holder.contentDescription = description
             holder.setOnClickListener { action() }
         }
@@ -861,8 +853,8 @@ class MediaCenterActivity : Activity() {
             setImageResource(R.drawable.ic_video_lock)
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        lockTool.addView(lockIcon, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
-        toolbar.addView(lockTool, LinearLayout.LayoutParams(0, dp(if (portrait) 52 else 44), 1f))
+        lockTool.addView(lockIcon, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+        toolbar.addView(lockTool, LinearLayout.LayoutParams(dp(46), dp(if (portrait) 48 else 42)))
         lockTool.contentDescription = "Lock video controls"
         fun setLocked(value: Boolean) {
             videoControlsLocked = value
@@ -956,16 +948,22 @@ class MediaCenterActivity : Activity() {
         page.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
 
-        val gestureHud = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            textSize = 15f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        val gestureHud = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            background = rounded(0x99000000.toInt(), 24)
-            setPadding(dp(18), dp(10), dp(18), dp(10))
+            background = rounded(0xCC080808.toInt(), 18)
+            setPadding(dp(16), dp(10), dp(16), dp(10))
             visibility = View.GONE
         }
-        page.addView(gestureHud, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        val gestureHudTitle = label("", 13, Color.WHITE, true).apply { gravity = Gravity.CENTER }
+        val gestureHudTrack = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 1000
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x66888888)
+        }
+        gestureHud.addView(gestureHudTitle, lp(dp(116), dp(22)))
+        gestureHud.addView(gestureHudTrack, lp(dp(116), dp(5)).apply { topMargin = dp(5) })
+        page.addView(gestureHud, FrameLayout.LayoutParams(dp(148), dp(62), Gravity.CENTER))
         var controlsVisible = true
         var longPressActive = false
         var gestureSide = 0
@@ -975,8 +973,23 @@ class MediaCenterActivity : Activity() {
         var brightness = window.attributes.screenBrightness.takeIf { it >= 0f } ?: 0.5f
         val hideHud = Runnable { gestureHud.visibility = View.GONE }
         fun showHud(message: String) {
-            gestureHud.text = message
+            gestureHudTitle.text = message
+            gestureHudTrack.visibility = View.GONE
             gestureHud.visibility = View.VISIBLE
+            gestureHud.layoutParams = (gestureHud.layoutParams as FrameLayout.LayoutParams).apply { gravity = Gravity.CENTER }
+            handler.removeCallbacks(hideHud)
+            handler.postDelayed(hideHud, 850)
+        }
+        fun showLevelHud(title: String, value: Float, leftSide: Boolean) {
+            gestureHudTitle.text = title
+            gestureHudTrack.visibility = View.VISIBLE
+            gestureHudTrack.progress = (value.coerceIn(0f, 1f) * 1000).toInt()
+            gestureHud.visibility = View.VISIBLE
+            gestureHud.layoutParams = (gestureHud.layoutParams as FrameLayout.LayoutParams).apply {
+                gravity = if (leftSide) Gravity.CENTER_VERTICAL or Gravity.START else Gravity.CENTER_VERTICAL or Gravity.END
+                leftMargin = if (leftSide) dp(14) else 0
+                rightMargin = if (leftSide) 0 else dp(14)
+            }
             handler.removeCallbacks(hideHud)
             handler.postDelayed(hideHud, 850)
         }
@@ -1020,10 +1033,10 @@ class MediaCenterActivity : Activity() {
                 if (gestureSide == 0) gestureSide = if (e1.x < page.width / 2f) 1 else 2
                 if (gestureSide == 1) {
                     // Left side: swipe up dims, swipe down brightens.
-                    val delta = -distanceY / page.height.toFloat() * 1.6f
+                    val delta = distanceY / page.height.toFloat() * 1.6f
                     brightness = (brightness + delta).coerceIn(0.02f, 1f)
                     window.attributes = window.attributes.apply { screenBrightness = brightness }
-                    showHud("Brightness " + (brightness * 100).toInt() + "%")
+                    showLevelHud("Brightness", brightness, true)
                 } else {
                     // Right side: retain fractional movement so short swipes are not rounded to zero.
                     volumeRemainder += distanceY / page.height.toFloat() * maxVolume * 2.2f
@@ -1033,13 +1046,13 @@ class MediaCenterActivity : Activity() {
                         val current = audioManager.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
                         val volume = (current + steps).coerceIn(0, maxVolume)
                         audioManager.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, volume, 0)
-                        showHud("Volume " + (volume * 100 / maxVolume) + "%")
+                        showLevelHud("Volume", volume.toFloat() / maxVolume, false)
                     }
                 }
                 return true
             }
         })
-        gestureLayer.setOnTouchListener { _, event ->
+        video.setOnTouchListener { _, event ->
             if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
                 gestureSide = 0
                 detector.onTouchEvent(event)
@@ -1067,6 +1080,10 @@ class MediaCenterActivity : Activity() {
                 video.seekTo(pendingVideoPosition.coerceAtMost(mp.duration))
                 pendingVideoPosition = 0
             }
+            if (Build.VERSION.SDK_INT >= 23) {
+                try { mp.playbackParams = mp.playbackParams.setSpeed(videoPlaybackSpeed) } catch (_: Exception) {}
+            }
+            speedLabel.text = videoPlaybackSpeed.toString() + "×"
             if (pendingVideoWasPlaying) {
                 video.start()
                 playPause.setImageResource(R.drawable.ic_video_pause)
