@@ -767,10 +767,15 @@ class MediaCenterActivity : Activity() {
         }, lp(0, dp(52), 1f))
         val ai = toolbarIcon(R.drawable.ic_video_ai, 42, 48, 22)
         top.addView(ai, lp(dp(42), dp(48)))
-        val speedLabel = label("1×", 14, Color.WHITE, true).apply { gravity = Gravity.CENTER }
-        top.addView(speedLabel, lp(dp(48), dp(48)))
-        speedLabel.text = videoPlaybackSpeed.toString() + "×"
-        speedLabel.setOnClickListener { showVideoSpeedOptions(speedLabel) }
+        val more = TextView(this).apply {
+            text = "⋮"
+            textSize = 28f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            contentDescription = "More video options"
+        }
+        top.addView(more, lp(dp(42), dp(48)))
+        more.setOnClickListener { showVideoOptions(video) }
         page.addView(top, FrameLayout.LayoutParams(-1, dp(54), Gravity.TOP))
 
         val center = LinearLayout(this).apply {
@@ -1116,13 +1121,70 @@ class MediaCenterActivity : Activity() {
     }
 
     private fun showVideoOptions(video: VideoView) {
-        showFlatChoiceDialog("Video options", listOf(
-            "Playback speed" to { toast("Playback speed control is not supported by this video player yet") },
-            "Audio channel" to { toast("Audio track selection is not supported by this video source") },
-            "Video information" to { showFlatChoiceDialog("Video information", listOf(
-                (tracks.getOrNull(currentIndex)?.title ?: "Current video") to { }
-            )) }
-        ))
+        val dialog = Dialog(this)
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(14))
+            background = rounded(surfaceColor, 20)
+        }
+        panel.addView(label("Video settings", 19, textColor, true), lp(-1, dp(34)))
+        panel.addView(label("Playback and display", 12, mutedColor), lp(-1, dp(24)))
+        val speeds = listOf(1f, 1.5f, 2f, 2.5f, 3f)
+        panel.addView(label("Playback speed", 13, mutedColor, true), lp(-1, dp(30)).apply { topMargin = dp(8) })
+        val speedRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        speeds.forEach { speed ->
+            val selected = speed == videoPlaybackSpeed
+            val chip = TextView(this).apply {
+                text = speed.toString() + "×"
+                textSize = 13f
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                setTextColor(if (selected) Color.WHITE else textColor)
+                gravity = Gravity.CENTER
+                background = rounded(if (selected) accent else if (light) 0xFFF0F0F4.toInt() else if (themeMode == "oled") 0xFF191919.toInt() else 0xFF302842.toInt(), 12)
+                setOnClickListener {
+                    videoPlaybackSpeed = speed
+                    if (Build.VERSION.SDK_INT >= 23) {
+                        try { activeVideoPlayer?.playbackParams = (activeVideoPlayer?.playbackParams ?: android.media.PlaybackParams()).setSpeed(speed) } catch (_: Exception) {}
+                    }
+                    dialog.dismiss()
+                }
+            }
+            speedRow.addView(chip, LinearLayout.LayoutParams(0, dp(42), 1f).apply { marginEnd = dp(5) })
+        }
+        panel.addView(speedRow, lp(-1, dp(42)))
+        val timer = TextView(this).apply {
+            text = "Sleep timer"
+            textSize = 14f
+            setTextColor(textColor)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), 0, dp(12), 0)
+            background = rounded(if (light) 0xFFF0F0F4.toInt() else if (themeMode == "oled") 0xFF191919.toInt() else 0xFF302842.toInt(), 12)
+            setOnClickListener { dialog.dismiss(); showVideoSleepTimer(video) }
+        }
+        panel.addView(timer, lp(-1, dp(46)).apply { topMargin = dp(12) })
+        val scale = TextView(this).apply {
+            text = "Screen fit"
+            textSize = 14f
+            setTextColor(textColor)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), 0, dp(12), 0)
+            background = rounded(if (light) 0xFFF0F0F4.toInt() else if (themeMode == "oled") 0xFF191919.toInt() else 0xFF302842.toInt(), 12)
+            setOnClickListener { dialog.dismiss(); showVideoScaleOptions(video) }
+        }
+        panel.addView(scale, lp(-1, dp(46)).apply { topMargin = dp(7) })
+        val close = TextView(this).apply {
+            text = "Close"
+            textSize = 14f
+            setTextColor(accent)
+            gravity = Gravity.CENTER
+            setOnClickListener { dialog.dismiss() }
+        }
+        panel.addView(close, lp(-1, dp(42)).apply { topMargin = dp(4) })
+        dialog.setContentView(panel)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels - dp(48), dp(380)), ViewGroup.LayoutParams.WRAP_CONTENT)
     }
 
     private fun showVideoSpeedOptions(anchor: View) {
