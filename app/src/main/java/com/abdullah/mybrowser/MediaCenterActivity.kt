@@ -163,8 +163,8 @@ private class ScalableVideoView(context: android.content.Context) : VideoView(co
             ScaleMode.FIT -> minOf(parentWidth.toFloat() / sourceWidth, parentHeight.toFloat() / sourceHeight)
             ScaleMode.CROP -> maxOf(parentWidth.toFloat() / sourceWidth, parentHeight.toFloat() / sourceHeight)
         }
-        val measuredWidth = if (scaleMode == ScaleMode.STRETCH) parentWidth else (sourceWidth * ratio).toInt().coerceAtLeast(1)
-        val measuredHeight = if (scaleMode == ScaleMode.STRETCH) parentHeight else (sourceHeight * ratio).toInt().coerceAtLeast(1)
+        val measuredWidth = if (scaleMode == ScaleMode.STRETCH || scaleMode == ScaleMode.CROP) parentWidth else (sourceWidth * ratio).toInt().coerceAtLeast(1)
+        val measuredHeight = if (scaleMode == ScaleMode.STRETCH || scaleMode == ScaleMode.CROP) parentHeight else (sourceHeight * ratio).toInt().coerceAtLeast(1)
         super.onMeasure(MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY))
     }
 }
@@ -241,6 +241,9 @@ class MediaCenterActivity : Activity() {
     private var videoScaleMode = ScalableVideoView.ScaleMode.FIT
     private var videoPlaybackSpeed = 1f
     private var activeVideoPlayer: MediaPlayer? = null
+    private var libraryScrollY = 0
+    private var videoThumbScrollX = 0
+    private var savedScreenBrightness: Float? = null
     private lateinit var root: FrameLayout
     private val themeMode get() = prefs.getString("theme", "oled") ?: "oled"
     private val light get() = themeMode == "light"
@@ -389,6 +392,11 @@ class MediaCenterActivity : Activity() {
         showingPlayer = false
         videoControlsLocked = false
         setVideoImmersive(false)
+        savedScreenBrightness?.let { previous ->
+            window.attributes = window.attributes.apply { screenBrightness = previous }
+        }
+        savedScreenBrightness = null
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         videoProgressTask?.let { handler.removeCallbacks(it) }
         videoProgressTask = null
         releaseVideoOnly()
@@ -452,7 +460,11 @@ class MediaCenterActivity : Activity() {
             else -> list.sortedBy { it.title.lowercase(Locale.ROOT) }
         } }
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val scroll = ScrollView(this).apply { isFillViewport = true; addView(list) }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(list)
+            post { scrollTo(0, libraryScrollY) }
+        }
         page.addView(label(if (activeMode == "music") "Your music" else "Your videos", 18, textColor, true).apply { setPadding(dp(2), dp(10), 0, dp(8)) }, lp(-1, -2))
         if (filtered.isEmpty()) {
             list.addView(label(if (activeMode == "music") "No music files found" else "No video files found", 15, mutedColor).apply {
@@ -466,6 +478,7 @@ class MediaCenterActivity : Activity() {
                 setPadding(dp(10), dp(8), dp(10), dp(8))
                 background = rounded(if (light) Color.rgb(242,242,245) else if (themeMode == "oled") Color.rgb(18,18,18) else Color.rgb(43,37,59), 10)
                 setOnClickListener {
+                    libraryScrollY = scroll.scrollY
                     val index = tracks.indexOf(item)
                     if (item.isVideo) showVideo(item) else showAudio(index)
                 }
@@ -608,7 +621,7 @@ class MediaCenterActivity : Activity() {
                 setColor(0x66FFFFFF)
                 cornerRadius = dp(8).toFloat()
             }
-            val played = RoundedLevelDrawable(Color.WHITE, dp(8).toFloat())
+            val played = ClipDrawable(RoundedLevelDrawable(Color.WHITE, dp(8).toFloat()), Gravity.START, ClipDrawable.HORIZONTAL)
             progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(track, played)).apply {
                 setId(0, android.R.id.background)
                 setId(1, android.R.id.progress)
@@ -619,10 +632,8 @@ class MediaCenterActivity : Activity() {
             }
             thumbOffset = 0
             splitTrack = false
-            progressTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x66FFFFFF)
-            minimumHeight = dp(6)
-            maxHeight = dp(6)
+            minimumHeight = dp(8)
+            maxHeight = dp(8)
             setPadding(0, 0, 0, 0)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser) findViewWithTag<TextView>("nex_audio_elapsed")?.text = time(p.toLong()) }
@@ -731,6 +742,7 @@ class MediaCenterActivity : Activity() {
 
         val portrait = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
         val page = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        if (savedScreenBrightness == null) savedScreenBrightness = window.attributes.screenBrightness
         val video = ScalableVideoView(this).apply {
             tag = "nex_video_view"
             scaleMode = videoScaleMode
@@ -766,8 +778,6 @@ class MediaCenterActivity : Activity() {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }, lp(0, dp(52), 1f))
-        val ai = toolbarIcon(R.drawable.ic_video_ai, 42, 48, 22)
-        top.addView(ai, lp(dp(42), dp(48)))
         val more = TextView(this).apply {
             text = "⋮"
             textSize = 28f
@@ -840,7 +850,7 @@ class MediaCenterActivity : Activity() {
                 val circle = View(this).apply {
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
-                        setColor(0xFF191919.toInt())
+                        setColor(0xAA191919.toInt())
                     }
                 }
                 holder.addView(circle, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER))
@@ -854,7 +864,14 @@ class MediaCenterActivity : Activity() {
             holder.contentDescription = description
             holder.setOnClickListener { action() }
         }
-        val lockTool = FrameLayout(this)
+        val lockTool = FrameLayout(this).apply {
+            if (portrait) {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(0xAA191919.toInt())
+                }
+            }
+        }
         val lockIcon = ImageView(this).apply {
             setImageResource(R.drawable.ic_video_lock)
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -934,13 +951,17 @@ class MediaCenterActivity : Activity() {
             }
             val image = ImageView(this).apply {
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                background = rounded(0xFF242424.toInt(), 6)
+                background = rounded(0xFF242424.toInt(), 8)
+                clipToOutline = true
             }
             frame.addView(image, FrameLayout.LayoutParams(dp(92), dp(52)))
             thumbs.addView(frame, LinearLayout.LayoutParams(dp(98), dp(58)).apply {
                 rightMargin = dp(7)
             })
-            frame.setOnClickListener { showVideo(track) }
+            frame.setOnClickListener {
+                videoThumbScrollX = strip.scrollX
+                showVideo(track)
+            }
             Thread {
                 val bitmap = loadVideoThumbnail(track.uri)
                 runOnUiThread {
@@ -949,6 +970,8 @@ class MediaCenterActivity : Activity() {
             }.start()
         }
         strip.addView(thumbs)
+        strip.setOnScrollChangeListener { _, scrollX, _, _, _ -> videoThumbScrollX = scrollX }
+        strip.post { strip.scrollTo(videoThumbScrollX, 0) }
         bottom.addView(strip, lp(-1, dp(64)))
         page.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
@@ -964,10 +987,12 @@ class MediaCenterActivity : Activity() {
             progressTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
             progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x66888888)
             rotation = 0f
+            minimumHeight = dp(8)
+            maxHeight = dp(8)
         }
-        gestureHud.addView(gestureHudTitle, FrameLayout.LayoutParams(dp(78), dp(30), Gravity.CENTER))
-        gestureHud.addView(gestureHudTrack, FrameLayout.LayoutParams(dp(58), dp(7), Gravity.CENTER))
-        page.addView(gestureHud, FrameLayout.LayoutParams(dp(88), dp(38), Gravity.CENTER))
+        gestureHud.addView(gestureHudTitle, FrameLayout.LayoutParams(dp(90), dp(30), Gravity.CENTER))
+        gestureHud.addView(gestureHudTrack, FrameLayout.LayoutParams(dp(72), dp(8), Gravity.CENTER))
+        page.addView(gestureHud, FrameLayout.LayoutParams(dp(100), dp(44), Gravity.CENTER))
         var controlsVisible = true
         var longPressActive = false
         var gestureSide = 0
@@ -1117,6 +1142,13 @@ class MediaCenterActivity : Activity() {
             preparedPlayer = mp
             activeVideoPlayer = mp
             video.setSourceSize(mp.videoWidth, mp.videoHeight)
+            if (Build.VERSION.SDK_INT >= 19) {
+                mp.setVideoScalingMode(
+                    if (video.scaleMode == ScalableVideoView.ScaleMode.CROP)
+                        MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
+                    else MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT
+                )
+            }
             seek.durationMs = mp.duration.coerceAtLeast(1)
             total.text = time(mp.duration.toLong())
             if (pendingVideoPosition > 0) {
@@ -1301,6 +1333,13 @@ class MediaCenterActivity : Activity() {
             (if (video.scaleMode == mode) "✓  $name" else name) to {
                 videoScaleMode = mode
                 video.scaleMode = mode
+                if (Build.VERSION.SDK_INT >= 19) {
+                    activeVideoPlayer?.setVideoScalingMode(
+                        if (mode == ScalableVideoView.ScaleMode.CROP)
+                            MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
+                        else MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT
+                    )
+                }
             }
         })
     }
@@ -1744,6 +1783,10 @@ class MediaCenterActivity : Activity() {
     }
 
     override fun onDestroy() {
+        savedScreenBrightness?.let { previous ->
+            window.attributes = window.attributes.apply { screenBrightness = previous }
+        }
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         stopPlayer()
         currentArt?.let { if (!it.isRecycled) it.recycle() }
         super.onDestroy()
