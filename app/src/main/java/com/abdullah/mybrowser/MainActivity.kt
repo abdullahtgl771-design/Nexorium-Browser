@@ -1656,6 +1656,8 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(12), dp(12), dp(12))
             setOnClickListener {
                 fsLocked = !fsLocked
+                fs.findViewWithTag<View>("nex_fs_bottom")?.visibility = if (fsLocked) View.GONE else View.VISIBLE
+                fs.findViewWithTag<View>("nex_fs_center")?.visibility = if (fsLocked) View.GONE else View.VISIBLE
                 setImageResource(if (fsLocked) R.drawable.ic_video_unlock else R.drawable.ic_video_lock)
                 contentDescription = if (fsLocked) "Unlock video controls" else "Lock video controls"
                 listOf(back, fsTitle, skip, fsFit, fsSpeed, rot).forEach {
@@ -1861,10 +1863,12 @@ class MainActivity : Activity() {
     private fun scheduleBarHide() {
         barRunnable?.let { handler.removeCallbacks(it) }
         val r = Runnable {
-            listOf<View>(fsTop, fs.findViewWithTag("nex_fs_center"), fs.findViewWithTag("nex_fs_bottom"))
-                .forEach { panel -> panel?.animate()?.alpha(0f)?.setDuration(200)?.withEndAction {
-                    if (panel.alpha < 0.1f) panel.visibility = View.GONE
-                }?.start() }
+            listOfNotNull(fsTop, fs.findViewWithTag<View>("nex_fs_center"), fs.findViewWithTag<View>("nex_fs_bottom"))
+                .forEach { panel ->
+                    panel.animate().alpha(0f).setDuration(200).withEndAction {
+                        if (panel.alpha < 0.1f) panel.visibility = View.GONE
+                    }.start()
+                }
         }
         barRunnable = r
         handler.postDelayed(r, 3500L)
@@ -1874,9 +1878,11 @@ class MainActivity : Activity() {
         if (fsLocked) {
             fsTop.visibility = View.VISIBLE
             fsTop.alpha = 1f
+            fs.findViewWithTag<View>("nex_fs_bottom")?.visibility = View.GONE
+            fs.findViewWithTag<View>("nex_fs_center")?.visibility = View.GONE
             return
         }
-        val panels = listOf<View>(fsTop, fs.findViewWithTag("nex_fs_center"), fs.findViewWithTag("nex_fs_bottom")).filterNotNull()
+        val panels = listOfNotNull(fsTop, fs.findViewWithTag<View>("nex_fs_center"), fs.findViewWithTag<View>("nex_fs_bottom"))
         if (fsTop.visibility == View.VISIBLE && fsTop.alpha > 0.5f) {
             barRunnable?.let { handler.removeCallbacks(it) }
             panels.forEach { panel ->
