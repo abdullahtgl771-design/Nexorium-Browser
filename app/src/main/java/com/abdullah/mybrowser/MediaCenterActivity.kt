@@ -175,6 +175,44 @@ private class VideoGlyphView(
     }
 }
 
+private class VideoProgressView(context: android.content.Context) : View(context) {
+    private val density = resources.displayMetrics.density
+    private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66808080; style = Paint.Style.FILL }
+    private val playedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL }
+    var durationMs: Int = 1
+    var progressMs: Int = 0
+        set(value) { field = value.coerceIn(0, durationMs.coerceAtLeast(1)); invalidate() }
+    var onSeek: ((Int) -> Unit)? = null
+    private var dragging = false
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val left = paddingLeft.toFloat()
+        val right = (width - paddingRight).toFloat()
+        val cy = height / 2f
+        val h = 4f * density
+        canvas.drawRoundRect(left, cy-h/2, right, cy+h/2, h/2, h/2, trackPaint)
+        val fraction = progressMs.toFloat() / durationMs.coerceAtLeast(1)
+        val fillRight = left + (right-left) * fraction.coerceIn(0f,1f)
+        if (fillRight > left) canvas.drawRoundRect(left,cy-h/2,fillRight,cy+h/2,h/2,h/2,playedPaint)
+    }
+    private fun updateFromTouch(x: Float) {
+        val left = paddingLeft.toFloat()
+        val right = (width-paddingRight).toFloat()
+        val fraction = ((x-left)/(right-left).coerceAtLeast(1f)).coerceIn(0f,1f)
+        progressMs = (fraction*durationMs.coerceAtLeast(1)).toInt()
+    }
+    override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+        when(event.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> { dragging=true; parent?.requestDisallowInterceptTouchEvent(true); updateFromTouch(event.x); return true }
+            android.view.MotionEvent.ACTION_MOVE -> { if(dragging) updateFromTouch(event.x); return true }
+            android.view.MotionEvent.ACTION_UP -> { if(dragging) { updateFromTouch(event.x); onSeek?.invoke(progressMs) }; dragging=false; parent?.requestDisallowInterceptTouchEvent(false); performClick(); return true }
+            android.view.MotionEvent.ACTION_CANCEL -> { dragging=false; parent?.requestDisallowInterceptTouchEvent(false); return true }
+        }
+        return true
+    }
+    override fun performClick(): Boolean { super.performClick(); return true }
+}
+
 private data class LocalTrack(
     val uri: Uri,
     val title: String,
@@ -750,7 +788,7 @@ class MediaCenterActivity : Activity() {
             holder.setOnClickListener(action)
         }
         var locked = false
-        tool("lock", "Lock controls") { locked = !locked; bottom.visibility = if (locked) View.GONE else View.VISIBLE }
+        tool("lock", "Lock controls") { locked = !locked; toast(if (locked) "Controls locked" else "Controls unlocked") }
         tool("volume", "Volume") { toast("Adjust volume with your device controls") }
         tool("rotate", "Rotate screen") {
             requestedOrientation = if (portrait) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
@@ -762,13 +800,7 @@ class MediaCenterActivity : Activity() {
         tool("cast", "Cast") { toast("No cast device connected") }
         if (portrait) bottom.addView(toolbar, lp(-1, dp(54)))
 
-        val seek = SeekBar(this).apply {
-            progressTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x66808080)
-            thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-            splitTrack = false; setPadding(dp(2), 0, dp(2), 0)
-        }
-        bottom.addView(seek, lp(-1, dp(30)).apply { topMargin = dp(if (portrait) 8 else 0) })
+        val seek = VideoProgressView(this)
         val timeRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         val elapsed = label("00:00", 12, 0xCCFFFFFF.toInt())
         val total = label("00:00", 12, 0xCCFFFFFF.toInt()).apply { gravity = Gravity.END }
@@ -800,7 +832,7 @@ class MediaCenterActivity : Activity() {
 
         video.setVideoURI(item.uri)
         video.setOnPreparedListener { mp ->
-            seek.max = mp.duration.coerceAtLeast(1); total.text = time(mp.duration.toLong())
+            seek.durationMs = mp.duration.coerceAtLeast(1); total.text = time(mp.duration.toLong())
             video.start(); playPause.setGlyph("pause")
             val task = object : Runnable {
                 override fun run() {
@@ -813,13 +845,7 @@ class MediaCenterActivity : Activity() {
             }
             videoProgressTask = task; handler.post(task)
         }
-        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser) elapsed.text = time(progress.toLong())
-            }
-            override fun onStartTrackingTouch(bar: SeekBar?) {}
-            override fun onStopTrackingTouch(bar: SeekBar?) { video.seekTo(bar?.progress ?: 0) }
-        })
+        seek.onSeek = { target -> video.seekTo(target) }
         video.setOnCompletionListener { playPause.setGlyph("play") }
         video.setOnErrorListener { _, _, _ -> toast("Can not play this video"); true }
     }
