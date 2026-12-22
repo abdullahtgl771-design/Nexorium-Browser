@@ -663,6 +663,10 @@ class MediaCenterActivity : Activity() {
                 setId(0, android.R.id.background)
                 setId(1, android.R.id.progress)
             }
+            // Force the played segment to pure white even if the active app theme
+            // supplies a dark/default SeekBar progress tint.
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            progressTintMode = android.graphics.PorterDuff.Mode.SRC_IN
             thumb = GradientDrawable().apply {
                 setColor(Color.TRANSPARENT)
                 setSize(0, 0)
