@@ -1714,6 +1714,7 @@ class MainActivity : Activity() {
 
         // Website fullscreen controls mirror the in-app Media Player layout.
         val fsCenter = LinearLayout(this).apply {
+            tag = "nex_fs_center"
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
@@ -1740,6 +1741,7 @@ class MainActivity : Activity() {
         fs.addView(fsCenter, FrameLayout.LayoutParams(wc, dp(76), Gravity.CENTER))
 
         val fsBottom = LinearLayout(this).apply {
+            tag = "nex_fs_bottom"
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(8), dp(14), dp(12))
             background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
@@ -1859,9 +1861,10 @@ class MainActivity : Activity() {
     private fun scheduleBarHide() {
         barRunnable?.let { handler.removeCallbacks(it) }
         val r = Runnable {
-            fsTop.animate().alpha(0f).setDuration(200).withEndAction {
-                if (fsTop.alpha < 0.1f) fsTop.visibility = View.GONE
-            }.start()
+            listOf<View>(fsTop, fs.findViewWithTag("nex_fs_center"), fs.findViewWithTag("nex_fs_bottom"))
+                .forEach { panel -> panel?.animate()?.alpha(0f)?.setDuration(200)?.withEndAction {
+                    if (panel.alpha < 0.1f) panel.visibility = View.GONE
+                }?.start() }
         }
         barRunnable = r
         handler.postDelayed(r, 3500L)
@@ -1873,15 +1876,20 @@ class MainActivity : Activity() {
             fsTop.alpha = 1f
             return
         }
+        val panels = listOf<View>(fsTop, fs.findViewWithTag("nex_fs_center"), fs.findViewWithTag("nex_fs_bottom")).filterNotNull()
         if (fsTop.visibility == View.VISIBLE && fsTop.alpha > 0.5f) {
             barRunnable?.let { handler.removeCallbacks(it) }
-            fsTop.animate().alpha(0f).setDuration(200).withEndAction {
-                if (fsTop.alpha < 0.1f) fsTop.visibility = View.GONE
-            }.start()
+            panels.forEach { panel ->
+                panel.animate().alpha(0f).setDuration(200).withEndAction {
+                    if (panel.alpha < 0.1f) panel.visibility = View.GONE
+                }.start()
+            }
         } else {
-            fsTop.animate().cancel()
-            fsTop.visibility = View.VISIBLE
-            fsTop.animate().alpha(1f).setDuration(200).start()
+            panels.forEach { panel ->
+                panel.animate().cancel()
+                panel.visibility = View.VISIBLE
+                panel.animate().alpha(1f).setDuration(200).start()
+            }
             scheduleBarHide()
         }
     }
