@@ -869,9 +869,8 @@ class MediaCenterActivity : Activity() {
             background = rounded(if (themeMode == "light") 0xFFF0F0F4.toInt() else 0xFF191919.toInt(), 28)
         }
         val unlockIcon = ImageView(this).apply {
-            setImageResource(R.drawable.ic_video_lock)
+            setImageResource(R.drawable.ic_video_unlock)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            rotation = 180f
         }
         unlockOverlay.addView(unlockIcon, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
         page.addView(unlockOverlay, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
@@ -883,7 +882,6 @@ class MediaCenterActivity : Activity() {
             bottom.visibility = if (value) View.GONE else View.VISIBLE
             center.visibility = if (value) View.GONE else View.VISIBLE
             unlockOverlay.visibility = if (value) View.VISIBLE else View.GONE
-            lockIcon.setImageResource(if (value) R.drawable.ic_video_lock else R.drawable.ic_video_lock)
             if (value) showHud("Video locked · tap unlock")
         }
         lockTool.setOnClickListener { setLocked(!videoControlsLocked) }
@@ -994,10 +992,11 @@ class MediaCenterActivity : Activity() {
         val detector = android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: android.view.MotionEvent): Boolean = true
             override fun onSingleTapConfirmed(e: android.view.MotionEvent): Boolean {
-                setControlsVisible(!controlsVisible)
+                if (!videoControlsLocked) setControlsVisible(!controlsVisible)
                 return true
             }
             override fun onDoubleTap(e: android.view.MotionEvent): Boolean {
+                if (videoControlsLocked) return true
                 if (e.x < page.width / 2f) {
                     video.seekTo((video.currentPosition - 10_000).coerceAtLeast(0))
                     showHud("−10 seconds")
@@ -1008,6 +1007,7 @@ class MediaCenterActivity : Activity() {
                 return true
             }
             override fun onLongPress(e: android.view.MotionEvent) {
+                if (videoControlsLocked) return
                 if (android.os.Build.VERSION.SDK_INT >= 23) {
                     try {
                         preparedPlayer?.let { player -> player.setPlaybackParams(player.playbackParams.setSpeed(2.0f)) }
@@ -1023,7 +1023,7 @@ class MediaCenterActivity : Activity() {
                 if (gestureSide == 0) gestureSide = if (e1.x < page.width / 2f) 1 else 2
                 if (gestureSide == 1) {
                     // Left side: swipe up dims, swipe down brightens.
-                    val delta = distanceY / page.height.toFloat() * 1.6f
+                    val delta = -distanceY / page.height.toFloat() * 1.6f
                     brightness = (brightness + delta).coerceIn(0.02f, 1f)
                     window.attributes = window.attributes.apply { screenBrightness = brightness }
                     showHud("Brightness " + (brightness * 100).toInt() + "%")
@@ -1060,7 +1060,6 @@ class MediaCenterActivity : Activity() {
             true
         }
 
-        pendingVideoWasPlaying = true
         video.setVideoURI(item.uri)
         video.setOnPreparedListener { mp ->
             preparedPlayer = mp
