@@ -837,7 +837,7 @@ class MediaCenterActivity : Activity() {
             val task = object : Runnable {
                 override fun run() {
                     if (video.isPlaying && !seek.isPressed) {
-                        seek.progress = video.currentPosition
+                        seek.progressMs = video.currentPosition
                         elapsed.text = time(video.currentPosition.toLong())
                     }
                     handler.postDelayed(this, 250)
