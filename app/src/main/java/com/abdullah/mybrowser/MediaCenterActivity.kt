@@ -140,131 +140,6 @@ private class AudioControlIconView(
     }
 }
 
-private class VideoGlyphView(
-    context: android.content.Context,
-    private val glyph: String,
-    private val tint: Int = Color.WHITE
-) : View(context) {
-    private val density = resources.displayMetrics.density
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = tint
-        style = Paint.Style.STROKE
-        strokeWidth = 2f * density
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
-    }
-    private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = tint; style = Paint.Style.FILL }
-    private val path = android.graphics.Path()
-    var isPlaying = true
-        private set
-
-    fun setGlyph(value: String) {
-        isPlaying = value != "play"
-        invalidate()
-    }
-
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        val cx = width / 2f
-        val cy = height / 2f
-        val unit = minOf(width, height).toFloat()
-        val u = unit * 0.30f
-        val stroke = when (glyph) {
-            "rewind", "forward" -> 1.8f * density
-            else -> 1.9f * density
-        }
-        paint.strokeWidth = stroke
-        fun line(x1: Float, y1: Float, x2: Float, y2: Float) = canvas.drawLine(x1, y1, x2, y2, paint)
-        fun circle(x: Float, y: Float, radius: Float) = canvas.drawCircle(x, y, radius, paint)
-        fun reset() { path.reset() }
-        when (glyph) {
-            "back" -> {
-                reset(); path.moveTo(cx + u*.30f, cy-u*.72f); path.lineTo(cx-u*.42f,cy); path.lineTo(cx+u*.30f,cy+u*.72f)
-                canvas.drawPath(path, paint)
-            }
-            "more" -> {
-                val r=1.65f*density
-                canvas.drawCircle(cx,cy-u*.62f,r,fill); canvas.drawCircle(cx,cy,r,fill); canvas.drawCircle(cx,cy+u*.62f,r,fill)
-            }
-            "ai" -> {
-                val rect=RectF(cx-u*.88f,cy-u*.66f,cx+u*.88f,cy+u*.66f)
-                canvas.drawRoundRect(rect,3f*density,3f*density,paint)
-                val old=paint.textSize; val oldAlign=paint.textAlign; val oldType=paint.typeface
-                paint.textSize=u*.70f; paint.textAlign=Paint.Align.CENTER; paint.typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
-                canvas.drawText("AI",cx,cy+u*.25f,paint)
-                paint.textSize=old; paint.textAlign=oldAlign; paint.typeface=oldType
-            }
-            "pause" -> {
-                if (isPlaying) {
-                    val w=u*.25f
-                    canvas.drawRoundRect(cx-u*.55f,cy-u*.78f,cx-u*.55f+w,cy+u*.78f,u*.06f,u*.06f,fill)
-                    canvas.drawRoundRect(cx+u*.30f,cy-u*.78f,cx+u*.30f+w,cy+u*.78f,u*.06f,u*.06f,fill)
-                } else {
-                    reset(); path.moveTo(cx-u*.48f,cy-u*.82f); path.lineTo(cx+u*.78f,cy); path.lineTo(cx-u*.48f,cy+u*.82f); path.close()
-                    canvas.drawPath(path,fill)
-                }
-            }
-            "rewind", "forward" -> {
-                val dir=if(glyph=="rewind") -1f else 1f
-                circle(cx,cy,u*.86f)
-                reset()
-                if(dir<0) {
-                    path.moveTo(cx-u*.30f,cy-u*.62f); path.lineTo(cx-u*.72f,cy-u*.62f); path.lineTo(cx-u*.72f,cy-u*.18f)
-                } else {
-                    path.moveTo(cx+u*.30f,cy-u*.62f); path.lineTo(cx+u*.72f,cy-u*.62f); path.lineTo(cx+u*.72f,cy-u*.18f)
-                }
-                canvas.drawPath(path,paint)
-                val old=paint.textSize; val oldAlign=paint.textAlign; val oldType=paint.typeface
-                paint.textSize=u*.64f; paint.textAlign=Paint.Align.CENTER; paint.typeface=Typeface.create("sans-serif-medium",Typeface.NORMAL)
-                canvas.drawText("10",cx,cy+u*.23f,paint)
-                paint.textSize=old; paint.textAlign=oldAlign; paint.typeface=oldType
-            }
-            "lock" -> {
-                canvas.drawRoundRect(cx-u*.54f,cy-u*.02f,cx+u*.54f,cy+u*.72f,u*.10f,u*.10f,paint)
-                reset(); path.moveTo(cx-u*.34f,cy-u*.02f); path.lineTo(cx-u*.34f,cy-u*.34f)
-                path.cubicTo(cx-u*.34f,cy-u*.86f,cx+u*.34f,cy-u*.86f,cx+u*.34f,cy-u*.34f); path.lineTo(cx+u*.34f,cy-u*.02f)
-                canvas.drawPath(path,paint)
-            }
-            "volume" -> {
-                reset(); path.moveTo(cx-u*.82f,cy-u*.28f); path.lineTo(cx-u*.48f,cy-u*.28f); path.lineTo(cx-u*.08f,cy-u*.62f)
-                path.lineTo(cx-u*.08f,cy+u*.62f); path.lineTo(cx-u*.48f,cy+u*.28f); path.lineTo(cx-u*.82f,cy+u*.28f); path.close()
-                canvas.drawPath(path,paint)
-                canvas.drawArc(cx-u*.28f,cy-u*.52f,cx+u*.78f,cy+u*.52f,-58f,116f,false,paint)
-                canvas.drawArc(cx-u*.35f,cy-u*.82f,cx+u*1.08f,cy+u*.82f,-55f,110f,false,paint)
-            }
-            "rotate" -> {
-                canvas.drawArc(cx-u*.72f,cy-u*.72f,cx+u*.72f,cy+u*.72f,45f,285f,false,paint)
-                reset(); path.moveTo(cx+u*.47f,cy-u*.72f); path.lineTo(cx+u*.83f,cy-u*.66f); path.lineTo(cx+u*.70f,cy-u*.30f)
-                canvas.drawPath(path,paint)
-            }
-            "fit" -> {
-                reset()
-                path.moveTo(cx-u*.78f,cy-u*.25f); path.lineTo(cx-u*.78f,cy-u*.78f); path.lineTo(cx-u*.25f,cy-u*.78f)
-                path.moveTo(cx+u*.25f,cy-u*.78f); path.lineTo(cx+u*.78f,cy-u*.78f); path.lineTo(cx+u*.78f,cy-u*.25f)
-                path.moveTo(cx+u*.78f,cy+u*.25f); path.lineTo(cx+u*.78f,cy+u*.78f); path.lineTo(cx+u*.25f,cy+u*.78f)
-                path.moveTo(cx-u*.25f,cy+u*.78f); path.lineTo(cx-u*.78f,cy+u*.78f); path.lineTo(cx-u*.78f,cy+u*.25f)
-                canvas.drawPath(path,paint)
-            }
-            "timer" -> {
-                circle(cx,cy,u*.78f); line(cx,cy-u*.98f,cx,cy-u*.78f)
-                line(cx,cy,cx,cy-u*.40f); line(cx,cy,cx+u*.36f,cy+u*.20f)
-            }
-            "audio" -> {
-                reset(); path.moveTo(cx-u*.82f,cy+u*.18f); path.lineTo(cx-u*.82f,cy-u*.08f)
-                path.cubicTo(cx-u*.82f,cy-u*.72f,cx+u*.82f,cy-u*.72f,cx+u*.82f,cy-u*.08f)
-                path.lineTo(cx+u*.82f,cy+u*.38f); path.lineTo(cx+u*.52f,cy+u*.38f); path.lineTo(cx+u*.52f,cy-u*.08f)
-                path.moveTo(cx-u*.82f,cy+u*.38f); path.lineTo(cx-u*.52f,cy+u*.38f); path.lineTo(cx-u*.52f,cy-u*.08f)
-                canvas.drawPath(path,paint)
-            }
-            "cast" -> {
-                canvas.drawRoundRect(cx-u*.78f,cy-u*.65f,cx+u*.78f,cy+u*.40f,2f*density,2f*density,paint)
-                canvas.drawArc(cx-u*.86f,cy+u*.02f,cx+u*.10f,cy+u*.98f,270f,90f,false,paint)
-                canvas.drawArc(cx-u*.86f,cy-u*.24f,cx+u*.36f,cy+u*.98f,270f,90f,false,paint)
-                canvas.drawCircle(cx-u*.70f,cy+u*.72f,1.7f*density,fill)
-            }
-        }
-    }
-}
 private class VideoProgressView(context: android.content.Context) : View(context) {
     private val density = resources.displayMetrics.density
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66808080; style = Paint.Style.FILL }
@@ -830,16 +705,26 @@ class MediaCenterActivity : Activity() {
                 intArrayOf(0xB8000000.toInt(), 0x00000000)
             )
         }
-        val back = VideoGlyphView(this, "back")
+        fun toolbarIcon(resourceId: Int, holderWidth: Int, holderHeight: Int, iconSize: Int): FrameLayout {
+            val holder = FrameLayout(this)
+            val icon = ImageView(this).apply {
+                setImageResource(resourceId)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = null
+            }
+            holder.addView(icon, FrameLayout.LayoutParams(dp(iconSize), dp(iconSize), Gravity.CENTER))
+            return holder
+        }
+        val back = toolbarIcon(R.drawable.ic_video_chevron_down, 42, 52, 24)
         top.addView(back, lp(dp(42), dp(52)))
         back.setOnClickListener { showLibrary() }
         top.addView(label(item.title, 16, Color.WHITE, true).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }, lp(0, dp(52), 1f))
-        val ai = VideoGlyphView(this, "ai")
+        val ai = toolbarIcon(R.drawable.ic_video_ai, 42, 48, 22)
         top.addView(ai, lp(dp(42), dp(48)))
-        val menu = VideoGlyphView(this, "more")
+        val menu = toolbarIcon(R.drawable.ic_video_more, 34, 48, 24)
         top.addView(menu, lp(dp(34), dp(48)))
         menu.setOnClickListener { showVideoOptions(video) }
         page.addView(top, FrameLayout.LayoutParams(-1, dp(54), Gravity.TOP))
@@ -848,24 +733,45 @@ class MediaCenterActivity : Activity() {
             gravity = Gravity.CENTER
             orientation = LinearLayout.HORIZONTAL
         }
-        fun centerControl(glyph: String, action: () -> Unit, width: Int) {
-            val v = VideoGlyphView(this, glyph)
-            center.addView(v, lp(dp(width), dp(66)))
-            v.setOnClickListener { action() }
+        fun centerControl(iconResource: Int, action: () -> Unit, width: Int) {
+            val holder = FrameLayout(this)
+            val icon = ImageView(this).apply {
+                setImageResource(iconResource)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }
+            holder.addView(icon, FrameLayout.LayoutParams(dp(38), dp(38), Gravity.CENTER))
+            val ten = TextView(this).apply {
+                text = "10"
+                textSize = 10f
+                setTextColor(Color.WHITE)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                gravity = Gravity.CENTER
+            }
+            holder.addView(ten, FrameLayout.LayoutParams(dp(18), dp(14), Gravity.CENTER))
+            center.addView(holder, lp(dp(width), dp(66)))
+            holder.setOnClickListener { action() }
         }
-        centerControl("rewind", { video.seekTo((video.currentPosition - 10_000).coerceAtLeast(0)) }, 62)
-        val playPause = VideoGlyphView(this, "pause")
-        center.addView(playPause, lp(dp(70), dp(70)))
-        playPause.setOnClickListener {
+        centerControl(R.drawable.ic_video_rewind, { video.seekTo((video.currentPosition - 10_000).coerceAtLeast(0)) }, 62)
+        val playHolder = FrameLayout(this)
+        val playPause = ImageView(this).apply {
+            setImageResource(R.drawable.ic_video_pause)
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            contentDescription = "Pause"
+        }
+        playHolder.addView(playPause, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
+        center.addView(playHolder, lp(dp(70), dp(70)))
+        playHolder.setOnClickListener {
             if (video.isPlaying) {
                 video.pause()
-                playPause.setGlyph("play")
+                playPause.setImageResource(R.drawable.ic_video_play)
+                playPause.contentDescription = "Play"
             } else {
                 video.start()
-                playPause.setGlyph("pause")
+                playPause.setImageResource(R.drawable.ic_video_pause)
+                playPause.contentDescription = "Pause"
             }
         }
-        centerControl("forward", { video.seekTo((video.currentPosition + 10_000).coerceAtMost(video.duration)) }, 62)
+        centerControl(R.drawable.ic_video_forward, { video.seekTo((video.currentPosition + 10_000).coerceAtMost(video.duration)) }, 62)
         page.addView(center, FrameLayout.LayoutParams(-2, dp(74), Gravity.CENTER))
 
         val bottom = LinearLayout(this).apply {
@@ -880,27 +786,40 @@ class MediaCenterActivity : Activity() {
             gravity = Gravity.CENTER
             orientation = LinearLayout.HORIZONTAL
         }
-        fun tool(glyph: String, description: String, action: () -> Unit) {
+        fun tool(iconResource: Int, description: String, action: () -> Unit) {
             val holder = FrameLayout(this)
-            holder.addView(VideoGlyphView(this, glyph), FrameLayout.LayoutParams(-1, -1))
-            toolbar.addView(holder, LinearLayout.LayoutParams(0, dp(44), 1f))
+            if (portrait) {
+                val circle = View(this).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(0xFF191919.toInt())
+                    }
+                }
+                holder.addView(circle, FrameLayout.LayoutParams(dp(44), dp(44), Gravity.CENTER))
+            }
+            val icon = ImageView(this).apply {
+                setImageResource(iconResource)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }
+            holder.addView(icon, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+            toolbar.addView(holder, LinearLayout.LayoutParams(0, dp(if (portrait) 52 else 44), 1f))
             holder.contentDescription = description
             holder.setOnClickListener { action() }
         }
         var locked = false
-        tool("lock", "Lock controls") {
+        tool(R.drawable.ic_video_lock, "Lock controls") {
             locked = !locked
             toast(if (locked) "Controls locked" else "Controls unlocked")
         }
-        tool("volume", "Volume") { toast("Adjust volume with your device controls") }
-        tool("rotate", "Rotate screen") {
+        tool(R.drawable.ic_video_volume, "Volume") { toast("Adjust volume with your device controls") }
+        tool(R.drawable.ic_video_rotate, "Rotate screen") {
             requestedOrientation = if (portrait) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
-        tool("fit", "Fit screen") { toast("Video is fitted to the available screen") }
-        tool("timer", "Sleep timer") { showVideoSleepTimer(video) }
-        tool("audio", "Audio options") { showVideoOptions(video) }
-        tool("cast", "Cast") { toast("No cast device connected") }
+        tool(R.drawable.ic_video_fit, "Fit screen") { toast("Video is fitted to the available screen") }
+        tool(R.drawable.ic_video_timer, "Sleep timer") { showVideoSleepTimer(video) }
+        tool(R.drawable.ic_video_headphones, "Audio options") { showVideoOptions(video) }
+        tool(R.drawable.ic_video_cast, "Cast") { toast("No cast device connected") }
 
         val seek = VideoProgressView(this).apply {
             contentDescription = "Video progress"
@@ -913,7 +832,7 @@ class MediaCenterActivity : Activity() {
         timeRow.addView(total, lp(-2, dp(18)))
 
         if (portrait) {
-            bottom.addView(toolbar, lp(-1, dp(46)))
+            bottom.addView(toolbar, lp(-1, dp(52)))
             bottom.addView(seek, lp(-1, dp(20)).apply { topMargin = dp(4) })
             bottom.addView(timeRow, lp(-1, dp(18)))
         } else {
@@ -1052,7 +971,7 @@ class MediaCenterActivity : Activity() {
             seek.durationMs = mp.duration.coerceAtLeast(1)
             total.text = time(mp.duration.toLong())
             video.start()
-            playPause.setGlyph("pause")
+            playPause.setImageResource(R.drawable.ic_video_pause)
             val task = object : Runnable {
                 override fun run() {
                     if (video.isPlaying && !seek.isPressed) {
@@ -1066,7 +985,7 @@ class MediaCenterActivity : Activity() {
             handler.post(task)
         }
         seek.onSeek = { target -> video.seekTo(target) }
-        video.setOnCompletionListener { playPause.setGlyph("play") }
+        video.setOnCompletionListener { playPause.setImageResource(R.drawable.ic_video_play) }
         video.setOnErrorListener { _, _, _ ->
             toast("Can not play this video")
             true
