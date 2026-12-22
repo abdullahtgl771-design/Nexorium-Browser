@@ -239,6 +239,7 @@ class MediaCenterActivity : Activity() {
     private var pendingVideoPosition = 0
     private var pendingVideoWasPlaying = true
     private var videoScaleMode = ScalableVideoView.ScaleMode.FIT
+    private var videoPlaybackSpeed = 1f
     private lateinit var root: FrameLayout
     private val themeMode get() = prefs.getString("theme", "oled") ?: "oled"
     private val light get() = themeMode == "light"
@@ -767,6 +768,7 @@ class MediaCenterActivity : Activity() {
         top.addView(ai, lp(dp(42), dp(48)))
         val speedLabel = label("1×", 14, Color.WHITE, true).apply { gravity = Gravity.CENTER }
         top.addView(speedLabel, lp(dp(48), dp(48)))
+        speedLabel.text = videoPlaybackSpeed.toString() + "×"
         speedLabel.setOnClickListener { showVideoSpeedOptions(speedLabel) }
         page.addView(top, FrameLayout.LayoutParams(-1, dp(54), Gravity.TOP))
 
@@ -1033,7 +1035,7 @@ class MediaCenterActivity : Activity() {
                 if (gestureSide == 0) gestureSide = if (e1.x < page.width / 2f) 1 else 2
                 if (gestureSide == 1) {
                     // Left side: swipe up dims, swipe down brightens.
-                    val delta = distanceY / page.height.toFloat() * 1.6f
+                    val delta = -distanceY / page.height.toFloat() * 1.6f
                     brightness = (brightness + delta).coerceIn(0.02f, 1f)
                     window.attributes = window.attributes.apply { screenBrightness = brightness }
                     showLevelHud("Brightness", brightness, true)
@@ -1121,6 +1123,22 @@ class MediaCenterActivity : Activity() {
         ))
     }
 
+    private fun showVideoSpeedOptions(anchor: View) {
+        val choices = listOf(1f, 1.5f, 2f, 2.5f, 3f)
+        showFlatChoiceDialog("Playback speed", choices.map { speed ->
+            (if (speed == videoPlaybackSpeed) "✓  " else "") + speed.toString() + "×" to {
+                videoPlaybackSpeed = speed
+                val current = root.findViewWithTag<ScalableVideoView>("nex_video_view")
+                if (Build.VERSION.SDK_INT >= 23) {
+                    try { current?.let { view -> view.setOnPreparedListener { mp ->
+                        try { mp.playbackParams = mp.playbackParams.setSpeed(videoPlaybackSpeed) } catch (_: Exception) {}
+                    } } } catch (_: Exception) {}
+                }
+                (anchor as? TextView)?.text = speed.toString() + "×"
+            }
+        })
+    }
+
     private fun showVideoSleepTimer(video: VideoView) {
         val dialog = Dialog(this)
         val panel = LinearLayout(this).apply {
@@ -1144,6 +1162,39 @@ class MediaCenterActivity : Activity() {
             }
             panel.addView(option, lp(-1, dp(46)).apply { topMargin = dp(6) })
         }
+        val customRow = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.HORIZONTAL
+        }
+        val customMinutes = EditText(this).apply {
+            hint = "Custom minutes"
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            setSingleLine(true)
+            textSize = 14f
+            setTextColor(textColor)
+            setHintTextColor(mutedColor)
+            background = rounded(if (themeMode == "light") 0xFFF0F0F4.toInt() else if (themeMode == "oled") 0xFF171717.toInt() else 0xFF302842.toInt(), 10)
+            setPadding(dp(12), 0, dp(12), 0)
+        }
+        val setCustom = TextView(this).apply {
+            text = "Set"
+            textSize = 14f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            setTextColor(accent)
+            gravity = Gravity.CENTER
+            setOnClickListener {
+                val minutes = customMinutes.text.toString().toIntOrNull()
+                if (minutes == null || minutes !in 1..1440) {
+                    customMinutes.error = "Enter 1–1440 minutes"
+                } else {
+                    dialog.dismiss()
+                    setVideoSleepTimer(video, minutes)
+                }
+            }
+        }
+        customRow.addView(customMinutes, lp(0, dp(46), 1f))
+        customRow.addView(setCustom, lp(dp(58), dp(46)))
+        panel.addView(customRow, lp(-1, dp(46)).apply { topMargin = dp(8) })
         val actions = LinearLayout(this).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
         val cancelTimer = TextView(this).apply {
             text = "Cancel timer"
