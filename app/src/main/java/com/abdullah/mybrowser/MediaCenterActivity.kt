@@ -139,6 +139,42 @@ private class AudioControlIconView(
     }
 }
 
+private class VideoGlyphView(
+    context: android.content.Context,
+    private val glyph: String,
+    private val tint: Int = Color.WHITE
+) : View(context) {
+    private val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = tint; style = Paint.Style.STROKE
+        strokeWidth = 2.2f * resources.displayMetrics.density
+        strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
+    }
+    var active = false
+        set(value) { field = value; invalidate() }
+    fun setGlyph(value: String) { active = value == "play"; invalidate() }
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val cx = width / 2f; val cy = height / 2f
+        val u = minOf(width, height) * .30f
+        fun rect(l: Float,t: Float,r: Float,b: Float,rad: Float=3f) = canvas.drawRoundRect(l,t,r,b,rad,rad,p)
+        when (if (glyph == "pause" && active) "play" else glyph) {
+            "back" -> { canvas.drawLine(cx+u*.45f,cy-u*.8f,cx-u*.35f,cy,p); canvas.drawLine(cx-u*.35f,cy,cx+u*.45f,cy+u*.8f,p) }
+            "more" -> { p.style=Paint.Style.FILL; canvas.drawCircle(cx,cy-u*.65f,u*.12f,p); canvas.drawCircle(cx,cy,u*.12f,p); canvas.drawCircle(cx,cy+u*.65f,u*.12f,p); p.style=Paint.Style.STROKE }
+            "ai" -> { rect(cx-u*.8f,cy-u*.65f,cx+u*.8f,cy+u*.65f,u*.16f); p.textSize=u*.9f; p.typeface=Typeface.create("sans-serif",Typeface.BOLD); p.textAlign=Paint.Align.CENTER; canvas.drawText("AI",cx,cy+u*.28f,p); p.typeface=Typeface.DEFAULT; p.textAlign=Paint.Align.LEFT }
+            "pause" -> { p.style=Paint.Style.FILL; rect(cx-u*.55f,cy-u,cx-u*.12f,cy+u,u*.12f); rect(cx+u*.12f,cy-u,cx+u*.55f,cy+u,u*.12f); p.style=Paint.Style.STROKE }
+            "play" -> { p.style=Paint.Style.FILL; canvas.drawPath(android.graphics.Path().apply { moveTo(cx-u*.55f,cy-u); lineTo(cx+u*.8f,cy); lineTo(cx-u*.55f,cy+u); close() },p); p.style=Paint.Style.STROKE }
+            "rewind","forward" -> { val dir=if(glyph=="rewind") -1f else 1f; canvas.drawPath(android.graphics.Path().apply { moveTo(cx+dir*u*.75f,cy-u*.7f); lineTo(cx-dir*u*.65f,cy); lineTo(cx+dir*u*.75f,cy+u*.7f) },p); p.textSize=u*.65f; p.typeface=Typeface.DEFAULT_BOLD; p.textAlign=Paint.Align.CENTER; canvas.drawText("10",cx,cy+u*.24f,p); p.typeface=Typeface.DEFAULT; p.textAlign=Paint.Align.LEFT }
+            "lock" -> { rect(cx-u*.62f,cy-u*.05f,cx+u*.62f,cy+u*.85f,u*.12f); canvas.drawPath(android.graphics.Path().apply { moveTo(cx-u*.4f,cy-u*.05f); lineTo(cx-u*.4f,cy-u*.48f); quadTo(cx,cy-u*1.1f,cx+u*.4f,cy-u*.48f); lineTo(cx+u*.4f,cy-u*.05f) },p) }
+            "volume" -> { canvas.drawPath(android.graphics.Path().apply { moveTo(cx-u*.9f,cy-u*.3f); lineTo(cx-u*.45f,cy-u*.3f); lineTo(cx+u*.1f,cy-u*.8f); lineTo(cx+u*.1f,cy+u*.8f); lineTo(cx-u*.45f,cy+u*.3f); lineTo(cx-u*.9f,cy+u*.3f); close() },p); canvas.drawArc(cx-u*.15f,cy-u*.62f,cx+u*.9f,cy+u*.62f,-60f,120f,false,p) }
+            "rotate" -> { canvas.drawArc(cx-u,cy-u,cx+u,cy+u,35f,280f,false,p); canvas.drawPath(android.graphics.Path().apply { moveTo(cx+u*.75f,cy-u*.72f); lineTo(cx+u*.92f,cy-u*.12f); lineTo(cx+u*.32f,cy-u*.18f) },p) }
+            "fit" -> { canvas.drawPath(android.graphics.Path().apply { moveTo(cx-u,cy-u*.35f); lineTo(cx-u,cy-u); lineTo(cx-u*.35f,cy-u); moveTo(cx+u*.35f,cy-u); lineTo(cx+u,cy-u); lineTo(cx+u,cy-u*.35f); moveTo(cx+u,cy+u*.35f); lineTo(cx+u,cy+u); lineTo(cx+u*.35f,cy+u); moveTo(cx-u*.35f,cy+u); lineTo(cx-u,cy+u); lineTo(cx-u,cy+u*.35f) },p) }
+            "timer" -> { canvas.drawCircle(cx,cy,u*.85f,p); canvas.drawLine(cx,cy,cx,cy-u*.48f,p); canvas.drawLine(cx,cy,cx+u*.4f,cy+u*.25f,p) }
+            "audio" -> { canvas.drawPath(android.graphics.Path().apply { moveTo(cx-u*.85f,cy); cubicTo(cx-u*.85f,cy-u*1.25f,cx+u*.85f,cy-u*1.25f,cx+u*.85f,cy); lineTo(cx+u*.85f,cy+u*.5f); lineTo(cx+u*.48f,cy+u*.5f); lineTo(cx+u*.48f,cy-u*.1f); moveTo(cx-u*.85f,cy+u*.5f); lineTo(cx-u*.48f,cy+u*.5f); lineTo(cx-u*.48f,cy-u*.1f) },p) }
+            "cast" -> { rect(cx-u*.8f,cy-u*.65f,cx+u*.8f,cy+u*.55f,u*.12f); canvas.drawArc(cx-u*.8f,cy+.05f*u,cx-u*.05f,cy+u*.8f,270f,90f,false,p); canvas.drawArc(cx-u*.8f,cy-u*.25f,cx+u*.25f,cy+u*.8f,270f,90f,false,p) }
+        }
+    }
+}
+
 private data class LocalTrack(
     val uri: Uri,
     val title: String,
@@ -532,7 +568,7 @@ class MediaCenterActivity : Activity() {
                 setColor(if (light) 0x66808088 else 0x668F8B9B)
                 cornerRadius = dp(8).toFloat()
             }
-            val played = RoundedLevelDrawable(accent, dp(8).toFloat())
+            val played = RoundedLevelDrawable(Color.WHITE, dp(8).toFloat())
             progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(track, played)).apply {
                 setId(0, android.R.id.background)
                 setId(1, android.R.id.progress)
@@ -641,40 +677,177 @@ class MediaCenterActivity : Activity() {
 
     private fun showVideo(item: LocalTrack) {
         showingPlayer = true
+        currentIndex = tracks.indexOf(item).takeIf { it >= 0 } ?: currentIndex
         stopPlayer()
         videoProgressTask?.let { handler.removeCallbacks(it) }
+        videoProgressTask = null
         root.removeAllViews()
         root.setBackgroundColor(Color.BLACK)
-        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK) }
-        val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(dp(8), 0, dp(12), 0) }
-        top.addView(label("‹", 34, Color.WHITE).apply { gravity = Gravity.CENTER; setOnClickListener { showLibrary() } }, lp(dp(44), dp(52)))
-        top.addView(label(item.title, 16, Color.WHITE, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }, lp(0, dp(52), 1f))
-        page.addView(top, lp(-1, dp(52)))
+        window.statusBarColor = Color.BLACK
+        window.navigationBarColor = Color.BLACK
+
+        val portrait = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
+        val page = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         val video = VideoView(this)
-        page.addView(video, lp(-1, 0, 1f))
-        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(12), dp(6), dp(12), dp(10)); background = ColorDrawableCompat(Color.BLACK) }
-        val play = label("⏸", 25, Color.WHITE).apply { gravity = Gravity.CENTER; setOnClickListener { if (video.isPlaying) { video.pause(); text = "▶" } else { video.start(); text = "⏸" } } }
-        controls.addView(play, lp(dp(48), dp(46)))
-        val seek = SeekBar(this).apply { progressTintList = android.content.res.ColorStateList.valueOf(Color.WHITE); thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE) }
-        controls.addView(seek, lp(0, dp(42), 1f))
-        page.addView(controls, lp(-1, dp(58)))
+        page.addView(video, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), 0, dp(10), 0)
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0xCC000000.toInt(), 0x00000000)
+            )
+        }
+        val back = VideoGlyphView(this, "back")
+        top.addView(back, lp(dp(40), dp(52)))
+        back.setOnClickListener { showLibrary() }
+        top.addView(label(item.title, 17, Color.WHITE, true).apply {
+            maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+        }, lp(0, dp(52), 1f))
+        val ai = VideoGlyphView(this, "ai")
+        top.addView(ai, lp(dp(42), dp(48)))
+        ai.setOnClickListener { toast("AI features are not available for this video yet") }
+        val menu = VideoGlyphView(this, "more")
+        top.addView(menu, lp(dp(38), dp(48)))
+        menu.setOnClickListener { showVideoOptions(video) }
+        page.addView(top, FrameLayout.LayoutParams(-1, dp(56), Gravity.TOP))
+
+        val center = LinearLayout(this).apply {
+            gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL
+            background = rounded(0x22000000, 48)
+        }
+        fun centerControl(glyph: String, action: () -> Unit, size: Int) {
+            val v = VideoGlyphView(this, glyph)
+            center.addView(v, lp(dp(size), dp(62)))
+            v.setOnClickListener(action)
+        }
+        centerControl("rewind", { video.seekTo((video.currentPosition - 10_000).coerceAtLeast(0)) }, 62)
+        val playPause = VideoGlyphView(this, "pause")
+        center.addView(playPause, lp(dp(76), dp(76)))
+        playPause.setOnClickListener {
+            if (video.isPlaying) { video.pause(); playPause.setGlyph("play") }
+            else { video.start(); playPause.setGlyph("pause") }
+        }
+        centerControl("forward", { video.seekTo((video.currentPosition + video.duration.coerceAtLeast(0) * 1).coerceAtMost(video.duration)) }, 62)
+        page.addView(center, FrameLayout.LayoutParams(-2, dp(78), Gravity.CENTER))
+
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(12), dp(8), dp(12), dp(10))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+                intArrayOf(0xE6000000.toInt(), 0x00000000)
+            )
+        }
+        val toolbar = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.HORIZONTAL }
+        fun tool(glyph: String, description: String, action: () -> Unit) {
+            val holder = FrameLayout(this).apply { background = rounded(0x33000000, 30) }
+            holder.addView(VideoGlyphView(this, glyph), FrameLayout.LayoutParams(-1, -1))
+            toolbar.addView(holder, LinearLayout.LayoutParams(0, dp(48), 1f).apply {
+                leftMargin = dp(3); rightMargin = dp(3)
+            })
+            holder.contentDescription = description
+            holder.setOnClickListener(action)
+        }
+        var locked = false
+        tool("lock", "Lock controls") { locked = !locked; bottom.visibility = if (locked) View.GONE else View.VISIBLE }
+        tool("volume", "Volume") { toast("Adjust volume with your device controls") }
+        tool("rotate", "Rotate screen") {
+            requestedOrientation = if (portrait) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+        tool("fit", "Fit screen") { toast("Video is fitted to the available screen") }
+        tool("timer", "Sleep timer") { showVideoSleepTimer(video) }
+        tool("audio", "Audio options") { showVideoOptions(video) }
+        tool("cast", "Cast") { toast("No cast device connected") }
+        if (portrait) bottom.addView(toolbar, lp(-1, dp(54)))
+
+        val seek = SeekBar(this).apply {
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x66808080)
+            thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            splitTrack = false; setPadding(dp(2), 0, dp(2), 0)
+        }
+        bottom.addView(seek, lp(-1, dp(30)).apply { topMargin = dp(if (portrait) 8 else 0) })
+        val timeRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        val elapsed = label("00:00", 12, 0xCCFFFFFF.toInt())
+        val total = label("00:00", 12, 0xCCFFFFFF.toInt()).apply { gravity = Gravity.END }
+        timeRow.addView(elapsed, lp(0, dp(20), 1f)); timeRow.addView(total, lp(-2, dp(20)))
+        bottom.addView(timeRow, lp(-1, dp(20)))
+        if (!portrait) bottom.addView(toolbar, lp(-1, dp(54)).apply { topMargin = dp(6) })
+
+        val strip = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false; clipToPadding = false; setPadding(0, dp(6), 0, 0)
+        }
+        val thumbs = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        tracks.filter { it.isVideo }.forEach { track ->
+            val frame = FrameLayout(this).apply {
+                background = rounded(if (track.uri == item.uri) Color.WHITE else 0x44222222, 14)
+                setPadding(dp(3), dp(3), dp(3), dp(3)); clipToOutline = true
+            }
+            val image = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; background = rounded(0xFF242424.toInt(), 10) }
+            frame.addView(image, FrameLayout.LayoutParams(dp(104), dp(58)))
+            thumbs.addView(frame, LinearLayout.LayoutParams(dp(110), dp(64)).apply { rightMargin = dp(8) })
+            frame.setOnClickListener { showVideo(track) }
+            Thread {
+                val bitmap = loadVideoThumbnail(track.uri)
+                runOnUiThread { if (!isFinishing && bitmap != null && image.parent != null) image.setImageBitmap(bitmap) }
+            }.start()
+        }
+        strip.addView(thumbs); bottom.addView(strip, lp(-1, dp(72)))
+        page.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
+
         video.setVideoURI(item.uri)
         video.setOnPreparedListener { mp ->
-            seek.max = mp.duration.coerceAtLeast(1)
-            video.start()
-            play.text = "⏸"
-            val task = object : Runnable { override fun run() { if (video.isPlaying) seek.progress = video.currentPosition; handler.postDelayed(this, 100) } }
-            videoProgressTask = task
-            handler.post(task)
+            seek.max = mp.duration.coerceAtLeast(1); total.text = time(mp.duration.toLong())
+            video.start(); playPause.setGlyph("pause")
+            val task = object : Runnable {
+                override fun run() {
+                    if (video.isPlaying && !seek.isPressed) {
+                        seek.progress = video.currentPosition
+                        elapsed.text = time(video.currentPosition.toLong())
+                    }
+                    handler.postDelayed(this, 250)
+                }
+            }
+            videoProgressTask = task; handler.post(task)
         }
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {}
+            override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) elapsed.text = time(progress.toLong())
+            }
             override fun onStartTrackingTouch(bar: SeekBar?) {}
             override fun onStopTrackingTouch(bar: SeekBar?) { video.seekTo(bar?.progress ?: 0) }
         })
-        video.setOnCompletionListener { play.text = "▶" }
+        video.setOnCompletionListener { playPause.setGlyph("play") }
         video.setOnErrorListener { _, _, _ -> toast("Can not play this video"); true }
+    }
+
+    private fun showVideoOptions(video: VideoView) {
+        showFlatChoiceDialog("Video options", listOf(
+            "Playback speed" to { toast("Playback speed control is not supported by this video player yet") },
+            "Audio channel" to { toast("Audio track selection is not supported by this video source") },
+            "Video information" to { showFlatChoiceDialog("Video information", listOf(
+                (tracks.getOrNull(currentIndex)?.title ?: "Current video") to { }
+            )) }
+        ))
+    }
+
+    private fun showVideoSleepTimer(video: VideoView) {
+        showFlatChoiceDialog("Sleep timer", listOf(
+            "15 minutes" to { setVideoSleepTimer(video, 15) },
+            "30 minutes" to { setVideoSleepTimer(video, 30) },
+            "45 minutes" to { setVideoSleepTimer(video, 45) },
+            "Cancel timer" to { sleepTimer?.let { handler.removeCallbacks(it) }; sleepTimer = null; toast("Sleep timer cancelled") }
+        ))
+    }
+
+    private fun setVideoSleepTimer(video: VideoView, minutes: Int) {
+        sleepTimer?.let { handler.removeCallbacks(it) }
+        val task = Runnable { video.pause(); toast("Sleep timer finished") }
+        sleepTimer = task; handler.postDelayed(task, minutes * 60_000L)
+        toast("Sleep timer set for " + minutes + " minutes")
     }
 
     private fun ColorDrawableCompat(color: Int) = android.graphics.drawable.ColorDrawable(color)
