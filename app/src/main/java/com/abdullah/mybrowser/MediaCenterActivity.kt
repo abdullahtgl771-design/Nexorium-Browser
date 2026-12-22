@@ -1092,7 +1092,6 @@ class MediaCenterActivity : Activity() {
             if (Build.VERSION.SDK_INT >= 23) {
                 try { mp.playbackParams = mp.playbackParams.setSpeed(videoPlaybackSpeed) } catch (_: Exception) {}
             }
-            speedLabel.text = videoPlaybackSpeed.toString() + "×"
             if (pendingVideoWasPlaying) {
                 video.start()
                 playPause.setImageResource(R.drawable.ic_video_pause)
@@ -1120,7 +1119,7 @@ class MediaCenterActivity : Activity() {
         }
     }
 
-    private fun showVideoOptions(video: VideoView) {
+    private fun showVideoOptions(video: ScalableVideoView) {
         val dialog = Dialog(this)
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
