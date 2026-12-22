@@ -1712,6 +1712,77 @@ class MainActivity : Activity() {
         hudBox.visibility = View.GONE
         fs.addView(hudBox, FrameLayout.LayoutParams(dp(220), dp(82), Gravity.CENTER))
 
+        // Website fullscreen controls mirror the in-app Media Player layout.
+        val fsCenter = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+            }
+        }
+        fun centerAction(text: String, size: Int, action: () -> Unit): TextView {
+            return TextView(this).apply {
+                this.text = text
+                textSize = size.toFloat()
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x99000000.toInt()) }
+                setOnClickListener { action() }
+            }
+        }
+        fsCenter.addView(centerAction("−10", 13) { videoJs("v.currentTime=Math.max(0,v.currentTime-10)") }, lp(dp(54), dp(54)))
+        val fsPlay = centerAction("Ⅱ", 25) {
+            videoJs("if(v.paused){v.play()}else{v.pause()}")
+        }
+        fsCenter.addView(fsPlay, lp(dp(68), dp(68)))
+        fsCenter.addView(centerAction("+10", 13) { videoJs("v.currentTime=Math.min(v.duration||1e9,v.currentTime+10)") }, lp(dp(54), dp(54)))
+        fs.addView(fsCenter, FrameLayout.LayoutParams(wc, dp(76), Gravity.CENTER))
+
+        val fsBottom = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(8), dp(14), dp(12))
+            background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                intArrayOf(0xD9000000.toInt(), Color.TRANSPARENT))
+        }
+        val fsSeek = SeekBar(this).apply {
+            max = 1000
+            progressTintList = ColorStateList.valueOf(Color.WHITE)
+            progressBackgroundTintList = ColorStateList.valueOf(0x66FFFFFF)
+            thumbTintList = ColorStateList.valueOf(Color.WHITE)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                    if (fromUser) videoJs("if(v.duration>0)v.currentTime=v.duration*"+(progress/1000.0))
+                }
+                override fun onStartTrackingTouch(seekBar: SeekBar?) { barRunnable?.let { handler.removeCallbacks(it) } }
+                override fun onStopTrackingTouch(seekBar: SeekBar?) { scheduleBarHide() }
+            })
+        }
+        fsBottom.addView(fsSeek, lp(mp, dp(24)))
+        val fsTools = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        }
+        fun fsTool(icon: Int, description: String, action: () -> Unit) {
+            val holder = FrameLayout(this).apply {
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xAA191919.toInt()) }
+                contentDescription = description
+                setOnClickListener { action() }
+            }
+            val image = ImageView(this).apply { setImageResource(icon); scaleType = ImageView.ScaleType.FIT_CENTER }
+            holder.addView(image, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+            fsTools.addView(holder, lp(dp(48), dp(48)))
+        }
+        fsTool(R.drawable.ic_video_lock, "Lock controls") { fsLock.performClick() }
+        fsTool(R.drawable.ic_video_volume, "Mute or unmute") { videoJs("v.muted=!v.muted") }
+        fsTool(R.drawable.ic_video_rotate, "Rotate screen") { cycleRotation() }
+        fsTool(R.drawable.ic_video_fit, "Video size") { cycleFit() }
+        fsTool(R.drawable.ic_video_timer, "Sleep timer") { showVideoQuickActions() }
+        fsTool(R.drawable.ic_video_headphones, "Audio options") { videoJs("v.controls=!v.controls") }
+        fsTool(R.drawable.ic_video_cast, "Cast") { toast("Cast is not available for this website player") }
+        fsBottom.addView(fsTools, lp(mp, dp(50)))
+        fs.addView(fsBottom, FrameLayout.LayoutParams(mp, wc, Gravity.BOTTOM))
+
         frame.addView(fs, FrameLayout.LayoutParams(mp, mp))
     }
 
