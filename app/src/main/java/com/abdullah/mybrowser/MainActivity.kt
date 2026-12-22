@@ -1656,7 +1656,7 @@ class MainActivity : Activity() {
             setPadding(dp(12), dp(12), dp(12), dp(12))
             setOnClickListener {
                 fsLocked = !fsLocked
-                setImageResource(if (fsLocked) android.R.drawable.ic_lock_idle_unlock else android.R.drawable.ic_lock_lock)
+                setImageResource(if (fsLocked) R.drawable.ic_video_unlock else R.drawable.ic_video_lock)
                 contentDescription = if (fsLocked) "Unlock video controls" else "Lock video controls"
                 listOf(back, fsTitle, skip, fsFit, fsSpeed, rot).forEach {
                     it.visibility = if (fsLocked) View.GONE else View.VISIBLE
