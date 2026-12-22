@@ -973,6 +973,7 @@ class MediaCenterActivity : Activity() {
         var controlsVisible = true
         var longPressActive = false
         var gestureSide = 0
+        var preparedPlayer: MediaPlayer? = null
         val audioManager = getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
         val maxVolume = audioManager.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
         var brightness = window.attributes.screenBrightness.takeIf { it >= 0f } ?: 0.5f
@@ -1008,7 +1009,7 @@ class MediaCenterActivity : Activity() {
             override fun onLongPress(e: android.view.MotionEvent) {
                 if (android.os.Build.VERSION.SDK_INT >= 23) {
                     try {
-                        video.setPlaybackParams(video.playbackParams.setSpeed(2.0f))
+                        preparedPlayer?.let { player -> player.setPlaybackParams(player.playbackParams.setSpeed(2.0f)) }
                         longPressActive = true
                         showHud("2.0×")
                     } catch (_: Exception) { showHud("2× unavailable") }
@@ -1036,7 +1037,7 @@ class MediaCenterActivity : Activity() {
             detector.onTouchEvent(event)
             if (event.actionMasked == android.view.MotionEvent.ACTION_UP || event.actionMasked == android.view.MotionEvent.ACTION_CANCEL) {
                 if (longPressActive && android.os.Build.VERSION.SDK_INT >= 23) {
-                    try { video.setPlaybackParams(video.playbackParams.setSpeed(1.0f)) } catch (_: Exception) {}
+                    try { preparedPlayer?.let { player -> player.setPlaybackParams(player.playbackParams.setSpeed(1.0f)) } } catch (_: Exception) {}
                     longPressActive = false
                     showHud("1.0×")
                 }
@@ -1047,6 +1048,7 @@ class MediaCenterActivity : Activity() {
 
         video.setVideoURI(item.uri)
         video.setOnPreparedListener { mp ->
+            preparedPlayer = mp
             seek.durationMs = mp.duration.coerceAtLeast(1)
             total.text = time(mp.duration.toLong())
             video.start()
