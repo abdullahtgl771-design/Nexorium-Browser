@@ -864,28 +864,24 @@ class MediaCenterActivity : Activity() {
         lockTool.addView(lockIcon, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
         toolbar.addView(lockTool, LinearLayout.LayoutParams(0, dp(if (portrait) 52 else 44), 1f))
         lockTool.contentDescription = "Lock video controls"
-        val unlockOverlay = FrameLayout(this).apply {
-            visibility = View.GONE
-            background = rounded(if (themeMode == "light") 0xFFF0F0F4.toInt() else 0xFF191919.toInt(), 28)
-        }
-        val unlockIcon = ImageView(this).apply {
-            setImageResource(R.drawable.ic_video_unlock)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-        }
-        unlockOverlay.addView(unlockIcon, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
-        page.addView(unlockOverlay, FrameLayout.LayoutParams(dp(52), dp(52), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            bottomMargin = dp(28)
-        })
         fun setLocked(value: Boolean) {
             videoControlsLocked = value
             top.visibility = if (value) View.GONE else View.VISIBLE
-            bottom.visibility = if (value) View.GONE else View.VISIBLE
             center.visibility = if (value) View.GONE else View.VISIBLE
-            unlockOverlay.visibility = if (value) View.VISIBLE else View.GONE
+            bottom.visibility = View.VISIBLE
+            for (index in 0 until toolbar.childCount) {
+                val child = toolbar.getChildAt(index)
+                if (child !== lockTool) child.visibility = if (value) View.INVISIBLE else View.VISIBLE
+            }
+            for (index in 1 until bottom.childCount) {
+                bottom.getChildAt(index).visibility = if (value) View.GONE else View.VISIBLE
+            }
+            lockIcon.setImageResource(if (value) R.drawable.ic_video_unlock else R.drawable.ic_video_lock)
+            lockTool.contentDescription = if (value) "Unlock video controls" else "Lock video controls"
             if (value) showHud("Video locked · tap unlock")
         }
         lockTool.setOnClickListener { setLocked(!videoControlsLocked) }
-        unlockOverlay.setOnClickListener { setLocked(false); showHud("Controls unlocked") }
+        setLocked(videoControlsLocked)
         tool(R.drawable.ic_video_rotate, "Rotate screen") {
             val current = resources.configuration.orientation
             requestedOrientation = if (current == android.content.res.Configuration.ORIENTATION_PORTRAIT)
