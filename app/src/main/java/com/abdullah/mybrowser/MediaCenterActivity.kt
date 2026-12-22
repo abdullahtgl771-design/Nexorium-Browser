@@ -876,9 +876,10 @@ class MediaCenterActivity : Activity() {
             for (index in 1 until bottom.childCount) {
                 bottom.getChildAt(index).visibility = if (value) View.GONE else View.VISIBLE
             }
-            lockIcon.setImageResource(if (value) R.drawable.ic_video_unlock else R.drawable.ic_video_lock)
+            lockIcon.setImageResource(R.drawable.ic_video_lock)
+            lockIcon.rotation = if (value) 180f else 0f
             lockTool.contentDescription = if (value) "Unlock video controls" else "Lock video controls"
-            if (value) showHud("Video locked · tap unlock")
+            if (value) toast("Video locked · tap the lock icon to unlock")
         }
         lockTool.setOnClickListener { setLocked(!videoControlsLocked) }
         setLocked(videoControlsLocked)
