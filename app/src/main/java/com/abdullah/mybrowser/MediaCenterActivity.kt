@@ -658,7 +658,11 @@ class MediaCenterActivity : Activity() {
                 setColor(0x66FFFFFF)
                 cornerRadius = dp(8).toFloat()
             }
-            val played = ClipDrawable(RoundedLevelDrawable(Color.WHITE, dp(8).toFloat()), Gravity.START, ClipDrawable.HORIZONTAL)
+            val playedFill = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = dp(8).toFloat()
+            }
+            val played = ClipDrawable(playedFill, Gravity.START, ClipDrawable.HORIZONTAL)
             progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(track, played)).apply {
                 setId(0, android.R.id.background)
                 setId(1, android.R.id.progress)
