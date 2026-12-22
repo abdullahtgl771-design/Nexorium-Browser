@@ -421,6 +421,11 @@ class MainActivity : Activity() {
     private lateinit var fsSpeed: TextView
     private lateinit var fsFit: TextView
     private lateinit var fsLock: ImageView
+    private lateinit var fsSeek: SeekBar
+    private lateinit var fsPlay: TextView
+    private lateinit var fsElapsed: TextView
+    private lateinit var fsDuration: TextView
+    private var fsProgressRunnable: Runnable? = null
     private var fsLocked = false
     private lateinit var hudBox: LinearLayout
     private lateinit var hudText: TextView
@@ -1735,7 +1740,7 @@ class MainActivity : Activity() {
             }
         }
         fsCenter.addView(centerAction("−10", 13) { videoJs("v.currentTime=Math.max(0,v.currentTime-10)") }, lp(dp(54), dp(54)))
-        val fsPlay = centerAction("Ⅱ", 25) {
+        fsPlay = centerAction("Ⅱ", 25) {
             videoJs("if(v.paused){v.play()}else{v.pause()}")
         }
         fsCenter.addView(fsPlay, lp(dp(68), dp(68)))
@@ -1749,7 +1754,7 @@ class MainActivity : Activity() {
             background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
                 intArrayOf(0xD9000000.toInt(), Color.TRANSPARENT))
         }
-        val fsSeek = SeekBar(this).apply {
+        fsSeek = SeekBar(this).apply {
             max = 1000
             progressTintList = ColorStateList.valueOf(Color.WHITE)
             progressBackgroundTintList = ColorStateList.valueOf(0x66FFFFFF)
@@ -1762,7 +1767,13 @@ class MainActivity : Activity() {
                 override fun onStopTrackingTouch(seekBar: SeekBar?) { scheduleBarHide() }
             })
         }
-        fsBottom.addView(fsSeek, lp(mp, dp(24)))
+        val fsTimeRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        fsElapsed = TextView(this).apply { text = "00:00"; textSize = 11f; setTextColor(0xE6FFFFFF.toInt()) }
+        fsDuration = TextView(this).apply { text = "00:00"; textSize = 11f; setTextColor(0xE6FFFFFF.toInt()); gravity = Gravity.END }
+        fsTimeRow.addView(fsElapsed, lp(0, dp(18), 1f))
+        fsTimeRow.addView(fsDuration, lp(-2, dp(18)))
+        fsBottom.addView(fsSeek, lp(mp, dp(20)))
+        fsBottom.addView(fsTimeRow, lp(mp, dp(18)))
         val fsTools = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
@@ -1926,6 +1937,31 @@ class MainActivity : Activity() {
         fsTop.visibility = View.VISIBLE
         fsTop.alpha = 1f
         scheduleBarHide()
+        fsProgressRunnable?.let { handler.removeCallbacks(it) }
+        val progressTask = object : Runnable {
+            override fun run() {
+                if (fsView == null || isFinishing) return
+                val web = tabs.getOrNull(cur)
+                web?.evaluateJavascript(vJsInit + "(function(){var v=window.__vxV();return v?JSON.stringify([v.currentTime||0,v.duration||0,v.paused]):'null'})()") { raw ->
+                    try {
+                        val value = org.json.JSONTokener(raw ?: "null").nextValue() as? String
+                        val data = if (value.isNullOrBlank() || value == "null") null else JSONArray(value)
+                        if (data != null && data.length() >= 3) {
+                            val current = data.optDouble(0, 0.0)
+                            val duration = data.optDouble(1, 0.0)
+                            val paused = data.optBoolean(2, false)
+                            if (!fsSeek.isPressed && duration > 0.0) fsSeek.progress = ((current / duration) * 1000.0).toInt().coerceIn(0, 1000)
+                            fsElapsed.text = String.format(Locale.getDefault(), "%02d:%02d", current.toInt() / 60, current.toInt() % 60)
+                            fsDuration.text = if (duration > 0.0) String.format(Locale.getDefault(), "%02d:%02d", duration.toInt() / 60, duration.toInt() % 60) else "00:00"
+                            fsPlay.text = if (paused) "▶" else "Ⅱ"
+                        }
+                    } catch (_: Exception) { }
+                }
+                handler.postDelayed(this, 400L)
+            }
+        }
+        fsProgressRunnable = progressTask
+        handler.post(progressTask)
         requestedOrientation = if (prefBool("video_auto_rotate", true)) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         val a = window.attributes
@@ -1944,6 +1980,8 @@ class MainActivity : Activity() {
         fsCallback = null
         hudRunnable?.let { handler.removeCallbacks(it) }
         barRunnable?.let { handler.removeCallbacks(it) }
+        fsProgressRunnable?.let { handler.removeCallbacks(it) }
+        fsProgressRunnable = null
         hudBox.visibility = View.GONE
         fs.removeView(v)
         fs.visibility = View.GONE
