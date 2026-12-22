@@ -22,6 +22,7 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -817,6 +818,8 @@ class MediaCenterActivity : Activity() {
         val page = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         val video = VideoView(this)
         page.addView(video, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+        val gestureLayer = View(this).apply { setBackgroundColor(Color.TRANSPARENT) }
+        page.addView(gestureLayer, FrameLayout.LayoutParams(-1, -1))
 
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -956,6 +959,91 @@ class MediaCenterActivity : Activity() {
         bottom.addView(strip, lp(-1, dp(64)))
         page.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
+
+        val gestureHud = TextView(this).apply {
+            setTextColor(Color.WHITE)
+            textSize = 15f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            gravity = Gravity.CENTER
+            background = rounded(0x99000000.toInt(), 24)
+            setPadding(dp(18), dp(10), dp(18), dp(10))
+            visibility = View.GONE
+        }
+        page.addView(gestureHud, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        var controlsVisible = true
+        var longPressActive = false
+        var gestureSide = 0
+        val audioManager = getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+        val maxVolume = audioManager.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+        var brightness = window.attributes.screenBrightness.takeIf { it >= 0f } ?: 0.5f
+        val hideHud = Runnable { gestureHud.visibility = View.GONE }
+        fun showHud(message: String) {
+            gestureHud.text = message
+            gestureHud.visibility = View.VISIBLE
+            handler.removeCallbacks(hideHud)
+            handler.postDelayed(hideHud, 850)
+        }
+        fun setControlsVisible(visible: Boolean) {
+            controlsVisible = visible
+            top.visibility = if (visible) View.VISIBLE else View.GONE
+            bottom.visibility = if (visible) View.VISIBLE else View.GONE
+            center.visibility = if (visible) View.VISIBLE else View.GONE
+        }
+        val detector = android.view.GestureDetector(this, object : android.view.GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: android.view.MotionEvent): Boolean = true
+            override fun onSingleTapConfirmed(e: android.view.MotionEvent): Boolean {
+                setControlsVisible(!controlsVisible)
+                return true
+            }
+            override fun onDoubleTap(e: android.view.MotionEvent): Boolean {
+                if (e.x < page.width / 2f) {
+                    video.seekTo((video.currentPosition - 10_000).coerceAtLeast(0))
+                    showHud("−10 seconds")
+                } else {
+                    video.seekTo((video.currentPosition + 10_000).coerceAtMost(video.duration))
+                    showHud("+10 seconds")
+                }
+                return true
+            }
+            override fun onLongPress(e: android.view.MotionEvent) {
+                if (android.os.Build.VERSION.SDK_INT >= 23) {
+                    try {
+                        video.setPlaybackParams(video.playbackParams.setSpeed(2.0f))
+                        longPressActive = true
+                        showHud("2.0×")
+                    } catch (_: Exception) { showHud("2× unavailable") }
+                } else showHud("2× unavailable")
+            }
+            override fun onScroll(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, distanceX: Float, distanceY: Float): Boolean {
+                if (e1 == null || kotlin.math.abs(distanceY) < kotlin.math.abs(distanceX)) return false
+                if (gestureSide == 0) gestureSide = if (e1.x < page.width / 2f) 1 else 2
+                val delta = -distanceY / page.height.toFloat() * 1.25f
+                if (gestureSide == 1) {
+                    brightness = (brightness + delta).coerceIn(0.02f, 1f)
+                    window.attributes = window.attributes.apply { screenBrightness = brightness }
+                    showHud("Brightness " + (brightness * 100).toInt() + "%")
+                } else {
+                    val current = audioManager.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)
+                    val volume = (current + (delta * maxVolume).toInt()).coerceIn(0, maxVolume)
+                    audioManager.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, volume, 0)
+                    showHud("Volume " + (volume * 100 / maxVolume) + "%")
+                }
+                return true
+            }
+        })
+        gestureLayer.setOnTouchListener { _, event ->
+            if (event.actionMasked == android.view.MotionEvent.ACTION_DOWN) gestureSide = 0
+            detector.onTouchEvent(event)
+            if (event.actionMasked == android.view.MotionEvent.ACTION_UP || event.actionMasked == android.view.MotionEvent.ACTION_CANCEL) {
+                if (longPressActive && android.os.Build.VERSION.SDK_INT >= 23) {
+                    try { video.setPlaybackParams(video.playbackParams.setSpeed(1.0f)) } catch (_: Exception) {}
+                    longPressActive = false
+                    showHud("1.0×")
+                }
+                gestureSide = 0
+            }
+            true
+        }
 
         video.setVideoURI(item.uri)
         video.setOnPreparedListener { mp ->
