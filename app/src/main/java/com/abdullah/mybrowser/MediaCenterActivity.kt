@@ -775,7 +775,7 @@ class MediaCenterActivity : Activity() {
         }
         more.tag = "nex_video_menu_anchor"
         top.addView(more, lp(dp(42), dp(48)))
-        more.setOnClickListener { showVideoOptions(video) }
+        more.setOnClickListener { showVideoOptions(video, more) }
         page.addView(top, FrameLayout.LayoutParams(-1, dp(54), Gravity.TOP))
 
         val center = LinearLayout(this).apply {
@@ -1154,11 +1154,9 @@ class MediaCenterActivity : Activity() {
         scheduleControlsAutoHide()
     }
 
-    private fun showVideoOptions(video: ScalableVideoView) {
+    private fun showVideoOptions(video: ScalableVideoView, anchor: View) {
         val panel = createMediaMenuPanel("Video options", "Playback and display")
-        val closeMenu = showAnimatedMediaMenu(findViewById<View>(android.R.id.content).let { rootView ->
-            (rootView as? ViewGroup)?.findViewWithTag<View>("nex_video_menu_anchor") ?: rootView
-        }, panel, 264, false)
+        var closeMenu: ((() -> Unit) -> Unit) = { action -> action() }
         fun option(title: String, subtitle: String, action: () -> Unit) {
             panel.addView(mediaMenuOption(title, subtitle) { closeMenu(action) }, lp(-1, dp(54)).apply { topMargin = dp(6) })
         }
@@ -1187,6 +1185,7 @@ class MediaCenterActivity : Activity() {
         panel.addView(speedRow, lp(-1, dp(40)))
         option("Sleep timer", "Set a playback stop time") { showVideoSleepTimer(video) }
         option("Screen fit", "Fit, crop or stretch video") { showVideoScaleOptions(video) }
+        closeMenu = showAnimatedMediaMenu(anchor, panel, 264, false)
     }
 
     private fun showVideoSpeedOptions(anchor: View) {
@@ -1336,7 +1335,7 @@ class MediaCenterActivity : Activity() {
     private fun ColorDrawableCompat(color: Int) = android.graphics.drawable.ColorDrawable(color)
     private fun showAudioOptions(anchor: View) {
         val panel = createMediaMenuPanel("Music options", "Playback and track")
-        val closeMenu = showAnimatedMediaMenu(anchor, panel, 252, true)
+        var closeMenu: ((() -> Unit) -> Unit) = { action -> action() }
         fun option(title: String, subtitle: String, action: () -> Unit) {
             panel.addView(mediaMenuOption(title, subtitle) { closeMenu(action) }, lp(-1, dp(54)).apply { topMargin = dp(6) })
         }
@@ -1346,6 +1345,7 @@ class MediaCenterActivity : Activity() {
         option("Share track", "Share this audio file") { shareCurrentTrack() }
         option("Track information", "View file details") { showTrackInfo() }
         option("Delete track", "Remove this audio file") { confirmDeleteCurrentTrack() }
+        closeMenu = showAnimatedMediaMenu(anchor, panel, 252, true)
     }
 
     private var mediaMenuDismiss: ((() -> Unit) -> Unit)? = null
@@ -1404,7 +1404,7 @@ class MediaCenterActivity : Activity() {
         return row
     }
 
-    private fun showAnimatedMediaMenu(anchor: View, panel: View, widthDp: Int, placeAbove: Boolean): ( () -> Unit ) -> Unit {
+    private fun showAnimatedMediaMenu(anchor: View, panel: View, widthDp: Int, placeAbove: Boolean): ((() -> Unit) -> Unit) {
         mediaMenuDismiss?.invoke({})
         val overlay = FrameLayout(this).apply { setBackgroundColor(Color.TRANSPARENT); isClickable = true }
         overlay.setOnClickListener { mediaMenuDismiss?.invoke({}) }
@@ -1434,7 +1434,8 @@ class MediaCenterActivity : Activity() {
         panel.alpha = 0.28f
         panel.scaleX = 0.14f
         panel.scaleY = 0.14f
-        val dismiss: ((() -> Unit) -> Unit) = { after ->
+        lateinit var dismiss: ((() -> Unit) -> Unit)
+        dismiss = { after ->
             panel.animate().cancel()
             panel.animate()
                 .scaleX(0.14f).scaleY(0.14f).alpha(0f)
