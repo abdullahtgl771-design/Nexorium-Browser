@@ -1701,13 +1701,16 @@ class MainActivity : Activity() {
         hudText.gravity = Gravity.CENTER
         hudBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal)
         hudBar.max = 100
-        hudBar.progressTintList = ColorStateList.valueOf(cAccent)
-        hudBox.addView(hudText)
-        val hbl = lp(dp(150), dp(4))
+        hudBar.progressTintList = ColorStateList.valueOf(Color.WHITE)
+        hudBar.progressBackgroundTintList = ColorStateList.valueOf(0x66888888)
+        hudBar.minimumHeight = dp(6)
+        hudBar.maxHeight = dp(6)
+        hudBox.addView(hudText, lp(dp(190), dp(32)))
+        val hbl = lp(dp(176), dp(6))
         hbl.topMargin = dp(10)
         hudBox.addView(hudBar, hbl)
         hudBox.visibility = View.GONE
-        fs.addView(hudBox, FrameLayout.LayoutParams(wc, wc, Gravity.CENTER))
+        fs.addView(hudBox, FrameLayout.LayoutParams(dp(220), dp(82), Gravity.CENTER))
 
         frame.addView(fs, FrameLayout.LayoutParams(mp, mp))
     }
