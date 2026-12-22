@@ -141,6 +141,29 @@ private class AudioControlIconView(
     }
 }
 
+private class PlayingEqualizerView(context: android.content.Context, private val barColor: Int) : View(context) {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = barColor; style = Paint.Style.FILL }
+    var running: Boolean = false
+        set(value) { field = value; invalidate() }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val barWidth = width / 7f
+        val gap = barWidth * 0.65f
+        val total = barWidth * 4f + gap * 3f
+        val startX = (width - total) / 2f
+        val now = SystemClock.uptimeMillis() / 150.0
+        for (i in 0 until 4) {
+            val wave = if (running) (kotlin.math.sin(now + i * 1.15) + 1.0) / 2.0 else 0.22
+            val barHeight = (height * (0.28 + wave * 0.68)).toFloat().coerceAtMost(height.toFloat())
+            val left = startX + i * (barWidth + gap)
+            canvas.drawRoundRect(left, (height - barHeight) / 2f, left + barWidth,
+                (height + barHeight) / 2f, barWidth / 2f, barWidth / 2f, paint)
+        }
+        if (running) postInvalidateDelayed(80)
+    }
+}
+
 private class ScalableVideoView(context: android.content.Context) : VideoView(context) {
     enum class ScaleMode { FIT, CROP, STRETCH }
     var scaleMode = ScaleMode.FIT
@@ -242,6 +265,7 @@ class MediaCenterActivity : Activity() {
     private var videoScaleMode = ScalableVideoView.ScaleMode.FIT
     private var videoPlaybackSpeed = 1f
     private var activeVideoPlayer: MediaPlayer? = null
+    private var videoCurrentlyPlaying = false
     private var libraryScrollY = 0
     private var videoThumbScrollX = 0
     private var savedScreenBrightness: Float? = null
@@ -506,7 +530,19 @@ class MediaCenterActivity : Activity() {
             val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
             info.addView(label(item.title, 15, textColor, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
             info.addView(label(if (item.isVideo) time(item.duration) else item.artist, 12, mutedColor).apply { maxLines = 1 })
+            val isCurrentPlaying = currentIndex == tracks.indexOf(item) &&
+                (if (item.isVideo) videoCurrentlyPlaying else player?.isPlaying == true)
+            if (isCurrentPlaying) {
+                row.background = rounded(if (light) Color.rgb(235, 231, 246) else
+                    if (themeMode == "oled") Color.rgb(29, 25, 38) else Color.rgb(54, 44, 75), 10)
+                info.addView(label("NOW PLAYING", 10, accent, true), lp(-1, dp(16)))
+                info.getChildAt(0)?.let { (it as? TextView)?.setTextColor(accent) }
+            }
             row.addView(info, lp(0, -2, 1f).apply { leftMargin = dp(12) })
+            if (isCurrentPlaying) {
+                row.addView(PlayingEqualizerView(this, accent).apply { running = true },
+                    lp(dp(26), dp(24)).apply { rightMargin = dp(5) })
+            }
             row.addView(label("⋮", 23, mutedColor).apply { gravity = Gravity.CENTER }, lp(dp(30), dp(48)))
             list.addView(row, lp(-1, dp(72)).apply { bottomMargin = dp(7) })
         }
@@ -812,6 +848,15 @@ class MediaCenterActivity : Activity() {
         }
         centerControl(R.drawable.ic_video_rewind, { video.seekTo((video.currentPosition - 10_000).coerceAtLeast(0)) }, 62, false)
         val playHolder = FrameLayout(this)
+        val playShadow = ImageView(this).apply {
+            setImageResource(R.drawable.ic_video_pause)
+            setColorFilter(Color.BLACK, android.graphics.PorterDuff.Mode.SRC_IN)
+            alpha = 0.42f
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }
+        playHolder.addView(playShadow, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER).apply {
+            topMargin = dp(1)
+        })
         val playPause = ImageView(this).apply {
             setImageResource(R.drawable.ic_video_pause)
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -823,11 +868,15 @@ class MediaCenterActivity : Activity() {
             if (video.isPlaying) {
                 video.pause()
                 playPause.setImageResource(R.drawable.ic_video_play)
+                playShadow.setImageResource(R.drawable.ic_video_play)
                 playPause.contentDescription = "Play"
+                videoCurrentlyPlaying = false
             } else {
                 video.start()
                 playPause.setImageResource(R.drawable.ic_video_pause)
+                playShadow.setImageResource(R.drawable.ic_video_pause)
                 playPause.contentDescription = "Pause"
+                videoCurrentlyPlaying = true
             }
         }
         centerControl(R.drawable.ic_video_forward, { video.seekTo((video.currentPosition + 10_000).coerceAtMost(video.duration)) }, 62, true)
@@ -1162,9 +1211,13 @@ class MediaCenterActivity : Activity() {
             if (pendingVideoWasPlaying) {
                 video.start()
                 playPause.setImageResource(R.drawable.ic_video_pause)
+                playShadow.setImageResource(R.drawable.ic_video_pause)
+                videoCurrentlyPlaying = true
             } else {
                 video.pause()
                 playPause.setImageResource(R.drawable.ic_video_play)
+                playShadow.setImageResource(R.drawable.ic_video_play)
+                videoCurrentlyPlaying = false
             }
             val task = object : Runnable {
                 override fun run() {
@@ -1179,7 +1232,11 @@ class MediaCenterActivity : Activity() {
             handler.post(task)
         }
         seek.onSeek = { target -> video.seekTo(target) }
-        video.setOnCompletionListener { playPause.setImageResource(R.drawable.ic_video_play) }
+        video.setOnCompletionListener {
+            videoCurrentlyPlaying = false
+            playPause.setImageResource(R.drawable.ic_video_play)
+            playShadow.setImageResource(R.drawable.ic_video_play)
+        }
         video.setOnErrorListener { _, what, extra ->
             android.util.Log.e("NexoriumVideo", "Video playback error what=" + what + " extra=" + extra + " uri=" + item.uri)
             toast("Can not play this video")
@@ -1685,12 +1742,8 @@ class MediaCenterActivity : Activity() {
             else -> "More options"
         }
         if (prominent) {
-            elevation = dp(3).toFloat()
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(accent)
-                setStroke(dp(1), Color.argb(110, Color.red(accent), Color.green(accent), Color.blue(accent)))
-            }
+            background = null
+            elevation = 0f
         }
         setOnClickListener {
             animate().cancel()
