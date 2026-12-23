@@ -275,7 +275,7 @@ private class MiniPlayerAmbientView(context: android.content.Context, initialCol
     ) {
         if (radius <= 0f || strength <= 0f) return
         val coreAlpha = (255f * strength).toInt().coerceIn(0, 255)
-        val midAlpha = (150f * strength).toInt().coerceIn(0, 255)
+        val midAlpha = (218f * strength).toInt().coerceIn(0, 255)
         smokePaint.shader = android.graphics.RadialGradient(
             0f, 0f, radius,
             intArrayOf(
@@ -283,7 +283,7 @@ private class MiniPlayerAmbientView(context: android.content.Context, initialCol
                 colorWithAlpha(color, midAlpha),
                 colorWithAlpha(color, 0)
             ),
-            floatArrayOf(0f, 0.34f, 1f),
+            floatArrayOf(0f, 0.46f, 1f),
             android.graphics.Shader.TileMode.CLAMP
         )
         canvas.save()
@@ -311,51 +311,38 @@ private class MiniPlayerAmbientView(context: android.content.Context, initialCol
         secondaryHsv[1] = (secondaryHsv[1] * 0.72f).coerceIn(0.28f, 0.85f)
         val secondary = Color.HSVToColor(secondaryHsv)
 
-        // Always-on lower smoke bed: it spans the full width, so there are
-        // no empty gaps along the bottom. Its height and brightness breathe.
+        // The lower edge is built from overlapping smoke clouds, never a
+        // rectangular strip/line. Dense soft cores keep the whole bottom
+        // filled while the irregular upper edges still read as smoke.
         val breathe = (0.5 + 0.5 * kotlin.math.sin(phase * 0.48)).toFloat()
-        val bedTop = h * (0.77f - breathe * 0.035f)
-        smokePaint.shader = android.graphics.LinearGradient(
-            0f, bedTop, 0f, h,
-            intArrayOf(
-                colorWithAlpha(mainColor, 0),
-                colorWithAlpha(mainColor, 178),
-                colorWithAlpha(mainColor, 225)
-            ),
-            floatArrayOf(0f, 0.52f, 1f),
-            android.graphics.Shader.TileMode.CLAMP
-        )
-        canvas.drawRect(0f, bedTop, w, h, smokePaint)
-        smokePaint.shader = null
-
-        // Separate soft wisps travel sideways above the continuous lower bed.
-        val radius = w * 0.19f
+        val smokeStrength = 1f - pauseFill
+        val radius = w * 0.205f
         val driftA = kotlin.math.sin(phase * 0.72).toFloat()
         val driftB = kotlin.math.sin(phase * 0.53 + 1.7).toFloat()
         val driftC = kotlin.math.sin(phase * 0.91 + 3.1).toFloat()
         val driftD = kotlin.math.sin(phase * 0.61 + 4.4).toFloat()
-        val smokeStrength = 1f - pauseFill
+        drawSmokeLobe(canvas, w * 0.02f, h * (0.91f - breathe * 0.025f), radius * 1.12f, mainColor, 0.70f, smokeStrength)
+        drawSmokeLobe(canvas, w * 0.19f, h * (0.90f - driftA * 0.018f), radius * 1.18f, mainColor, 0.72f, smokeStrength)
+        drawSmokeLobe(canvas, w * 0.37f, h * (0.92f - driftB * 0.018f), radius * 1.16f, mainColor, 0.70f, smokeStrength)
+        drawSmokeLobe(canvas, w * 0.56f, h * (0.90f - driftC * 0.018f), radius * 1.20f, mainColor, 0.72f, smokeStrength)
+        drawSmokeLobe(canvas, w * 0.75f, h * (0.91f - driftD * 0.018f), radius * 1.17f, mainColor, 0.70f, smokeStrength)
+        drawSmokeLobe(canvas, w * 0.94f, h * (0.90f - driftA * 0.018f), radius * 1.14f, mainColor, 0.70f, smokeStrength)
+
+        // Separate wisps drift sideways above the continuous cloud layer.
         drawSmokeLobe(canvas, w * (0.08f + driftA * 0.025f), h * (0.78f - (driftA + 1f) * 0.075f), radius * 1.10f, mainColor, 0.58f, smokeStrength)
         drawSmokeLobe(canvas, w * (0.30f + driftB * 0.035f), h * (0.75f - (driftB + 1f) * 0.08f), radius * 1.02f, mainColor, 0.62f, smokeStrength)
         drawSmokeLobe(canvas, w * (0.53f + driftC * 0.03f), h * (0.77f - (driftC + 1f) * 0.075f), radius * 1.08f, mainColor, 0.60f, smokeStrength)
         drawSmokeLobe(canvas, w * (0.77f + driftD * 0.035f), h * (0.75f - (driftD + 1f) * 0.08f), radius * 1.00f, mainColor, 0.62f, smokeStrength)
         drawSmokeLobe(canvas, w * (0.96f - driftB * 0.025f), h * (0.79f - (driftA + 1f) * 0.07f), radius * 0.92f, secondary, 0.56f, smokeStrength * 0.82f)
 
-        // While paused, a soft full-bar bloom grows in, then remains still.
+        // On pause, broad overlapping clouds bloom upward to fill the bar
+        // with smoke texture (not a flat color wash), then hold still.
         if (pauseFill > 0f) {
-            val fullAlpha = (pauseFill * 142f).toInt().coerceIn(0, 142)
-            smokePaint.shader = android.graphics.LinearGradient(
-                0f, 0f, 0f, h,
-                intArrayOf(
-                    colorWithAlpha(mainColor, (fullAlpha * 0.42f).toInt()),
-                    colorWithAlpha(mainColor, (fullAlpha * 0.76f).toInt()),
-                    colorWithAlpha(mainColor, fullAlpha)
-                ),
-                floatArrayOf(0f, 0.58f, 1f),
-                android.graphics.Shader.TileMode.CLAMP
-            )
-            canvas.drawRect(0f, 0f, w, h, smokePaint)
-            smokePaint.shader = null
+            val bloom = pauseFill
+            drawSmokeLobe(canvas, w * 0.08f, h * 0.54f, w * 0.34f, mainColor, 0.95f, bloom * 0.78f)
+            drawSmokeLobe(canvas, w * 0.34f, h * 0.49f, w * 0.36f, mainColor, 0.92f, bloom * 0.82f)
+            drawSmokeLobe(canvas, w * 0.62f, h * 0.52f, w * 0.37f, mainColor, 0.94f, bloom * 0.82f)
+            drawSmokeLobe(canvas, w * 0.91f, h * 0.55f, w * 0.34f, secondary, 0.92f, bloom * 0.76f)
         }
 
         if (isShown && (running || pauseFillAnimator?.isRunning == true)) {
