@@ -211,9 +211,12 @@ private class PlayingEqualizerView(context: android.content.Context, private val
 
 private class MiniPlayerAmbientView(context: android.content.Context, initialColor: Int) : View(context) {
     private var ambientColor: Int = initialColor
-    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val hsv = FloatArray(3)
+    private val smokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        isDither = true
+    }
     private var colorAnimator: android.animation.ValueAnimator? = null
+    private val hsv = FloatArray(3)
     var running: Boolean = false
         set(value) {
             field = value
@@ -221,16 +224,17 @@ private class MiniPlayerAmbientView(context: android.content.Context, initialCol
         }
 
     init {
-        // Keep the glow on the same rounded surface as the mini-player.
         isClickable = false
         isFocusable = false
+        // The parent mini-player clips this view to its rounded outline.
+        setLayerType(View.LAYER_TYPE_SOFTWARE, null)
     }
 
     fun setAmbientColor(color: Int) {
         if (ambientColor == color) return
         colorAnimator?.cancel()
         colorAnimator = android.animation.ValueAnimator.ofArgb(ambientColor, color).apply {
-            duration = 520L
+            duration = 650L
             addUpdateListener { animator ->
                 ambientColor = animator.animatedValue as Int
                 invalidate()
@@ -239,34 +243,67 @@ private class MiniPlayerAmbientView(context: android.content.Context, initialCol
         }
     }
 
+    private fun drawSmokeLobe(
+        canvas: Canvas,
+        centerX: Float,
+        centerY: Float,
+        radius: Float,
+        color: Int,
+        verticalScale: Float
+    ) {
+        if (radius <= 0f) return
+        val solid = Color.argb(255, Color.red(color), Color.green(color), Color.blue(color))
+        val soft = Color.argb(150, Color.red(color), Color.green(color), Color.blue(color))
+        smokePaint.shader = android.graphics.RadialGradient(
+            0f, 0f, radius,
+            intArrayOf(solid, soft, Color.argb(0, Color.red(color), Color.green(color), Color.blue(color))),
+            floatArrayOf(0f, 0.34f, 1f),
+            android.graphics.Shader.TileMode.CLAMP
+        )
+        canvas.save()
+        canvas.translate(centerX, centerY)
+        canvas.scale(1f, verticalScale)
+        canvas.drawCircle(0f, 0f, radius, smokePaint)
+        canvas.restore()
+        smokePaint.shader = null
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (width <= 0 || height <= 0) return
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (w <= 0f || h <= 0f) return
 
-        // Visible on OLED without becoming a loud neon/RGB effect.
-        val phase = (kotlin.math.sin(SystemClock.uptimeMillis() / 2100.0) + 1.0) / 2.0
-        val alpha = (34 + phase * 16).toInt().coerceIn(34, 50)
-        val primary = Color.argb(alpha, Color.red(ambientColor), Color.green(ambientColor), Color.blue(ambientColor))
+        // Flowing smoke stays entirely inside the mini-player. Its cores are
+        // fully opaque; only the soft outer edges fade naturally.
+        val time = SystemClock.uptimeMillis() / 1000.0
+        val phase = if (running) time else 0.0
         Color.colorToHSV(ambientColor, hsv)
-        hsv[0] = (hsv[0] + 28f) % 360f
-        hsv[1] = (hsv[1] * 0.78f).coerceIn(0.24f, 0.76f)
-        val secondaryRgb = Color.HSVToColor(hsv)
-        val secondary = Color.argb((alpha * 0.62f).toInt(), Color.red(secondaryRgb), Color.green(secondaryRgb), Color.blue(secondaryRgb))
+        hsv[1] = (hsv[1] * 0.92f).coerceIn(0.35f, 1f)
+        hsv[2] = (hsv[2] * 1.08f).coerceIn(0.55f, 1f)
+        val mainColor = Color.HSVToColor(hsv)
+        val radius = w * 0.245f
 
-        glowPaint.shader = android.graphics.RadialGradient(
-            width * 0.18f, height * 0.12f, width * 0.92f,
-            intArrayOf(primary, Color.TRANSPARENT), null, android.graphics.Shader.TileMode.CLAMP
-        )
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), glowPaint)
+        // Several overlapping, slowly drifting lobes create a soft smoke
+        // plume that spreads sideways and rises only to about half the bar.
+        val driftA = kotlin.math.sin(phase * 0.72).toFloat()
+        val driftB = kotlin.math.sin(phase * 0.53 + 1.7).toFloat()
+        val driftC = kotlin.math.sin(phase * 0.91 + 3.1).toFloat()
+        val driftD = kotlin.math.sin(phase * 0.61 + 4.4).toFloat()
+        drawSmokeLobe(canvas, w * (0.12f + driftA * 0.035f), h * (0.77f - (driftA + 1f) * 0.10f), radius * 1.05f, mainColor, 0.52f)
+        drawSmokeLobe(canvas, w * (0.36f + driftB * 0.045f), h * (0.74f - (driftB + 1f) * 0.11f), radius * 0.92f, mainColor, 0.58f)
+        drawSmokeLobe(canvas, w * (0.63f + driftC * 0.04f), h * (0.76f - (driftC + 1f) * 0.10f), radius * 1.02f, mainColor, 0.54f)
+        drawSmokeLobe(canvas, w * (0.88f + driftD * 0.03f), h * (0.75f - (driftD + 1f) * 0.10f), radius * 0.90f, mainColor, 0.56f)
 
-        glowPaint.shader = android.graphics.RadialGradient(
-            width * 0.92f, height * 0.92f, width * 0.82f,
-            intArrayOf(secondary, Color.TRANSPARENT), null, android.graphics.Shader.TileMode.CLAMP
-        )
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), glowPaint)
-        glowPaint.shader = null
+        // A restrained secondary tint adds depth without changing the
+        // thumbnail-derived dominant color.
+        val secondaryHsv = hsv.copyOf()
+        secondaryHsv[0] = (secondaryHsv[0] + 18f) % 360f
+        secondaryHsv[1] = (secondaryHsv[1] * 0.72f).coerceIn(0.28f, 0.85f)
+        val secondary = Color.HSVToColor(secondaryHsv)
+        drawSmokeLobe(canvas, w * (0.49f + driftA * 0.055f), h * (0.86f - (driftC + 1f) * 0.07f), radius * 0.78f, secondary, 0.48f)
 
-        if (isShown && running) postInvalidateDelayed(120L)
+        if (isShown && running) postInvalidateDelayed(45L)
     }
 
     override fun onDetachedFromWindow() {
