@@ -662,7 +662,7 @@ class MediaCenterActivity : Activity() {
                 setColor(Color.WHITE)
                 cornerRadius = dp(8).toFloat()
             }
-            val played = ClipDrawable(playedFill, Gravity.START, ClipDrawable.HORIZONTAL)
+            val played = RoundedLevelDrawable(Color.WHITE, dp(8).toFloat())
             progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(track, played)).apply {
                 setId(0, android.R.id.background)
                 setId(1, android.R.id.progress)
@@ -1069,13 +1069,12 @@ class MediaCenterActivity : Activity() {
             gestureHudTitle.visibility = View.VISIBLE
             gestureHudTrack.visibility = View.VISIBLE
             val target = (value.coerceIn(0f, 1f) * 1000).toInt()
-            if (android.os.Build.VERSION.SDK_INT >= 24) gestureHudTrack.setProgress(target, true)
-            else gestureHudTrack.progress = target
+            gestureHudTrack.progress = target
             gestureHud.visibility = View.VISIBLE
             gestureHud.layoutParams = (gestureHud.layoutParams as FrameLayout.LayoutParams).apply {
-                gravity = if (leftSide) Gravity.CENTER_VERTICAL or Gravity.START else Gravity.CENTER_VERTICAL or Gravity.END
-                leftMargin = if (leftSide) dp(14) else 0
-                rightMargin = if (leftSide) 0 else dp(14)
+                gravity = Gravity.CENTER
+                leftMargin = 0
+                rightMargin = 0
                 topMargin = 0
                 bottomMargin = 0
             }
