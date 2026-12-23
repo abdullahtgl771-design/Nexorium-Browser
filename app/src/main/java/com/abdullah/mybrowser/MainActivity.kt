@@ -451,6 +451,8 @@ class MainActivity : Activity() {
     private var lastTapMs = 0L
     private var lastTapX = 0f
     private var downMs = 0L
+    private var holdSpeedRunnable: Runnable? = null
+    private var holdSpeedActive = false
     private var hudRunnable: Runnable? = null
     private var barRunnable: Runnable? = null
     private val speeds = floatArrayOf(0.5f, 1f, 1.25f, 1.5f, 2f)
@@ -1930,13 +1932,17 @@ class MainActivity : Activity() {
         fsFit.text = fits[0]
         fsTitle.text = tabs.getOrNull(cur)?.title ?: ""
         fs.addView(view, 0, FrameLayout.LayoutParams(mp, mp))
+        // Do not replace or cover the website's native player UI.
+        fsTop.visibility = View.GONE
+        fs.findViewWithTag<View>("nex_fs_center")?.visibility = View.GONE
+        fs.findViewWithTag<View>("nex_fs_bottom")?.visibility = View.GONE
         fs.visibility = View.VISIBLE
         fs.alpha = 0f
         fs.animate().alpha(1f).setDuration(220).start()
         fsTop.animate().cancel()
-        fsTop.visibility = View.VISIBLE
-        fsTop.alpha = 1f
-        scheduleBarHide()
+        fsTop.visibility = View.GONE
+        fs.findViewWithTag<View>("nex_fs_center")?.visibility = View.GONE
+        fs.findViewWithTag<View>("nex_fs_bottom")?.visibility = View.GONE
         fsProgressRunnable?.let { handler.removeCallbacks(it) }
         val progressTask = object : Runnable {
             override fun run() {
@@ -1980,6 +1986,9 @@ class MainActivity : Activity() {
         fsCallback = null
         hudRunnable?.let { handler.removeCallbacks(it) }
         barRunnable?.let { handler.removeCallbacks(it) }
+        holdSpeedRunnable?.let { handler.removeCallbacks(it) }
+        holdSpeedRunnable = null
+        holdSpeedActive = false
         fsProgressRunnable?.let { handler.removeCallbacks(it) }
         fsProgressRunnable = null
         hudBox.visibility = View.GONE
@@ -1997,7 +2006,8 @@ class MainActivity : Activity() {
         cb?.onCustomViewHidden()
     }
 
-    // swipe: right side = brightness, left side = volume. double tap: left/right = seek 10s, center = play/pause
+    // Website fullscreen keeps the site's own controls. Nexorium only adds gestures:
+    // left swipe = brightness, right swipe = volume, hold = 2x, double tap = +/-10s.
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (fsView != null && prefBool("video_gestures", true) && videoTouch(ev)) return true
         return super.dispatchTouchEvent(ev)
@@ -2016,50 +2026,67 @@ class MainActivity : Activity() {
                 gMode = 0
                 dtActive = false
                 downMs = ev.eventTime
-                if (fsTop.visibility == View.VISIBLE && ev.y < fsTop.height) {
-                    gSkip = true
-                    return false
-                }
                 gSkip = false
+                holdSpeedRunnable?.let { handler.removeCallbacks(it) }
+                holdSpeedActive = false
                 if (ev.eventTime - lastTapMs < 300L && Math.abs(ev.x - lastTapX) < dp(80)) {
                     lastTapMs = 0L
                     dtActive = true
+                    holdSpeedRunnable?.let { handler.removeCallbacks(it) }
                     onDoubleTap(ev.x, w)
                     return true
                 }
+                val hold = Runnable {
+                    if (fsView != null && !gActive && !dtActive && !gSkip) {
+                        holdSpeedActive = true
+                        videoJs("v.playbackRate=2")
+                        showHud("2×", -1)
+                    }
+                }
+                holdSpeedRunnable = hold
+                handler.postDelayed(hold, 450L)
                 return false
             }
             MotionEvent.ACTION_MOVE -> {
                 if (dtActive) return true
-                if (gSkip) return false
                 if (!gActive) {
                     val dx = ev.x - gDownX
                     val dy = ev.y - gDownY
                     if (Math.abs(dy) > dp(14) && Math.abs(dy) > Math.abs(dx) * 1.4f) {
+                        holdSpeedRunnable?.let { handler.removeCallbacks(it) }
                         gActive = true
-                        gMode = if (gDownX > w / 2f) 2 else 1
+                        // Left half controls brightness; right half controls media volume.
+                        gMode = if (gDownX < w / 2f) 1 else 2
                         val c = MotionEvent.obtain(ev)
                         c.action = MotionEvent.ACTION_CANCEL
                         super.dispatchTouchEvent(c)
                         c.recycle()
-                        gStartVal = if (gMode == 2) curBrightness() else curVolumeFrac()
+                        gStartVal = if (gMode == 1) curBrightness() else curVolumeFrac()
                     } else {
+                        if (Math.abs(dx) > dp(18)) holdSpeedRunnable?.let { handler.removeCallbacks(it) }
                         return false
                     }
                 }
                 val frac = (gDownY - ev.y) / (h * 0.75f)
                 val nv = (gStartVal + frac).coerceIn(0f, 1f)
-                if (gMode == 2) setBrightness(nv) else setVolumeFrac(nv)
+                if (gMode == 1) setBrightness(nv) else setVolumeFrac(nv)
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                holdSpeedRunnable?.let { handler.removeCallbacks(it) }
+                holdSpeedRunnable = null
                 if (dtActive) {
                     dtActive = false
                     return true
                 }
-                if (gSkip) return false
                 if (gActive) {
                     gActive = false
+                    return true
+                }
+                if (holdSpeedActive) {
+                    holdSpeedActive = false
+                    videoJs("v.playbackRate=1")
+                    showHud("1×", -1)
                     return true
                 }
                 if (ev.actionMasked == MotionEvent.ACTION_UP && ev.eventTime - downMs < 250L &&
@@ -2067,7 +2094,6 @@ class MainActivity : Activity() {
                 ) {
                     lastTapMs = ev.eventTime
                     lastTapX = ev.x
-                    toggleBar()
                 }
                 return false
             }
@@ -2082,9 +2108,6 @@ class MainActivity : Activity() {
         } else if (x > w * 0.65f) {
             videoJs("v.currentTime=Math.min(v.duration||1e9,v.currentTime+10)")
             showHud("+10s", -1)
-        } else {
-            videoJs("if(v.paused){v.play()}else{v.pause()}")
-            showHud("Play / Pause", -1)
         }
     }
 
