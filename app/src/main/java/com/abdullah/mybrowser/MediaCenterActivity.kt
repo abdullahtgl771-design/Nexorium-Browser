@@ -213,6 +213,11 @@ private class MiniPlayerAmbientView(context: android.content.Context, initialCol
     private var ambientColor: Int = initialColor
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val hsv = FloatArray(3)
+    var running: Boolean = false
+        set(value) {
+            field = value
+            invalidate()
+        }
 
     init {
         setLayerType(View.LAYER_TYPE_HARDWARE, null)
@@ -251,7 +256,7 @@ private class MiniPlayerAmbientView(context: android.content.Context, initialCol
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), glowPaint)
         glowPaint.shader = null
 
-        if (isShown) postInvalidateDelayed(110L)
+        if (isShown && running) postInvalidateDelayed(110L)
     }
 }
 
@@ -342,6 +347,7 @@ class MediaCenterActivity : Activity() {
     private var miniVideoPlaying = false
     private var pendingAudioPosition = 0
     private var miniProgress: android.widget.ProgressBar? = null
+    private var miniAmbientView: MiniPlayerAmbientView? = null
     private var miniPlayButton: TextView? = null
     private var miniProgressTask: Runnable? = null
     private var activeMode = "videos"
@@ -890,8 +896,10 @@ class MediaCenterActivity : Activity() {
     }
 
     private fun updateMiniPlayButton() {
-        miniPlayButton?.text = if (currentMediaIsPlaying()) "Ⅱ" else "▶"
-        miniPlayButton?.contentDescription = if (currentMediaIsPlaying()) "Pause" else "Play"
+        val playing = currentMediaIsPlaying()
+        miniPlayButton?.text = if (playing) "Ⅱ" else "▶"
+        miniPlayButton?.contentDescription = if (playing) "Pause" else "Play"
+        miniAmbientView?.running = playing
     }
 
     private fun currentMediaIsPlaying(): Boolean {
@@ -918,7 +926,10 @@ class MediaCenterActivity : Activity() {
             isFocusable = true
             setOnClickListener { openMiniPlayer() }
         }
-        val ambient = MiniPlayerAmbientView(this, accent)
+        val ambient = MiniPlayerAmbientView(this, accent).apply {
+            running = currentMediaIsPlaying()
+        }
+        miniAmbientView = ambient
         bar.addView(ambient, FrameLayout.LayoutParams(-1, -1))
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -2200,6 +2211,7 @@ class MediaCenterActivity : Activity() {
 
     override fun onDestroy() {
         miniProgressTask?.let { handler.removeCallbacks(it) }
+        miniAmbientView = null
         releaseMiniVideoPlayer()
         savedScreenBrightness?.let { previous ->
             window.attributes = window.attributes.apply { screenBrightness = previous }
