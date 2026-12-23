@@ -40,19 +40,63 @@ import android.widget.*
 import android.graphics.drawable.GradientDrawable
 import java.util.Locale
 
-private class RoundedLevelDrawable(private val color: Int, private val radius: Float) : Drawable() {
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color; style = Paint.Style.FILL }
+private class ThemedRoundedProgressDrawable(
+    trackColor: Int,
+    progressColor: Int,
+    private val radius: Float
+) : Drawable() {
+    private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = trackColor
+        style = Paint.Style.FILL
+    }
+    private val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = progressColor
+        style = Paint.Style.FILL
+    }
+
     override fun draw(canvas: Canvas) {
         val b = bounds
+        if (b.isEmpty) return
+
+        val height = b.height().toFloat()
+        val left = b.left.toFloat()
+        val top = b.top.toFloat()
+        val right = b.right.toFloat()
+        val bottom = b.bottom.toFloat()
+        val trackRadius = minOf(radius, height / 2f)
+
+        // Draw both portions in one drawable so framework layer tints cannot
+        // recolor the played segment independently of the theme.
+        canvas.drawRoundRect(RectF(left, top, right, bottom), trackRadius, trackRadius, trackPaint)
+
         val fraction = level.coerceIn(0, 10000) / 10000f
-        val right = b.left + (b.width() * fraction)
-        if (right <= b.left) return
-        val r = minOf(radius, (right - b.left) / 2f, b.height() / 2f)
-        canvas.drawRoundRect(RectF(b.left.toFloat(), b.top.toFloat(), right, b.bottom.toFloat()), r, r, paint)
+        val playedRight = left + (b.width() * fraction)
+        if (playedRight > left) {
+            val playedRadius = minOf(radius, (playedRight - left) / 2f, height / 2f)
+            canvas.drawRoundRect(
+                RectF(left, top, playedRight, bottom),
+                playedRadius,
+                playedRadius,
+                progressPaint
+            )
+        }
     }
-    override fun onLevelChange(level: Int): Boolean { invalidateSelf(); return true }
-    override fun setAlpha(alpha: Int) { paint.alpha = alpha; invalidateSelf() }
-    override fun setColorFilter(colorFilter: ColorFilter?) { paint.colorFilter = colorFilter; invalidateSelf() }
+
+    override fun onLevelChange(level: Int): Boolean {
+        invalidateSelf()
+        return true
+    }
+
+    override fun setAlpha(alpha: Int) {
+        trackPaint.alpha = alpha
+        progressPaint.alpha = alpha
+        invalidateSelf()
+    }
+
+    // ProgressBar may forward a theme tint to its drawable. This drawable
+    // owns its track/progress colors, so ignore external color filters.
+    override fun setColorFilter(colorFilter: ColorFilter?) = Unit
+
     @Deprecated("Deprecated in Android")
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 }
@@ -679,18 +723,15 @@ class MediaCenterActivity : Activity() {
         val seek = SeekBar(this).apply {
             tag = "nex_audio_seek"
             max = item.duration.coerceAtMost(Int.MAX_VALUE.toLong()).toInt().coerceAtLeast(1)
-            val track = GradientDrawable().apply {
-                setColor(0x66FFFFFF)
-                cornerRadius = dp(8).toFloat()
-            }
-            val played = RoundedLevelDrawable(Color.WHITE, dp(8).toFloat())
-            progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(track, played)).apply {
-                setId(0, android.R.id.background)
-                setId(1, android.R.id.progress)
-            }
-            // This drawable paints its own exact colors. Clear platform/theme tints:
-            // ProgressBar applies progressTint to the progress layer and can override
-            // the custom drawable's white fill (and its rounded-end rendering).
+            val trackColor = if (light) 0x33000000 else 0x66FFFFFF
+            progressDrawable = ThemedRoundedProgressDrawable(
+                trackColor = trackColor,
+                progressColor = progressColor,
+                radius = dp(8).toFloat()
+            )
+            // The custom drawable paints the track and played segment itself.
+            // Clear SeekBar tint lists so Android's widget theme cannot replace
+            // the theme-aware colors or make the rounded progress cap square.
             progressTintList = null
             progressBackgroundTintList = null
             thumb = GradientDrawable().apply {
