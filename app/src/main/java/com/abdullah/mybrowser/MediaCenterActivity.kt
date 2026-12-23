@@ -216,10 +216,28 @@ private class MiniPlayerAmbientView(context: android.content.Context, initialCol
         isDither = true
     }
     private var colorAnimator: android.animation.ValueAnimator? = null
+    private var pauseFillAnimator: android.animation.ValueAnimator? = null
+    private var pauseFill = 0f
     private val hsv = FloatArray(3)
+
     var running: Boolean = false
         set(value) {
+            if (field == value) return
             field = value
+            pauseFillAnimator?.cancel()
+            // Pausing gently blooms the smoke across the whole bar; resuming
+            // returns it to the lower flowing-smoke shape.
+            pauseFillAnimator = android.animation.ValueAnimator.ofFloat(
+                pauseFill, if (value) 0f else 1f
+            ).apply {
+                duration = 720L
+                interpolator = android.view.animation.DecelerateInterpolator()
+                addUpdateListener {
+                    pauseFill = it.animatedValue as Float
+                    invalidate()
+                }
+                start()
+            }
             invalidate()
         }
 
@@ -234,7 +252,7 @@ private class MiniPlayerAmbientView(context: android.content.Context, initialCol
         if (ambientColor == color) return
         colorAnimator?.cancel()
         colorAnimator = android.animation.ValueAnimator.ofArgb(ambientColor, color).apply {
-            duration = 650L
+            duration = 720L
             addUpdateListener { animator ->
                 ambientColor = animator.animatedValue as Int
                 invalidate()
@@ -243,20 +261,28 @@ private class MiniPlayerAmbientView(context: android.content.Context, initialCol
         }
     }
 
+    private fun colorWithAlpha(color: Int, alpha: Int): Int =
+        Color.argb(alpha.coerceIn(0, 255), Color.red(color), Color.green(color), Color.blue(color))
+
     private fun drawSmokeLobe(
         canvas: Canvas,
         centerX: Float,
         centerY: Float,
         radius: Float,
         color: Int,
-        verticalScale: Float
+        verticalScale: Float,
+        strength: Float = 1f
     ) {
-        if (radius <= 0f) return
-        val solid = Color.argb(255, Color.red(color), Color.green(color), Color.blue(color))
-        val soft = Color.argb(150, Color.red(color), Color.green(color), Color.blue(color))
+        if (radius <= 0f || strength <= 0f) return
+        val coreAlpha = (255f * strength).toInt().coerceIn(0, 255)
+        val midAlpha = (150f * strength).toInt().coerceIn(0, 255)
         smokePaint.shader = android.graphics.RadialGradient(
             0f, 0f, radius,
-            intArrayOf(solid, soft, Color.argb(0, Color.red(color), Color.green(color), Color.blue(color))),
+            intArrayOf(
+                colorWithAlpha(color, coreAlpha),
+                colorWithAlpha(color, midAlpha),
+                colorWithAlpha(color, 0)
+            ),
             floatArrayOf(0f, 0.34f, 1f),
             android.graphics.Shader.TileMode.CLAMP
         )
@@ -274,41 +300,74 @@ private class MiniPlayerAmbientView(context: android.content.Context, initialCol
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
 
-        // Flowing smoke stays entirely inside the mini-player. Its cores are
-        // fully opaque; only the soft outer edges fade naturally.
         val time = SystemClock.uptimeMillis() / 1000.0
         val phase = if (running) time else 0.0
         Color.colorToHSV(ambientColor, hsv)
         hsv[1] = (hsv[1] * 0.92f).coerceIn(0.35f, 1f)
         hsv[2] = (hsv[2] * 1.08f).coerceIn(0.55f, 1f)
         val mainColor = Color.HSVToColor(hsv)
-        val radius = w * 0.245f
-
-        // Several overlapping, slowly drifting lobes create a soft smoke
-        // plume that spreads sideways and rises only to about half the bar.
-        val driftA = kotlin.math.sin(phase * 0.72).toFloat()
-        val driftB = kotlin.math.sin(phase * 0.53 + 1.7).toFloat()
-        val driftC = kotlin.math.sin(phase * 0.91 + 3.1).toFloat()
-        val driftD = kotlin.math.sin(phase * 0.61 + 4.4).toFloat()
-        drawSmokeLobe(canvas, w * (0.12f + driftA * 0.035f), h * (0.77f - (driftA + 1f) * 0.10f), radius * 1.05f, mainColor, 0.52f)
-        drawSmokeLobe(canvas, w * (0.36f + driftB * 0.045f), h * (0.74f - (driftB + 1f) * 0.11f), radius * 0.92f, mainColor, 0.58f)
-        drawSmokeLobe(canvas, w * (0.63f + driftC * 0.04f), h * (0.76f - (driftC + 1f) * 0.10f), radius * 1.02f, mainColor, 0.54f)
-        drawSmokeLobe(canvas, w * (0.88f + driftD * 0.03f), h * (0.75f - (driftD + 1f) * 0.10f), radius * 0.90f, mainColor, 0.56f)
-
-        // A restrained secondary tint adds depth without changing the
-        // thumbnail-derived dominant color.
         val secondaryHsv = hsv.copyOf()
         secondaryHsv[0] = (secondaryHsv[0] + 18f) % 360f
         secondaryHsv[1] = (secondaryHsv[1] * 0.72f).coerceIn(0.28f, 0.85f)
         val secondary = Color.HSVToColor(secondaryHsv)
-        drawSmokeLobe(canvas, w * (0.49f + driftA * 0.055f), h * (0.86f - (driftC + 1f) * 0.07f), radius * 0.78f, secondary, 0.48f)
 
-        if (isShown && running) postInvalidateDelayed(45L)
+        // Always-on lower smoke bed: it spans the full width, so there are
+        // no empty gaps along the bottom. Its height and brightness breathe.
+        val breathe = (0.5 + 0.5 * kotlin.math.sin(phase * 0.48)).toFloat()
+        val bedTop = h * (0.77f - breathe * 0.035f)
+        smokePaint.shader = android.graphics.LinearGradient(
+            0f, bedTop, 0f, h,
+            intArrayOf(
+                colorWithAlpha(mainColor, 0),
+                colorWithAlpha(mainColor, 178),
+                colorWithAlpha(mainColor, 225)
+            ),
+            floatArrayOf(0f, 0.52f, 1f),
+            android.graphics.Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, bedTop, w, h, smokePaint)
+        smokePaint.shader = null
+
+        // Separate soft wisps travel sideways above the continuous lower bed.
+        val radius = w * 0.19f
+        val driftA = kotlin.math.sin(phase * 0.72).toFloat()
+        val driftB = kotlin.math.sin(phase * 0.53 + 1.7).toFloat()
+        val driftC = kotlin.math.sin(phase * 0.91 + 3.1).toFloat()
+        val driftD = kotlin.math.sin(phase * 0.61 + 4.4).toFloat()
+        val smokeStrength = 1f - pauseFill
+        drawSmokeLobe(canvas, w * (0.08f + driftA * 0.025f), h * (0.78f - (driftA + 1f) * 0.075f), radius * 1.10f, mainColor, 0.58f, smokeStrength)
+        drawSmokeLobe(canvas, w * (0.30f + driftB * 0.035f), h * (0.75f - (driftB + 1f) * 0.08f), radius * 1.02f, mainColor, 0.62f, smokeStrength)
+        drawSmokeLobe(canvas, w * (0.53f + driftC * 0.03f), h * (0.77f - (driftC + 1f) * 0.075f), radius * 1.08f, mainColor, 0.60f, smokeStrength)
+        drawSmokeLobe(canvas, w * (0.77f + driftD * 0.035f), h * (0.75f - (driftD + 1f) * 0.08f), radius * 1.00f, mainColor, 0.62f, smokeStrength)
+        drawSmokeLobe(canvas, w * (0.96f - driftB * 0.025f), h * (0.79f - (driftA + 1f) * 0.07f), radius * 0.92f, secondary, 0.56f, smokeStrength * 0.82f)
+
+        // While paused, a soft full-bar bloom grows in, then remains still.
+        if (pauseFill > 0f) {
+            val fullAlpha = (pauseFill * 142f).toInt().coerceIn(0, 142)
+            smokePaint.shader = android.graphics.LinearGradient(
+                0f, 0f, 0f, h,
+                intArrayOf(
+                    colorWithAlpha(mainColor, (fullAlpha * 0.42f).toInt()),
+                    colorWithAlpha(mainColor, (fullAlpha * 0.76f).toInt()),
+                    colorWithAlpha(mainColor, fullAlpha)
+                ),
+                floatArrayOf(0f, 0.58f, 1f),
+                android.graphics.Shader.TileMode.CLAMP
+            )
+            canvas.drawRect(0f, 0f, w, h, smokePaint)
+            smokePaint.shader = null
+        }
+
+        if (isShown && (running || pauseFillAnimator?.isRunning == true)) {
+            postInvalidateDelayed(45L)
+        }
     }
 
     override fun onDetachedFromWindow() {
         colorAnimator?.cancel()
         colorAnimator = null
+        pauseFillAnimator?.cancel()
+        pauseFillAnimator = null
         super.onDetachedFromWindow()
     }
 }
