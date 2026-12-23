@@ -245,6 +245,14 @@ class MediaCenterActivity : Activity() {
     private var tracks = mutableListOf<LocalTrack>()
     private var currentIndex = -1
     private var player: MediaPlayer? = null
+    private var miniVideoPlayer: MediaPlayer? = null
+    private var miniVideoPosition = 0
+    private var miniVideoDuration = 0
+    private var miniVideoPlaying = false
+    private var pendingAudioPosition = 0
+    private var miniProgress: android.widget.ProgressBar? = null
+    private var miniPlayButton: TextView? = null
+    private var miniProgressTask: Runnable? = null
     private var activeMode = "videos"
     private var searchQuery = ""
     private var sortMode = "name_asc"
@@ -414,6 +422,18 @@ class MediaCenterActivity : Activity() {
     }
 
     private fun showLibrary() {
+        if (showingPlayer) {
+            val videoView = findViewWithTag<ScalableVideoView>("nex_video_view")
+            val item = tracks.getOrNull(currentIndex)
+            if (videoView != null && item?.isVideo == true) {
+                miniVideoPosition = videoView.currentPosition.coerceAtLeast(0)
+                miniVideoDuration = videoView.duration.coerceAtLeast(0)
+                miniVideoPlaying = videoView.isPlaying
+                try { videoView.stopPlayback() } catch (_: Exception) {}
+                startMiniVideoAudio(item, miniVideoPosition, miniVideoPlaying)
+                activeVideoPlayer = null
+            }
+        }
         showingPlayer = false
         videoControlsLocked = false
         setVideoImmersive(false)
@@ -547,11 +567,16 @@ class MediaCenterActivity : Activity() {
             list.addView(row, lp(-1, dp(72)).apply { bottomMargin = dp(7) })
         }
         page.addView(scroll, lp(-1, 0, 1f).apply { topMargin = dp(4) })
+        buildMiniPlayerBar()?.let { miniBar ->
+            page.addView(miniBar, lp(-1, dp(76)).apply { topMargin = dp(10) })
+        }
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
+        startMiniProgressUpdates()
     }
 
     private fun showAudio(index: Int) {
         if (index !in tracks.indices) return
+        releaseMiniVideoPlayer()
         showingPlayer = true
         videoControlsLocked = false
         setVideoImmersive(false)
@@ -734,9 +759,216 @@ class MediaCenterActivity : Activity() {
             backdrop.setBackground(GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 intArrayOf(accent, if (light) 0xFF7D8998.toInt() else 0xFF171722.toInt(), Color.rgb(12, 28, 38))))
         }
-        startAudio(item, seek)
+        startAudio(item, seek, pendingAudioPosition)
+        pendingAudioPosition = 0
         handler.removeCallbacks(progressTask)
         handler.post(progressTask)
+    }
+
+    private fun releaseMiniVideoPlayer() {
+        try { miniVideoPlayer?.stop() } catch (_: Exception) {}
+        try { miniVideoPlayer?.release() } catch (_: Exception) {}
+        miniVideoPlayer = null
+        miniVideoPlaying = false
+    }
+
+    private fun startMiniVideoAudio(item: LocalTrack, position: Int, wasPlaying: Boolean) {
+        releaseMiniVideoPlayer()
+        val mp = MediaPlayer()
+        miniVideoPlayer = mp
+        miniVideoPlaying = wasPlaying
+        try {
+            mp.setDataSource(this, item.uri)
+            mp.setOnPreparedListener { prepared ->
+                miniVideoDuration = prepared.duration.coerceAtLeast(0)
+                val target = position.coerceIn(0, prepared.duration.coerceAtLeast(0))
+                if (target > 0) prepared.seekTo(target)
+                if (wasPlaying) prepared.start()
+                updateMiniPlayButton()
+            }
+            mp.setOnCompletionListener {
+                miniVideoPlaying = false
+                miniVideoPosition = 0
+                updateMiniPlayButton()
+            }
+            mp.setOnErrorListener { _, _, _ ->
+                miniVideoPlaying = false
+                updateMiniPlayButton()
+                true
+            }
+            mp.prepareAsync()
+        } catch (_: Exception) {
+            try { mp.release() } catch (_: Exception) {}
+            miniVideoPlayer = null
+            miniVideoPlaying = false
+        }
+    }
+
+    private fun updateMiniPlayButton() {
+        miniPlayButton?.text = if (currentMediaIsPlaying()) "Ⅱ" else "▶"
+        miniPlayButton?.contentDescription = if (currentMediaIsPlaying()) "Pause" else "Play"
+    }
+
+    private fun currentMediaIsPlaying(): Boolean {
+        val item = tracks.getOrNull(currentIndex) ?: return false
+        return if (item.isVideo) {
+            try { miniVideoPlayer?.isPlaying == true } catch (_: Exception) { false }
+        } else {
+            try { player?.isPlaying == true } catch (_: Exception) { false }
+        }
+    }
+
+    private fun buildMiniPlayerBar(): View? {
+        val item = tracks.getOrNull(currentIndex) ?: return null
+        val hasPlayer = if (item.isVideo) miniVideoPlayer != null else player != null
+        if (!hasPlayer) return null
+
+        val bar = FrameLayout(this).apply {
+            background = rounded(
+                if (light) Color.rgb(239, 239, 244) else if (themeMode == "oled") Color.rgb(22, 22, 24) else Color.rgb(43, 36, 61),
+                16
+            )
+            clipToOutline = true
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { openMiniPlayer() }
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(7), dp(8), dp(9))
+        }
+        val artFrame = FrameLayout(this).apply {
+            background = rounded(if (light) 0xFFE0E0E6.toInt() else 0xFF303036.toInt(), 9)
+            clipToOutline = true
+        }
+        val art = ImageView(this).apply {
+            tag = "nex_mini_art"
+            scaleType = ImageView.ScaleType.CENTER_CROP
+        }
+        artFrame.addView(art, FrameLayout.LayoutParams(-1, -1))
+        val fallback = label(if (item.isVideo) "▶" else "♫", 22, accent, true).apply {
+            gravity = Gravity.CENTER
+            tag = "nex_mini_fallback"
+        }
+        artFrame.addView(fallback, FrameLayout.LayoutParams(-1, -1))
+        row.addView(artFrame, lp(dp(52), dp(52)))
+        val names = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), 0, dp(6), 0)
+        }
+        names.addView(label(item.title, 14, textColor, true).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }, lp(-1, -2))
+        names.addView(label(if (item.isVideo) "Video" else item.artist, 11, mutedColor).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+        }, lp(-1, -2))
+        row.addView(names, lp(0, -1, 1f))
+        miniPlayButton = label(if (currentMediaIsPlaying()) "Ⅱ" else "▶", 20, textColor, true).apply {
+            gravity = Gravity.CENTER
+            contentDescription = if (currentMediaIsPlaying()) "Pause" else "Play"
+            setOnClickListener {
+                if (item.isVideo) {
+                    val mp = miniVideoPlayer
+                    if (mp != null) {
+                        try {
+                            if (mp.isPlaying) { miniVideoPosition = mp.currentPosition; mp.pause(); miniVideoPlaying = false }
+                            else { mp.start(); miniVideoPlaying = true }
+                        } catch (_: Exception) {}
+                    }
+                } else {
+                    val mp = player
+                    if (mp != null) {
+                        try {
+                            if (mp.isPlaying) { mp.pause(); progressAnchorPosition = mp.currentPosition; miniPlayButton?.text = "▶" }
+                            else { mp.start(); progressAnchorPosition = mp.currentPosition; progressAnchorTime = SystemClock.elapsedRealtime() }
+                        } catch (_: Exception) {}
+                    }
+                }
+                updateMiniPlayButton()
+            }
+        }
+        row.addView(miniPlayButton, lp(dp(42), dp(48)))
+        val queue = label("☷", 23, mutedColor, true).apply {
+            gravity = Gravity.CENTER
+            contentDescription = "Playlist / Queue"
+            setOnClickListener { showQueue() }
+        }
+        row.addView(queue, lp(dp(38), dp(48)))
+        bar.addView(row, FrameLayout.LayoutParams(-1, -1))
+        miniProgress = android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 1000
+            progress = 0
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x66888888)
+            minimumHeight = dp(2)
+            maxHeight = dp(2)
+        }
+        bar.addView(miniProgress, FrameLayout.LayoutParams(-1, dp(2), Gravity.BOTTOM))
+        Thread {
+            val bitmap = if (item.isVideo) loadVideoThumbnail(item.uri) else loadArtwork(item.uri)
+            runOnUiThread {
+                if (!isFinishing && art.isAttachedToWindow) {
+                    if (bitmap != null) {
+                        art.setImageBitmap(bitmap)
+                        fallback.visibility = View.GONE
+                    }
+                }
+            }
+        }.start()
+        return bar
+    }
+
+    private fun openMiniPlayer() {
+        val item = tracks.getOrNull(currentIndex) ?: return
+        if (item.isVideo) {
+            val mp = miniVideoPlayer
+            if (mp != null) {
+                try {
+                    miniVideoPosition = mp.currentPosition
+                    miniVideoPlaying = mp.isPlaying
+                } catch (_: Exception) {}
+            }
+            pendingVideoPosition = miniVideoPosition
+            pendingVideoWasPlaying = miniVideoPlaying
+            releaseMiniVideoPlayer()
+            showVideo(item)
+        } else {
+            pendingAudioPosition = try { player?.currentPosition ?: 0 } catch (_: Exception) { 0 }
+            showAudio(currentIndex)
+        }
+    }
+
+    private fun startMiniProgressUpdates() {
+        miniProgressTask?.let { handler.removeCallbacks(it) }
+        val task = object : Runnable {
+            override fun run() {
+                if (isFinishing || showingPlayer || miniProgress == null) return
+                val item = tracks.getOrNull(currentIndex)
+                if (item != null) {
+                    val position: Int
+                    val duration: Int
+                    if (item.isVideo) {
+                        val mp = miniVideoPlayer
+                        position = try { mp?.currentPosition ?: miniVideoPosition } catch (_: Exception) { miniVideoPosition }
+                        duration = try { mp?.duration ?: miniVideoDuration } catch (_: Exception) { miniVideoDuration }
+                        miniVideoPosition = position
+                    } else {
+                        val mp = player
+                        position = try { mp?.currentPosition ?: 0 } catch (_: Exception) { 0 }
+                        duration = try { mp?.duration ?: 0 } catch (_: Exception) { 0 }
+                    }
+                    miniProgress?.progress = if (duration > 0) ((position.toLong() * 1000L) / duration).toInt().coerceIn(0, 1000) else 0
+                    updateMiniPlayButton()
+                }
+                handler.postDelayed(this, 180L)
+            }
+        }
+        miniProgressTask = task
+        handler.post(task)
     }
 
     private fun loadArtwork(uri: Uri): Bitmap? {
@@ -749,15 +981,16 @@ class MediaCenterActivity : Activity() {
         } catch (_: Exception) { null }
     }
 
-    private fun startAudio(item: LocalTrack, seek: SeekBar) {
+    private fun startAudio(item: LocalTrack, seek: SeekBar, startPosition: Int = 0) {
         val mp = MediaPlayer()
         player = mp
         try {
             mp.setDataSource(this, item.uri)
             mp.setOnPreparedListener {
                 seek.max = it.duration
-                progressAnchorPosition = 0
+                progressAnchorPosition = startPosition.coerceIn(0, it.duration)
                 progressAnchorTime = SystemClock.elapsedRealtime()
+                if (progressAnchorPosition > 0) it.seekTo(progressAnchorPosition)
                 it.start()
                 findViewWithTag<AudioControlIconView>("nex_audio_play")?.playing = true
             }
@@ -774,6 +1007,7 @@ class MediaCenterActivity : Activity() {
     }
 
     private fun showVideo(item: LocalTrack) {
+        releaseMiniVideoPlayer()
         showingPlayer = true
         currentIndex = tracks.indexOf(item).takeIf { it >= 0 } ?: currentIndex
         stopPlayer()
@@ -1691,15 +1925,17 @@ class MediaCenterActivity : Activity() {
     }
 
     private fun showQueue() {
-        val items = tracks.filter { !it.isVideo }
-        if (items.isEmpty()) { toast("No music in library"); return }
+        val current = tracks.getOrNull(currentIndex)
+        val videoQueue = current?.isVideo == true
+        val items = tracks.filter { it.isVideo == videoQueue }
+        if (items.isEmpty()) { toast(if (videoQueue) "No videos in library" else "No music in library"); return }
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(14), dp(16), dp(12)); background = rounded(surfaceColor, 12) }
         val dialog = Dialog(this)
-        panel.addView(label("Music queue", 18, textColor, true), lp(-1, dp(42)))
+        panel.addView(label(if (videoQueue) "Video queue" else "Music queue", 18, textColor, true), lp(-1, dp(42)))
         val scroll = ScrollView(this)
         val rows = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         items.forEach { track ->
-            rows.addView(label(track.title, 14, textColor).apply { setPadding(dp(12), 0, dp(8), 0); background = rounded(if (light) Color.rgb(240,240,244) else if (themeMode == "oled") Color.rgb(22,22,22) else Color.rgb(48,40,66), 8); setOnClickListener { dialog.dismiss(); showAudio(tracks.indexOf(track)) } }, lp(-1, dp(44)).apply { topMargin = dp(5) })
+            rows.addView(label(track.title, 14, textColor).apply { setPadding(dp(12), 0, dp(8), 0); background = rounded(if (light) Color.rgb(240,240,244) else if (themeMode == "oled") Color.rgb(22,22,22) else Color.rgb(48,40,66), 8); setOnClickListener { dialog.dismiss(); if (track.isVideo) showVideo(track) else showAudio(tracks.indexOf(track)) } }, lp(-1, dp(44)).apply { topMargin = dp(5) })
         }
         scroll.addView(rows); panel.addView(scroll, lp(-1, dp(280)))
         panel.addView(label("Close", 14, accent, true).apply { gravity = Gravity.CENTER; setOnClickListener { dialog.dismiss() } }, lp(-1, dp(42)))
@@ -1844,6 +2080,8 @@ class MediaCenterActivity : Activity() {
     }
 
     override fun onDestroy() {
+        miniProgressTask?.let { handler.removeCallbacks(it) }
+        releaseMiniVideoPlayer()
         savedScreenBrightness?.let { previous ->
             window.attributes = window.attributes.apply { screenBrightness = previous }
         }
