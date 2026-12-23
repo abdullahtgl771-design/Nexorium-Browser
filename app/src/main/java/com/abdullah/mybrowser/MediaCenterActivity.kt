@@ -208,6 +208,53 @@ private class PlayingEqualizerView(context: android.content.Context, private val
     }
 }
 
+
+private class MiniPlayerAmbientView(context: android.content.Context, initialColor: Int) : View(context) {
+    private var ambientColor: Int = initialColor
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val hsv = FloatArray(3)
+
+    init {
+        setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        isClickable = false
+        isFocusable = false
+    }
+
+    fun setAmbientColor(color: Int) {
+        ambientColor = color
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        if (width <= 0 || height <= 0) return
+
+        val phase = (kotlin.math.sin(SystemClock.uptimeMillis() / 1850.0) + 1.0) / 2.0
+        val alpha = (15 + phase * 13).toInt().coerceIn(15, 28)
+        val primary = Color.argb(alpha, Color.red(ambientColor), Color.green(ambientColor), Color.blue(ambientColor))
+        Color.colorToHSV(ambientColor, hsv)
+        hsv[0] = (hsv[0] + 24f) % 360f
+        hsv[1] = (hsv[1] * 0.82f).coerceIn(0.22f, 0.72f)
+        val secondaryRgb = Color.HSVToColor(hsv)
+        val secondary = Color.argb((alpha * 0.68f).toInt(), Color.red(secondaryRgb), Color.green(secondaryRgb), Color.blue(secondaryRgb))
+
+        glowPaint.shader = android.graphics.RadialGradient(
+            width * 0.22f, height * 0.18f, width * 0.82f,
+            intArrayOf(primary, Color.TRANSPARENT), null, android.graphics.Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), glowPaint)
+
+        glowPaint.shader = android.graphics.RadialGradient(
+            width * 0.88f, height * 0.92f, width * 0.72f,
+            intArrayOf(secondary, Color.TRANSPARENT), null, android.graphics.Shader.TileMode.CLAMP
+        )
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), glowPaint)
+        glowPaint.shader = null
+
+        if (isShown) postInvalidateDelayed(110L)
+    }
+}
+
 private class ScalableVideoView(context: android.content.Context) : VideoView(context) {
     enum class ScaleMode { FIT, CROP, STRETCH }
     var scaleMode = ScaleMode.FIT
@@ -863,7 +910,7 @@ class MediaCenterActivity : Activity() {
 
         val bar = FrameLayout(this).apply {
             background = rounded(
-                if (light) Color.rgb(239, 239, 244) else if (themeMode == "oled") Color.rgb(22, 22, 24) else Color.rgb(43, 36, 61),
+                if (light) Color.rgb(239, 239, 244) else if (themeMode == "oled") Color.rgb(13, 13, 16) else Color.rgb(34, 29, 49),
                 16
             )
             clipToOutline = true
@@ -871,6 +918,8 @@ class MediaCenterActivity : Activity() {
             isFocusable = true
             setOnClickListener { openMiniPlayer() }
         }
+        val ambient = MiniPlayerAmbientView(this, accent)
+        bar.addView(ambient, FrameLayout.LayoutParams(-1, -1))
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -952,6 +1001,7 @@ class MediaCenterActivity : Activity() {
                 if (!isFinishing && art.isAttachedToWindow) {
                     if (bitmap != null) {
                         art.setImageBitmap(bitmap)
+                        ambient.setAmbientColor(extractAmbientColor(bitmap))
                         fallback.visibility = View.GONE
                     }
                 }
@@ -1007,6 +1057,37 @@ class MediaCenterActivity : Activity() {
         }
         miniProgressTask = task
         handler.post(task)
+    }
+
+    private fun extractAmbientColor(bitmap: Bitmap): Int {
+        val sample = try { Bitmap.createScaledBitmap(bitmap, 18, 18, true) } catch (_: Exception) { bitmap }
+        val hueWeights = FloatArray(24)
+        val redSums = IntArray(24)
+        val greenSums = IntArray(24)
+        val blueSums = IntArray(24)
+        val counts = IntArray(24)
+        val hsv = FloatArray(3)
+        for (y in 0 until sample.height) {
+            for (x in 0 until sample.width) {
+                val pixel = sample.getPixel(x, y)
+                if (Color.alpha(pixel) < 80) continue
+                Color.colorToHSV(pixel, hsv)
+                if (hsv[2] < 0.12f || hsv[1] < 0.16f) continue
+                val bucket = ((hsv[0] / 360f) * 24f).toInt().coerceIn(0, 23)
+                val weight = hsv[1] * (0.35f + hsv[2] * 0.65f)
+                hueWeights[bucket] += weight
+                redSums[bucket] += Color.red(pixel)
+                greenSums[bucket] += Color.green(pixel)
+                blueSums[bucket] += Color.blue(pixel)
+                counts[bucket]++
+            }
+        }
+        val best = hueWeights.indices.maxByOrNull { hueWeights[it] }
+        val result = if (best != null && counts[best] > 0) {
+            Color.rgb(redSums[best] / counts[best], greenSums[best] / counts[best], blueSums[best] / counts[best])
+        } else accent
+        if (sample !== bitmap && !sample.isRecycled) sample.recycle()
+        return result
     }
 
     private fun loadArtwork(uri: Uri): Bitmap? {
