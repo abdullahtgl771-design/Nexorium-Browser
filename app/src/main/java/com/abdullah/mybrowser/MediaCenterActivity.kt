@@ -213,6 +213,7 @@ private class MiniPlayerAmbientView(context: android.content.Context, initialCol
     private var ambientColor: Int = initialColor
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val hsv = FloatArray(3)
+    private var colorAnimator: android.animation.ValueAnimator? = null
     var running: Boolean = false
         set(value) {
             field = value
@@ -220,46 +221,60 @@ private class MiniPlayerAmbientView(context: android.content.Context, initialCol
         }
 
     init {
-        setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        // Keep the glow on the same rounded surface as the mini-player.
         isClickable = false
         isFocusable = false
     }
 
     fun setAmbientColor(color: Int) {
-        ambientColor = color
-        invalidate()
+        if (ambientColor == color) return
+        colorAnimator?.cancel()
+        colorAnimator = android.animation.ValueAnimator.ofArgb(ambientColor, color).apply {
+            duration = 520L
+            addUpdateListener { animator ->
+                ambientColor = animator.animatedValue as Int
+                invalidate()
+            }
+            start()
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         if (width <= 0 || height <= 0) return
 
-        val phase = (kotlin.math.sin(SystemClock.uptimeMillis() / 1850.0) + 1.0) / 2.0
-        val alpha = (15 + phase * 13).toInt().coerceIn(15, 28)
+        // Visible on OLED without becoming a loud neon/RGB effect.
+        val phase = (kotlin.math.sin(SystemClock.uptimeMillis() / 2100.0) + 1.0) / 2.0
+        val alpha = (34 + phase * 16).toInt().coerceIn(34, 50)
         val primary = Color.argb(alpha, Color.red(ambientColor), Color.green(ambientColor), Color.blue(ambientColor))
         Color.colorToHSV(ambientColor, hsv)
-        hsv[0] = (hsv[0] + 24f) % 360f
-        hsv[1] = (hsv[1] * 0.82f).coerceIn(0.22f, 0.72f)
+        hsv[0] = (hsv[0] + 28f) % 360f
+        hsv[1] = (hsv[1] * 0.78f).coerceIn(0.24f, 0.76f)
         val secondaryRgb = Color.HSVToColor(hsv)
-        val secondary = Color.argb((alpha * 0.68f).toInt(), Color.red(secondaryRgb), Color.green(secondaryRgb), Color.blue(secondaryRgb))
+        val secondary = Color.argb((alpha * 0.62f).toInt(), Color.red(secondaryRgb), Color.green(secondaryRgb), Color.blue(secondaryRgb))
 
         glowPaint.shader = android.graphics.RadialGradient(
-            width * 0.22f, height * 0.18f, width * 0.82f,
+            width * 0.18f, height * 0.12f, width * 0.92f,
             intArrayOf(primary, Color.TRANSPARENT), null, android.graphics.Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), glowPaint)
 
         glowPaint.shader = android.graphics.RadialGradient(
-            width * 0.88f, height * 0.92f, width * 0.72f,
+            width * 0.92f, height * 0.92f, width * 0.82f,
             intArrayOf(secondary, Color.TRANSPARENT), null, android.graphics.Shader.TileMode.CLAMP
         )
         canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), glowPaint)
         glowPaint.shader = null
 
-        if (isShown && running) postInvalidateDelayed(110L)
+        if (isShown && running) postInvalidateDelayed(120L)
+    }
+
+    override fun onDetachedFromWindow() {
+        colorAnimator?.cancel()
+        colorAnimator = null
+        super.onDetachedFromWindow()
     }
 }
-
 private class ScalableVideoView(context: android.content.Context) : VideoView(context) {
     enum class ScaleMode { FIT, CROP, STRETCH }
     var scaleMode = ScaleMode.FIT
