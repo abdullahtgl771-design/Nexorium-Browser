@@ -683,19 +683,16 @@ class MediaCenterActivity : Activity() {
                 setColor(0x66FFFFFF)
                 cornerRadius = dp(8).toFloat()
             }
-            val playedFill = GradientDrawable().apply {
-                setColor(Color.WHITE)
-                cornerRadius = dp(8).toFloat()
-            }
             val played = RoundedLevelDrawable(Color.WHITE, dp(8).toFloat())
             progressDrawable = android.graphics.drawable.LayerDrawable(arrayOf(track, played)).apply {
                 setId(0, android.R.id.background)
                 setId(1, android.R.id.progress)
             }
-            // Force the played segment to pure white even if the active app theme
-            // supplies a dark/default SeekBar progress tint.
-            progressTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-            progressTintMode = android.graphics.PorterDuff.Mode.SRC_IN
+            // This drawable paints its own exact colors. Clear platform/theme tints:
+            // ProgressBar applies progressTint to the progress layer and can override
+            // the custom drawable's white fill (and its rounded-end rendering).
+            progressTintList = null
+            progressBackgroundTintList = null
             thumb = GradientDrawable().apply {
                 setColor(Color.TRANSPARENT)
                 setSize(0, 0)
