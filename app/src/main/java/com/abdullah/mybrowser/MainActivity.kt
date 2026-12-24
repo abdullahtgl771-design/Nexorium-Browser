@@ -3272,8 +3272,10 @@ class MainActivity : Activity() {
         }
         toolboxCurrentPageKey = "History"
         toolboxCurrentPage = { renderHistoryToolbox(startSearches) }
+        // Reset the previous menu scroll offset synchronously before replacing its content.
+        // Posting this reset allows the old offset to show the bottom of History for one frame.
+        toolboxScrollView?.scrollTo(0, 0)
         toolboxCurrentPage?.invoke()
-        toolboxScrollView?.post { toolboxScrollView?.scrollTo(0, 0) }
     }
 
     private fun renderHistoryToolbox(searches: Boolean) {
