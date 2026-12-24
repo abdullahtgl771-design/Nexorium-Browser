@@ -406,6 +406,7 @@ class MainActivity : Activity() {
     private val webHist = mutableListOf<HistItem>()
     private val searchHist = mutableListOf<String>()
     private val downloadHist = mutableListOf<DownloadItem>()
+    private var downloadsPageGeneration = 0
     private val handler = Handler(Looper.getMainLooper())
     private val cloudSyncRunnable = object : Runnable {
         override fun run() {
@@ -1277,20 +1278,25 @@ class MainActivity : Activity() {
     }
 
     private fun showDownloadsPage() {
+        val previousKey = toolboxCurrentPageKey
+        val previousPage = toolboxCurrentPage
+        if (previousKey != null && previousPage != null && previousKey != "Downloads") {
+            pushToolboxBackStack(previousKey, previousPage)
+        }
+        toolboxCurrentPageKey = "Downloads"
+        toolboxCurrentPage = { renderDownloadsPage() }
+        toolboxCurrentPage?.invoke()
+    }
+
+    private fun renderDownloadsPage() {
+        populateToolboxPage("Downloads", "Progress and saved files", emptyList(), true)
+        val page = toolboxContent ?: return
+        val generation = ++downloadsPageGeneration
         var fcat = 0
-        val page = LinearLayout(this)
-        page.orientation = LinearLayout.VERTICAL
-        page.background = bgGradient()
-        page.setPadding(dp(12), dp(24), dp(12), 0)
 
         val head = LinearLayout(this)
         head.orientation = LinearLayout.HORIZONTAL
         head.gravity = Gravity.CENTER_VERTICAL
-        val title = TextView(this)
-        title.text = "Downloads"
-        title.textSize = 22f
-        title.setTextColor(cText)
-        title.setPadding(dp(6), 0, 0, 0)
         val sort = TextView(this).apply {
             text = "Sort"
             textSize = 13f
@@ -1300,12 +1306,9 @@ class MainActivity : Activity() {
             setPadding(dp(8), 0, dp(8), 0)
         }
         val trash = IconView(this, 24)
-        val close = IconView(this, 7)
-        close.setOnClickListener { closeOverlay() }
-        head.addView(title, lp(0, wc, 1f))
+        head.addView(View(this), lp(0, dp(44), 1f))
         head.addView(sort, lp(wc, dp(44)))
         head.addView(trash, lp(dp(44), dp(44)))
-        head.addView(close, lp(dp(44), dp(44)))
 
         val storage = LinearLayout(this)
         storage.orientation = LinearLayout.VERTICAL
@@ -1474,17 +1477,16 @@ class MainActivity : Activity() {
         }
         refresh()
 
-        page.addView(head)
+        page.addView(head, lp(mp, dp(44)))
         page.addView(storage)
         page.addView(searchBox, lp(mp, dp(44)))
         page.addView(chipScroll, lp(mp, dp(64)))
-        page.addView(sv, lp(mp, 0, 1f))
-        openOverlay(page)
+        page.addView(sv, lp(mp, dp(410)))
 
-        // Poll DownloadManager off the UI thread for smoother, more frequent live stats.
-        val gen = overlayGen
+        // Poll DownloadManager while this Toolbox subpage is visible.
+        val gen = generation
         Thread {
-            while (gen == overlayGen && overlay.visibility == View.VISIBLE && !isFinishing) {
+            while (gen == downloadsPageGeneration && toolboxCurrentPageKey == "Downloads" && toolboxPopup?.isShowing == true && !isFinishing) {
                 val snapshot = downloadHist.toList()
                 val updates = ArrayList<Triple<DownloadItem, LongArray?, Long>>()
                 var totalSpeed = 0L
@@ -1509,7 +1511,7 @@ class MainActivity : Activity() {
                 }
                 val speedNow = totalSpeed
                 runOnUiThread {
-                    if (gen != overlayGen || overlay.visibility != View.VISIBLE) return@runOnUiThread
+                    if (gen != downloadsPageGeneration || toolboxCurrentPageKey != "Downloads" || toolboxPopup?.isShowing != true) return@runOnUiThread
                     for ((d, st, speed) in updates) {
                         val r = rows[d.id] ?: continue
                         r.sub.text = dlSubtitle(d, st, fmt, speed)
@@ -5451,7 +5453,7 @@ window.vxFeedErr=function(){
             Tool(50, "Incognito Mode", "Browse privately") { dismissToolbox(); newTab("home", true) },
             Tool(30, "Screenshot", "Capture visible screen or full webpage") { dismissToolbox(); showScreenshotOptions() },
             Tool(14, "Desktop Mode", "Desktop site: " + onOff(desktop)) { dismissToolbox(); toggleDesktop() },
-            Tool(15, "Downloads", "Progress and saved files") { dismissToolbox(); showDownloadsPage() },
+            Tool(15, "Downloads", "Progress and saved files") { showDownloadsPage() },
             Tool(16, "Share Page", "Share current page") { dismissToolbox(); sharePage() },
             Tool(45, "Print Page", "Print webpage or save it as PDF") { dismissToolbox(); printPage() },
             Tool(40, "Search Engine", engines[engineIdx].first + " · choose provider") { dismissToolbox(); showSearchEngineSettings() },
@@ -5518,7 +5520,7 @@ window.vxFeedErr=function(){
             val pivot = overlayPivotFor(menuBtn, panel)
             panel.pivotX = pivot.first
             panel.pivotY = pivot.second
-            val stabilizeComplexPage = toolboxCurrentPageKey in setOf("About Nexorium", "History", "Help & Feedback")
+            val stabilizeComplexPage = toolboxCurrentPageKey in setOf("About Nexorium", "History", "Help & Feedback", "Downloads")
             if (stabilizeComplexPage) panel.setLayerType(View.LAYER_TYPE_HARDWARE, null)
             runParallelOverlayAnimation(panel, false, true) {
                 if (stabilizeComplexPage) panel.setLayerType(View.LAYER_TYPE_NONE, null)

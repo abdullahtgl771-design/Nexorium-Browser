@@ -547,31 +547,80 @@ class MediaCenterActivity : Activity() {
     }
 
     private fun setLocalPlayback(shouldPlay: Boolean) {
-        val mp = player ?: return
-        try {
-            if (shouldPlay && !mp.isPlaying) mp.start()
-            else if (!shouldPlay && mp.isPlaying) {
-                mp.pause()
-                progressAnchorPosition = mp.currentPosition
+        val item = tracks.getOrNull(currentIndex) ?: return
+        val isPlaying = try {
+            if (item.isVideo) {
+                val mini = miniVideoPlayer
+                if (mini != null) {
+                    if (shouldPlay && !mini.isPlaying) mini.start()
+                    else if (!shouldPlay && mini.isPlaying) {
+                        miniVideoPosition = mini.currentPosition.coerceAtLeast(0)
+                        mini.pause()
+                    }
+                    miniVideoPosition = mini.currentPosition.coerceAtLeast(0)
+                    miniVideoPlaying = mini.isPlaying
+                    mini.isPlaying
+                } else {
+                    val video = findViewWithTag<ScalableVideoView>("nex_video_view") ?: return
+                    if (shouldPlay && !video.isPlaying) video.start()
+                    else if (!shouldPlay && video.isPlaying) video.pause()
+                    videoCurrentlyPlaying = video.isPlaying
+                    findViewWithTag<ImageView>("nex_video_play_pause")?.apply {
+                        setImageResource(if (video.isPlaying) R.drawable.ic_video_pause else R.drawable.ic_video_play)
+                        contentDescription = if (video.isPlaying) "Pause" else "Play"
+                    }
+                    findViewWithTag<ImageView>("nex_video_play_shadow")?.setImageResource(
+                        if (video.isPlaying) R.drawable.ic_video_pause else R.drawable.ic_video_play
+                    )
+                    video.isPlaying
+                }
+            } else {
+                val mp = player ?: return
+                if (shouldPlay && !mp.isPlaying) {
+                    mp.start()
+                    progressAnchorTime = SystemClock.elapsedRealtime()
+                } else if (!shouldPlay && mp.isPlaying) {
+                    mp.pause()
+                    progressAnchorPosition = mp.currentPosition.coerceAtLeast(0)
+                }
+                findViewWithTag<AudioControlIconView>("nex_audio_play")?.playing = mp.isPlaying
+                mp.isPlaying
             }
         } catch (_: Exception) { return }
-        findViewWithTag<AudioControlIconView>("nex_audio_play")?.playing = mp.isPlaying
         updateMiniPlayButton()
-        publishLocalMediaSession(mp.isPlaying)
+        publishLocalMediaSession(isPlaying)
     }
 
     private fun publishLocalMediaSession(isPlaying: Boolean) {
         val item = tracks.getOrNull(currentIndex) ?: return
-        if (item.isVideo) return
+        val videoView = if (item.isVideo) findViewWithTag<ScalableVideoView>("nex_video_view") else null
+        val mini = if (item.isVideo) miniVideoPlayer else null
+        val position = try {
+            when {
+                mini != null -> mini.currentPosition.toLong()
+                videoView != null -> videoView.currentPosition.toLong()
+                item.isVideo -> miniVideoPosition.toLong()
+                else -> progressAnchorPosition.toLong()
+            }.coerceAtLeast(0L)
+        } catch (_: Exception) { 0L }
+        val duration = try {
+            when {
+                mini != null -> mini.duration.toLong()
+                videoView != null -> videoView.duration.toLong()
+                item.isVideo -> miniVideoDuration.toLong().takeIf { it > 0L } ?: item.duration
+                else -> player?.duration?.toLong() ?: item.duration
+            }.coerceAtLeast(0L)
+        } catch (_: Exception) { item.duration }
         val isNewSession = !localMediaSessionStarted
         val intent = Intent(this, LocalMediaPlaybackService::class.java).apply {
             action = if (isNewSession) MediaPlaybackService.ACTION_START else MediaPlaybackService.ACTION_UPDATE
             putExtra(MediaPlaybackService.EXTRA_TITLE, item.title)
-            putExtra(MediaPlaybackService.EXTRA_ARTIST, item.artist.ifBlank { "Unknown artist" })
+            putExtra(MediaPlaybackService.EXTRA_ARTIST, if (item.isVideo) "Video" else item.artist.ifBlank { "Unknown artist" })
             putExtra(MediaPlaybackService.EXTRA_PLAYING, isPlaying)
             putExtra(MediaPlaybackService.EXTRA_LOCAL_PLAYBACK, true)
             if (isNewSession) putExtra(MediaPlaybackService.EXTRA_ARTWORK_URI, item.uri.toString())
-            putExtra(MediaPlaybackService.EXTRA_DURATION, try { player?.duration?.toLong() ?: item.duration } catch (_: Exception) { item.duration })
+            putExtra(MediaPlaybackService.EXTRA_DURATION, duration)
+            putExtra(MediaPlaybackService.EXTRA_POSITION, position)
         }
         try {
             if (isNewSession && Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
@@ -1000,8 +1049,15 @@ class MediaCenterActivity : Activity() {
         val play = audioControl("play", dp(36), Color.WHITE, prominent = true) {
             val p = player
             val icon = it as AudioControlIconView
-            if (p?.isPlaying == true) { p.pause(); icon.playing = false }
-            else { p?.start(); icon.playing = true }
+            if (p?.isPlaying == true) {
+                p.pause()
+                progressAnchorPosition = p.currentPosition.coerceAtLeast(0)
+                icon.playing = false
+            } else {
+                p?.start()
+                progressAnchorTime = SystemClock.elapsedRealtime()
+                icon.playing = true
+            }
             p?.let { publishLocalMediaSession(it.isPlaying) }
         }
         play.tag = "nex_audio_play"
@@ -1054,6 +1110,7 @@ class MediaCenterActivity : Activity() {
                 if (target > 0) prepared.seekTo(target)
                 if (wasPlaying) prepared.start()
                 updateMiniPlayButton()
+                publishLocalMediaSession(prepared.isPlaying)
             }
             mp.setOnCompletionListener {
                 miniVideoPlaying = false
@@ -1160,12 +1217,12 @@ class MediaCenterActivity : Activity() {
                     if (mp != null) {
                         try {
                             if (mp.isPlaying) { mp.pause(); progressAnchorPosition = mp.currentPosition; miniPlayButton?.text = "▶" }
-                            else { mp.start(); progressAnchorPosition = mp.currentPosition; progressAnchorTime = SystemClock.elapsedRealtime() }
+                            else { mp.start(); progressAnchorTime = SystemClock.elapsedRealtime() }
                         } catch (_: Exception) {}
                     }
                 }
                 updateMiniPlayButton()
-                if (!item.isVideo) publishLocalMediaSession(currentMediaIsPlaying())
+                publishLocalMediaSession(currentMediaIsPlaying())
             }
         }
         row.addView(miniPlayButton, lp(dp(42), dp(48)))
@@ -1401,6 +1458,7 @@ class MediaCenterActivity : Activity() {
         centerControl(R.drawable.ic_video_rewind, { video.seekTo((video.currentPosition - 10_000).coerceAtLeast(0)) }, 62, false)
         val playHolder = FrameLayout(this)
         val playShadow = ImageView(this).apply {
+            tag = "nex_video_play_shadow"
             setImageResource(R.drawable.ic_video_pause)
             setColorFilter(Color.BLACK, android.graphics.PorterDuff.Mode.SRC_IN)
             alpha = 0.42f
@@ -1410,6 +1468,7 @@ class MediaCenterActivity : Activity() {
             topMargin = dp(1)
         })
         val playPause = ImageView(this).apply {
+            tag = "nex_video_play_pause"
             setImageResource(R.drawable.ic_video_pause)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "Pause"
@@ -1430,6 +1489,7 @@ class MediaCenterActivity : Activity() {
                 playPause.contentDescription = "Pause"
                 videoCurrentlyPlaying = true
             }
+            publishLocalMediaSession(video.isPlaying)
         }
         centerControl(R.drawable.ic_video_forward, { video.seekTo((video.currentPosition + 10_000).coerceAtMost(video.duration)) }, 62, true)
         page.addView(center, FrameLayout.LayoutParams(-2, dp(74), Gravity.CENTER))
@@ -1781,12 +1841,17 @@ class MediaCenterActivity : Activity() {
             }
             videoProgressTask = task
             handler.post(task)
+            publishLocalMediaSession(video.isPlaying)
         }
-        seek.onSeek = { target -> video.seekTo(target) }
+        seek.onSeek = { target ->
+            video.seekTo(target)
+            publishLocalMediaSession(video.isPlaying)
+        }
         video.setOnCompletionListener {
             videoCurrentlyPlaying = false
             playPause.setImageResource(R.drawable.ic_video_play)
             playShadow.setImageResource(R.drawable.ic_video_play)
+            publishLocalMediaSession(false)
         }
         video.setOnErrorListener { _, what, extra ->
             android.util.Log.e("NexoriumVideo", "Video playback error what=" + what + " extra=" + extra + " uri=" + item.uri)
