@@ -563,17 +563,18 @@ class MediaCenterActivity : Activity() {
     private fun publishLocalMediaSession(isPlaying: Boolean) {
         val item = tracks.getOrNull(currentIndex) ?: return
         if (item.isVideo) return
+        val isNewSession = !localMediaSessionStarted
         val intent = Intent(this, MediaPlaybackService::class.java).apply {
-            action = MediaPlaybackService.ACTION_START
+            action = if (isNewSession) MediaPlaybackService.ACTION_START else MediaPlaybackService.ACTION_UPDATE
             putExtra(MediaPlaybackService.EXTRA_TITLE, item.title)
             putExtra(MediaPlaybackService.EXTRA_ARTIST, item.artist.ifBlank { "Unknown artist" })
             putExtra(MediaPlaybackService.EXTRA_PLAYING, isPlaying)
             putExtra(MediaPlaybackService.EXTRA_LOCAL_PLAYBACK, true)
-            putExtra(MediaPlaybackService.EXTRA_ARTWORK_URI, item.uri.toString())
+            if (isNewSession) putExtra(MediaPlaybackService.EXTRA_ARTWORK_URI, item.uri.toString())
             putExtra(MediaPlaybackService.EXTRA_DURATION, try { player?.duration?.toLong() ?: item.duration } catch (_: Exception) { item.duration })
         }
         try {
-            if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+            if (isNewSession && Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
             localMediaSessionStarted = true
         } catch (error: Exception) {
             android.util.Log.w("NexoriumMedia", "Unable to publish local media session", error)
