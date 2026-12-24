@@ -761,10 +761,17 @@ class MediaCenterActivity : Activity() {
             row.addView(label("⋮", 23, mutedColor).apply { gravity = Gravity.CENTER }, lp(dp(30), dp(48)))
             list.addView(row, lp(-1, dp(72)).apply { bottomMargin = dp(7) })
         }
-        page.addView(scroll, lp(-1, 0, 1f).apply { topMargin = dp(4) })
+        list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight, dp(86))
+        list.clipToPadding = false
+        val listArea = FrameLayout(this)
+        listArea.addView(scroll, FrameLayout.LayoutParams(-1, -1))
         buildMiniPlayerBar()?.let { miniBar ->
-            page.addView(miniBar, lp(-1, dp(76)).apply { topMargin = dp(10) })
+            listArea.addView(
+                miniBar,
+                FrameLayout.LayoutParams(-1, dp(76), Gravity.BOTTOM)
+            )
         }
+        page.addView(listArea, lp(-1, 0, 1f).apply { topMargin = dp(4) })
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
         startMiniProgressUpdates()
     }
