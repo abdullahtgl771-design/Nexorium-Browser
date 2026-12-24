@@ -467,12 +467,12 @@ class MainActivity : Activity() {
     private var overlayGen = 0
     private var toolboxPopup: PopupWindow? = null
     private var toolboxBackCallback: android.window.OnBackInvokedCallback? = null
-    private val toolboxBackStack = java.util.ArrayDeque<Pair<String, () -> Unit>>()
+    private data class ToolboxPageState(val key: String, val render: () -> Unit, val scrollY: Int)
+    private val toolboxBackStack = java.util.ArrayDeque<ToolboxPageState>()
     private var toolboxCurrentPage: (() -> Unit)? = null
     private var toolboxCurrentPageKey: String? = null
     private var toolboxContent: LinearLayout? = null
     private var toolboxScrollView: ScrollView? = null
-    private var toolboxRootScrollY = 0
     private var toolboxBackdrop: View? = null
     private var overlayAnchor: View? = null
     private var overlayMotion: AnimatorSet? = null
@@ -3257,11 +3257,10 @@ class MainActivity : Activity() {
     }
 
     private fun showHistory(startSearches: Boolean) {
-        toolboxRootScrollY = toolboxScrollView?.scrollY ?: 0
         val previousKey = toolboxCurrentPageKey
         val previousPage = toolboxCurrentPage
         if (previousKey != null && previousPage != null && previousKey != "History") {
-            toolboxBackStack.addLast(previousKey to previousPage)
+            pushToolboxBackStack(previousKey, previousPage)
         }
         toolboxCurrentPageKey = "History"
         toolboxCurrentPage = { renderHistoryToolbox(startSearches) }
@@ -4674,8 +4673,7 @@ window.vxFeedErr=function(){
         val previousKey = toolboxCurrentPageKey
         val previousPage = toolboxCurrentPage
         if (previousKey != null && previousPage != null && previousKey != "Help & Feedback") {
-            if (previousKey == "Nexorium Browser") toolboxRootScrollY = toolboxScrollView?.scrollY ?: 0
-            toolboxBackStack.addLast(previousKey to previousPage)
+            pushToolboxBackStack(previousKey, previousPage)
         }
         toolboxCurrentPageKey = "Help & Feedback"
         toolboxCurrentPage = { renderHelpToolbox() }
@@ -5220,9 +5218,8 @@ window.vxFeedErr=function(){
     private fun showAboutNexorium() {
         val previousKey = toolboxCurrentPageKey
         val previousPage = toolboxCurrentPage
-        if (previousKey == "Nexorium Browser") toolboxRootScrollY = toolboxScrollView?.scrollY ?: 0
         if (previousKey != null && previousPage != null && previousKey != "About Nexorium") {
-            toolboxBackStack.addLast(previousKey to previousPage)
+            pushToolboxBackStack(previousKey, previousPage)
         }
         toolboxCurrentPageKey = "About Nexorium"
         toolboxCurrentPage = { renderAboutNexorium() }
@@ -5520,15 +5517,21 @@ window.vxFeedErr=function(){
         if (Build.VERSION.SDK_INT >= 31) mainFrame?.setRenderEffect(null)
     }
 
+    private fun pushToolboxBackStack(key: String, render: () -> Unit) {
+        toolboxBackStack.addLast(
+            ToolboxPageState(key, render, toolboxScrollView?.scrollY ?: 0)
+        )
+    }
+
     private fun navigateToolboxBack() {
         if (toolboxPopup?.isShowing != true) return
         if (toolboxBackStack.isNotEmpty()) {
             val previous = toolboxBackStack.removeLast()
-            toolboxCurrentPageKey = previous.first
-            toolboxCurrentPage = previous.second
+            toolboxCurrentPageKey = previous.key
+            toolboxCurrentPage = previous.render
             toolboxCurrentPage?.invoke()
-            if (previous.first == "Nexorium Browser") {
-                toolboxScrollView?.post { toolboxScrollView?.scrollTo(0, toolboxRootScrollY) }
+            toolboxScrollView?.post {
+                toolboxScrollView?.scrollTo(0, previous.scrollY)
             }
         } else {
             dismissToolbox(true)
@@ -5569,7 +5572,7 @@ window.vxFeedErr=function(){
         val previousKey = toolboxCurrentPageKey
         val previousPage = toolboxCurrentPage
         if (previousKey != null && previousPage != null && previousKey != title) {
-            toolboxBackStack.addLast(previousKey to previousPage)
+            pushToolboxBackStack(previousKey, previousPage)
         }
         toolboxCurrentPageKey = title
         toolboxCurrentPage = { populateToolboxPage(title, subtitle, tools, true) }
