@@ -5453,7 +5453,7 @@ window.vxFeedErr=function(){
             Tool(50, "Incognito Mode", "Browse privately") { dismissToolbox(); newTab("home", true) },
             Tool(30, "Screenshot", "Capture visible screen or full webpage") { dismissToolbox(); showScreenshotOptions() },
             Tool(14, "Desktop Mode", "Desktop site: " + onOff(desktop)) { dismissToolbox(); toggleDesktop() },
-            Tool(15, "Downloads", "Progress and saved files") { dismissToolbox(); showDownloadsPage() },
+            Tool(15, "Downloads", "Progress and saved files") { showDownloadsPage() },
             Tool(16, "Share Page", "Share current page") { dismissToolbox(); sharePage() },
             Tool(45, "Print Page", "Print webpage or save it as PDF") { dismissToolbox(); printPage() },
             Tool(40, "Search Engine", engines[engineIdx].first + " · choose provider") { dismissToolbox(); showSearchEngineSettings() },
@@ -5520,7 +5520,7 @@ window.vxFeedErr=function(){
             val pivot = overlayPivotFor(menuBtn, panel)
             panel.pivotX = pivot.first
             panel.pivotY = pivot.second
-            val stabilizeComplexPage = toolboxCurrentPageKey in setOf("About Nexorium", "History", "Help & Feedback")
+            val stabilizeComplexPage = toolboxCurrentPageKey in setOf("About Nexorium", "History", "Help & Feedback", "Downloads")
             if (stabilizeComplexPage) panel.setLayerType(View.LAYER_TYPE_HARDWARE, null)
             runParallelOverlayAnimation(panel, false, true) {
                 if (stabilizeComplexPage) panel.setLayerType(View.LAYER_TYPE_NONE, null)
