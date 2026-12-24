@@ -3,9 +3,12 @@ package com.nexorium.browser
 import android.Manifest
 import android.app.Activity
 import android.app.Dialog
+import android.content.BroadcastReceiver
 import android.content.ContentUris
 import android.content.ContentValues
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.graphics.Bitmap
@@ -439,6 +442,19 @@ class MediaCenterActivity : Activity() {
     private var tracks = mutableListOf<LocalTrack>()
     private var currentIndex = -1
     private var player: MediaPlayer? = null
+    private var localMediaSessionStarted = false
+    private var localMediaReceiverRegistered = false
+    private val localMediaControlReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val action = intent?.getStringExtra(MediaPlaybackService.EXTRA_CONTROL) ?: return
+            when (action) {
+                "play" -> setLocalPlayback(true)
+                "pause" -> setLocalPlayback(false)
+                "previous" -> playPrevious()
+                "next" -> playNext()
+            }
+        }
+    }
     private var miniVideoPlayer: MediaPlayer? = null
     private var miniVideoPosition = 0
     private var miniVideoDuration = 0
@@ -506,6 +522,7 @@ class MediaCenterActivity : Activity() {
         }
         root = FrameLayout(this)
         setContentView(root)
+        registerLocalMediaReceiver()
         val incoming = intent?.data
         if (incoming != null && (intent.type?.startsWith("audio/") == true || intent.type?.startsWith("video/") == true)) {
             val video = intent.type?.startsWith("video/") == true
@@ -518,6 +535,55 @@ class MediaCenterActivity : Activity() {
         } else {
             requestMediaPermission()
         }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun registerLocalMediaReceiver() {
+        if (localMediaReceiverRegistered) return
+        val filter = IntentFilter(MediaPlaybackService.ACTION_LOCAL_MEDIA_CONTROL)
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(localMediaControlReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        else registerReceiver(localMediaControlReceiver, filter)
+        localMediaReceiverRegistered = true
+    }
+
+    private fun setLocalPlayback(shouldPlay: Boolean) {
+        val mp = player ?: return
+        try {
+            if (shouldPlay && !mp.isPlaying) mp.start()
+            else if (!shouldPlay && mp.isPlaying) {
+                mp.pause()
+                progressAnchorPosition = mp.currentPosition
+            }
+        } catch (_: Exception) { return }
+        findViewWithTag<AudioControlIconView>("nex_audio_play")?.playing = mp.isPlaying
+        updateMiniPlayButton()
+        publishLocalMediaSession(mp.isPlaying)
+    }
+
+    private fun publishLocalMediaSession(isPlaying: Boolean) {
+        val item = tracks.getOrNull(currentIndex) ?: return
+        if (item.isVideo) return
+        val intent = Intent(this, MediaPlaybackService::class.java).apply {
+            action = MediaPlaybackService.ACTION_START
+            putExtra(MediaPlaybackService.EXTRA_TITLE, item.title)
+            putExtra(MediaPlaybackService.EXTRA_ARTIST, item.artist.ifBlank { "Unknown artist" })
+            putExtra(MediaPlaybackService.EXTRA_PLAYING, isPlaying)
+            putExtra(MediaPlaybackService.EXTRA_LOCAL_PLAYBACK, true)
+            putExtra(MediaPlaybackService.EXTRA_ARTWORK_URI, item.uri.toString())
+            putExtra(MediaPlaybackService.EXTRA_DURATION, try { player?.duration?.toLong() ?: item.duration } catch (_: Exception) { item.duration })
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
+            localMediaSessionStarted = true
+        } catch (error: Exception) {
+            android.util.Log.w("NexoriumMedia", "Unable to publish local media session", error)
+        }
+    }
+
+    private fun stopLocalMediaSession() {
+        if (!localMediaSessionStarted) return
+        try { stopService(Intent(this, MediaPlaybackService::class.java).setAction(MediaPlaybackService.ACTION_STOP)) } catch (_: Exception) {}
+        localMediaSessionStarted = false
     }
 
     private fun hasMediaPermission(): Boolean {
@@ -935,6 +1001,7 @@ class MediaCenterActivity : Activity() {
             val icon = it as AudioControlIconView
             if (p?.isPlaying == true) { p.pause(); icon.playing = false }
             else { p?.start(); icon.playing = true }
+            p?.let { publishLocalMediaSession(it.isPlaying) }
         }
         play.tag = "nex_audio_play"
         val next = audioControl("next", dp(27), Color.WHITE) { playNext() }
@@ -1097,6 +1164,7 @@ class MediaCenterActivity : Activity() {
                     }
                 }
                 updateMiniPlayButton()
+                if (!item.isVideo) publishLocalMediaSession(currentMediaIsPlaying())
             }
         }
         row.addView(miniPlayButton, lp(dp(42), dp(48)))
@@ -1233,6 +1301,7 @@ class MediaCenterActivity : Activity() {
                 if (progressAnchorPosition > 0) it.seekTo(progressAnchorPosition)
                 it.start()
                 findViewWithTag<AudioControlIconView>("nex_audio_play")?.playing = true
+                publishLocalMediaSession(true)
             }
             mp.setOnCompletionListener {
                 if (repeatOne) { it.seekTo(0); it.start() } else playNext()
@@ -2204,6 +2273,7 @@ class MediaCenterActivity : Activity() {
         try { player?.stop() } catch (_: Exception) { }
         try { player?.release() } catch (_: Exception) { }
         player = null
+        stopLocalMediaSession()
     }
 
     private fun releaseVideoOnly() { /* VideoView releases its own playback when its view is removed. */ }
@@ -2321,6 +2391,10 @@ class MediaCenterActivity : Activity() {
 
     override fun onDestroy() {
         miniProgressTask?.let { handler.removeCallbacks(it) }
+        if (localMediaReceiverRegistered) {
+            try { unregisterReceiver(localMediaControlReceiver) } catch (_: Exception) {}
+            localMediaReceiverRegistered = false
+        }
         miniAmbientView = null
         releaseMiniVideoPlayer()
         savedScreenBrightness?.let { previous ->
