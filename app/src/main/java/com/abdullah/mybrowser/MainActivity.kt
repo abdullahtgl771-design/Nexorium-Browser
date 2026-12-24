@@ -474,6 +474,7 @@ class MainActivity : Activity() {
     private var toolboxContent: LinearLayout? = null
     private var toolboxScrollView: ScrollView? = null
     private var toolboxBackdrop: View? = null
+    private var pendingToolboxOverlay: (() -> Unit)? = null
     private var overlayAnchor: View? = null
     private var overlayMotion: AnimatorSet? = null
     private var overlayStartScale = 0.14f
@@ -2870,6 +2871,13 @@ class MainActivity : Activity() {
     }
 
     private fun openOverlay(v: View, anchor: View? = null, startScale: Float = if (anchor != null) 0.14f else 0.96f) {
+        // Wait for the toolbox backdrop's dismiss cleanup before reusing the same overlay.
+        // Otherwise a new page can be rejected while the toolbox still owns this layer.
+        if (toolboxBackdrop != null) {
+            pendingToolboxOverlay = { openOverlay(v, anchor, startScale) }
+            if (toolboxPopup?.isShowing == true) dismissToolbox()
+            return
+        }
         // Animate the full-screen overlay layer, never the page content itself.
         // Scaling a complex page (WebViews, previews, text) caused it to appear as a
         // detached miniature while the browser underneath remained visible.
@@ -5481,6 +5489,9 @@ window.vxFeedErr=function(){
             overlay.removeAllViews()
             overlay.visibility = View.GONE
             if (Build.VERSION.SDK_INT >= 31) mainFrame?.setRenderEffect(null)
+            val pendingOverlay = pendingToolboxOverlay
+            pendingToolboxOverlay = null
+            pendingOverlay?.invoke()
         }
         toolboxPopup = popup
         if (Build.VERSION.SDK_INT >= 31) mainFrame?.setRenderEffect(RenderEffect.createBlurEffect(dp(10).toFloat(), dp(10).toFloat(), Shader.TileMode.CLAMP))
