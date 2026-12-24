@@ -3272,8 +3272,8 @@ class MainActivity : Activity() {
         }
         toolboxCurrentPageKey = "History"
         toolboxCurrentPage = { renderHistoryToolbox(startSearches) }
+        toolboxScrollView?.scrollTo(0, 0)
         toolboxCurrentPage?.invoke()
-        toolboxScrollView?.post { toolboxScrollView?.scrollTo(0, 0) }
     }
 
     private fun renderHistoryToolbox(searches: Boolean) {
@@ -4685,6 +4685,7 @@ window.vxFeedErr=function(){
         }
         toolboxCurrentPageKey = "Help & Feedback"
         toolboxCurrentPage = { renderHelpToolbox() }
+        toolboxScrollView?.scrollTo(0, 0)
         toolboxCurrentPage?.invoke()
     }
 
@@ -5231,6 +5232,7 @@ window.vxFeedErr=function(){
         }
         toolboxCurrentPageKey = "About Nexorium"
         toolboxCurrentPage = { renderAboutNexorium() }
+        toolboxScrollView?.scrollTo(0, 0)
         toolboxCurrentPage?.invoke()
     }
 
