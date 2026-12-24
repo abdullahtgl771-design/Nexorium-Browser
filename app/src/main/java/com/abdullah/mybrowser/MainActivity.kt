@@ -471,6 +471,8 @@ class MainActivity : Activity() {
     private var toolboxCurrentPage: (() -> Unit)? = null
     private var toolboxCurrentPageKey: String? = null
     private var toolboxContent: LinearLayout? = null
+    private var toolboxScrollView: ScrollView? = null
+    private var toolboxRootScrollY = 0
     private var toolboxBackdrop: View? = null
     private var overlayAnchor: View? = null
     private var overlayMotion: AnimatorSet? = null
@@ -3245,6 +3247,7 @@ class MainActivity : Activity() {
     }
 
     private fun showHistory(startSearches: Boolean) {
+        toolboxRootScrollY = toolboxScrollView?.scrollY ?: 0
         val previousKey = toolboxCurrentPageKey
         val previousPage = toolboxCurrentPage
         if (previousKey != null && previousPage != null && previousKey != "History") {
@@ -3253,6 +3256,7 @@ class MainActivity : Activity() {
         toolboxCurrentPageKey = "History"
         toolboxCurrentPage = { renderHistoryToolbox(startSearches) }
         toolboxCurrentPage?.invoke()
+        toolboxScrollView?.post { toolboxScrollView?.scrollTo(0, 0) }
     }
 
     private fun renderHistoryToolbox(searches: Boolean) {
@@ -5384,6 +5388,7 @@ window.vxFeedErr=function(){
         toolboxCurrentPage = null
         dismissToolbox()
         val panel = ScrollView(this)
+        toolboxScrollView = panel
         panel.isFillViewport = false
         panel.isVerticalScrollBarEnabled = false
         val panelColors = when (themeMode) {
@@ -5454,6 +5459,7 @@ window.vxFeedErr=function(){
         popup.setOnDismissListener {
             toolboxPopup = null
             toolboxContent = null
+            toolboxScrollView = null
             toolboxBackdrop = null
             overlay.removeAllViews()
             overlay.visibility = View.GONE
@@ -5490,6 +5496,7 @@ window.vxFeedErr=function(){
         popup.dismiss()
         toolboxPopup = null
         toolboxContent = null
+        toolboxScrollView = null
         if (Build.VERSION.SDK_INT >= 31) mainFrame?.setRenderEffect(null)
     }
 
@@ -5500,6 +5507,9 @@ window.vxFeedErr=function(){
             toolboxCurrentPageKey = previous.first
             toolboxCurrentPage = previous.second
             toolboxCurrentPage?.invoke()
+            if (previous.first == "Nexorium Browser") {
+                toolboxScrollView?.post { toolboxScrollView?.scrollTo(0, toolboxRootScrollY) }
+            }
         } else {
             dismissToolbox(true)
         }
