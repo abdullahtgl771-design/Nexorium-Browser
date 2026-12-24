@@ -64,6 +64,8 @@ class MediaPlaybackService : Service() {
             ACTION_UPDATE -> {
                 if (!foregroundStarted) return START_NOT_STICKY
                 title = intent.getStringExtra(EXTRA_TITLE)?.take(180)?.ifBlank { title } ?: title
+                artist = intent.getStringExtra(EXTRA_ARTIST)?.take(180)?.ifBlank { artist } ?: artist
+                duration = intent.getLongExtra(EXTRA_DURATION, duration).coerceAtLeast(0L)
                 playing = intent.getBooleanExtra(EXTRA_PLAYING, false)
                 updateSession()
                 getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
@@ -73,8 +75,7 @@ class MediaPlaybackService : Service() {
             ACTION_PREVIOUS -> sendControl("previous")
             ACTION_NEXT -> sendControl("next")
             ACTION_STOP -> {
-                if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE)
-                else @Suppress("DEPRECATION") stopForeground(true)
+                stopForeground(STOP_FOREGROUND_REMOVE)
                 foregroundStarted = false
                 stopSelf()
                 return START_NOT_STICKY
@@ -157,6 +158,7 @@ class MediaPlaybackService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
+        val compactActions = if (localPlayback) intArrayOf(0, 1, 2) else intArrayOf(0)
         val actions = mutableListOf<Notification.Action>()
         if (localPlayback) {
             actions.add(Notification.Action.Builder(android.R.drawable.ic_media_previous, "Previous", previousIntent).build())
@@ -185,7 +187,7 @@ class MediaPlaybackService : Service() {
             .setStyle(
                 Notification.MediaStyle()
                     .setMediaSession(session.sessionToken)
-                    .setShowActionsInCompactView(if (localPlayback) intArrayOf(0, 1, 2) else intArrayOf(0))
+                    .setShowActionsInCompactView(*compactActions)
             )
         return builder.build()
     }
