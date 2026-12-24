@@ -14,7 +14,9 @@ import android.net.Uri
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 
 class MediaPlaybackService : Service() {
     private lateinit var session: MediaSession
@@ -23,8 +25,11 @@ class MediaPlaybackService : Service() {
     private var playing = false
     private var localPlayback = false
     private var artwork: Bitmap? = null
+    private var artworkUri: String? = null
     private var duration = 0L
     private var foregroundStarted = false
+    private var serviceDestroyed = false
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onCreate() {
         super.onCreate()
@@ -50,8 +55,12 @@ class MediaPlaybackService : Service() {
                 playing = intent.getBooleanExtra(EXTRA_PLAYING, true)
                 localPlayback = intent.getBooleanExtra(EXTRA_LOCAL_PLAYBACK, false)
                 duration = intent.getLongExtra(EXTRA_DURATION, 0L).coerceAtLeast(0L)
-                artwork?.recycle()
-                artwork = loadArtwork(intent.getStringExtra(EXTRA_ARTWORK_URI))
+                val requestedArtworkUri = intent.getStringExtra(EXTRA_ARTWORK_URI)
+                if (requestedArtworkUri != artworkUri) {
+                    artwork?.recycle()
+                    artwork = null
+                    artworkUri = requestedArtworkUri
+                }
                 updateSession()
                 val notification = buildNotification()
                 if (!foregroundStarted) {
@@ -59,6 +68,9 @@ class MediaPlaybackService : Service() {
                     foregroundStarted = true
                 } else {
                     getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
+                }
+                if (localPlayback && !requestedArtworkUri.isNullOrBlank() && artwork == null) {
+                    loadArtworkAsync(requestedArtworkUri)
                 }
             }
             ACTION_UPDATE -> {
@@ -112,6 +124,22 @@ class MediaPlaybackService : Service() {
                 .setPackage(packageName)
                 .putExtra(EXTRA_CONTROL, action)
         )
+    }
+
+    private fun loadArtworkAsync(uri: String) {
+        Thread {
+            val loaded = loadArtwork(uri)
+            mainHandler.post {
+                if (!serviceDestroyed && localPlayback && artworkUri == uri && loaded != null) {
+                    artwork?.recycle()
+                    artwork = loaded
+                    updateSession()
+                    getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
+                } else {
+                    loaded?.recycle()
+                }
+            }
+        }.start()
     }
 
     private fun loadArtwork(uri: String?): Bitmap? {
@@ -205,6 +233,7 @@ class MediaPlaybackService : Service() {
     }
 
     override fun onDestroy() {
+        serviceDestroyed = true
         if (::session.isInitialized) {
             session.isActive = false
             session.release()
