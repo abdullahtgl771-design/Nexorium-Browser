@@ -3222,14 +3222,14 @@ class MainActivity : Activity() {
         if (searches) {
             for (s in searchHist.toList()) {
                 val ic = IconView(this, 23); ic.tint = cGray; ic.isClickable = false
-                list.addView(histRow(ic, s, "", { closeOverlay(); submitQuery(s) }, { searchHist.remove(s); saveSearchHist(); toast("Removed"); onChange() }))
+                list.addView(histRow(ic, s, "", { dismissToolbox(); submitQuery(s) }, { searchHist.remove(s); saveSearchHist(); toast("Removed"); onChange() }))
             }
         } else {
             val fmt = SimpleDateFormat("dd MMM, hh:mm a", Locale.getDefault())
             for (h in webHist.take(200).toList()) {
                 val host = hostOf(h.u) ?: h.u
                 val letter = host.removePrefix("www.").take(1).uppercase()
-                list.addView(histRow(avatar(letter), h.t, fmt.format(Date(h.ms)) + "  |  " + host, { closeOverlay(); tabs[cur].loadUrl(h.u) }, { webHist.remove(h); saveWebHist(); toast("Removed"); onChange() }))
+                list.addView(histRow(avatar(letter), h.t, fmt.format(Date(h.ms)) + "  |  " + host, { dismissToolbox(); tabs[cur].loadUrl(h.u) }, { webHist.remove(h); saveWebHist(); toast("Removed"); onChange() }))
             }
         }
     }
@@ -3245,35 +3245,71 @@ class MainActivity : Activity() {
     }
 
     private fun showHistory(startSearches: Boolean) {
-        var mode = startSearches
-        val page = LinearLayout(this); page.orientation = LinearLayout.VERTICAL; page.background = bgGradient()
-        page.setPadding(dp(12), dp(24), dp(12), 0)
-
-        val head = LinearLayout(this); head.orientation = LinearLayout.HORIZONTAL; head.gravity = Gravity.CENTER_VERTICAL
-        val title = TextView(this); title.text = "History"; title.textSize = 22f; title.setTextColor(cText); title.setPadding(dp(6), 0, 0, 0)
-        val trash = IconView(this, 24); val close = IconView(this, 7)
-        close.setOnClickListener { closeOverlay() }
-        head.addView(title, lp(0, wc, 1f)); head.addView(trash, lp(dp(44), dp(44))); head.addView(close, lp(dp(44), dp(44)))
-
-        val tabW = pillTab("Websites"); val tabS = pillTab("Searches")
-        val tabsRow = LinearLayout(this); tabsRow.orientation = LinearLayout.HORIZONTAL; tabsRow.setPadding(0, dp(8), 0, dp(8))
-        tabsRow.addView(tabW, cellLp()); tabsRow.addView(tabS, cellLp())
-
-        val sv = ScrollView(this)
-        val list = LinearLayout(this); list.orientation = LinearLayout.VERTICAL; list.setPadding(0, dp(4), 0, dp(24))
-        sv.addView(list)
-
-        fun refresh() {
-            fillHistory(list, mode) { refresh() }
-            styleTab(tabW, !mode); styleTab(tabS, mode)
+        val previousKey = toolboxCurrentPageKey
+        val previousPage = toolboxCurrentPage
+        if (previousKey != null && previousPage != null && previousKey != "History") {
+            toolboxBackStack.addLast(previousKey to previousPage)
         }
-        tabW.setOnClickListener { mode = false; refresh() }
-        tabS.setOnClickListener { mode = true; refresh() }
-        trash.setOnClickListener { showClearDialog { refresh() } }
-        refresh()
+        toolboxCurrentPageKey = "History"
+        toolboxCurrentPage = { renderHistoryToolbox(startSearches) }
+        toolboxCurrentPage?.invoke()
+    }
 
-        page.addView(head); page.addView(tabsRow); page.addView(sv, lp(mp, 0, 1f))
-        openOverlay(page)
+    private fun renderHistoryToolbox(searches: Boolean) {
+        val col = toolboxContent ?: return
+        col.removeAllViews()
+
+        val head = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(2), dp(2), dp(12))
+        }
+        val back = IconView(this, 0).apply {
+            tint = cGray
+            setOnClickListener { navigateToolboxBack() }
+        }
+        head.addView(back, lp(dp(40), dp(42)))
+        val title = TextView(this).apply {
+            text = "History"
+            textSize = 18f
+            setTextColor(cText)
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(10), 0, 0, 0)
+        }
+        head.addView(title, lp(0, wc, 1f))
+        val trash = IconView(this, 24).apply {
+            tint = cGray
+            setOnClickListener { showClearDialog { renderHistoryToolbox(searches) } }
+        }
+        head.addView(trash, lp(dp(42), dp(42)))
+        val close = IconView(this, 7).apply {
+            tint = cGray
+            setOnClickListener { dismissToolbox(true) }
+        }
+        head.addView(close, lp(dp(38), dp(40)))
+        col.addView(head)
+
+        val tabW = pillTab("Websites")
+        val tabS = pillTab("Searches")
+        val tabsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(4), 0, dp(8))
+        }
+        tabsRow.addView(tabW, cellLp())
+        tabsRow.addView(tabS, cellLp())
+        col.addView(tabsRow)
+
+        val list = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(4), 0, dp(24))
+        }
+        col.addView(list)
+        fillHistory(list, searches) { renderHistoryToolbox(searches) }
+        styleTab(tabW, !searches)
+        styleTab(tabS, searches)
+        tabW.setOnClickListener { if (searches) renderHistoryToolbox(false) }
+        tabS.setOnClickListener { if (!searches) renderHistoryToolbox(true) }
+        toolboxContent?.post { toolboxPopup?.contentView?.requestLayout() }
     }
 
     private fun fetchSuggest(q: String, cb: (List<String>) -> Unit) {
@@ -5388,13 +5424,13 @@ window.vxFeedErr=function(){
             Tool(45, "Print Page", "Print webpage or save it as PDF") { dismissToolbox(); printPage() },
             Tool(40, "Search Engine", engines[engineIdx].first + " · choose provider") { dismissToolbox(); showSearchEngineSettings() },
             Tool(36, "Install and create shortcut", "Add this website to your home screen") { dismissToolbox(); installAndCreateShortcut() },
-            Tool(23, "History", "Websites and searches") { dismissToolbox(); showHistory(false) },
+            Tool(23, "History", "Websites and searches") { showHistory(false) },
             Tool(24, "Clear History", "Delete browsing data") { dismissToolbox(); showClearDialog() },
             Tool(40, "Website Permissions", "Manage saved website location access") { showSitePermissionManager() },
             Tool(39, "Password Manager", "Save and fill encrypted website logins") { showPasswordManager() },
             Tool(47, "Privacy & Security", "Browser protection and data controls") { dismissToolbox(); showPrivacySettings() },
             Tool(25, "Help & Feedback", "Help, bug reports & suggestions") { dismissToolbox(); showHelp() },
-            Tool(38, "About Nexorium", "App information, legal & privacy") { dismissToolbox(); showAboutNexorium() }
+            Tool(38, "About Nexorium", "App information, legal & privacy") { showAboutNexorium() }
         )
         toolboxCurrentPageKey = "Nexorium Browser"
         toolboxCurrentPage = { populateToolboxPage("Nexorium Browser", "Quick tools & settings", tools, true) }
