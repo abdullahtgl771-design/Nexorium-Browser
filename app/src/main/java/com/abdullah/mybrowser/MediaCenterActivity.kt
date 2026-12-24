@@ -768,10 +768,15 @@ class MediaCenterActivity : Activity() {
         buildMiniPlayerBar()?.let { miniBar ->
             listArea.addView(
                 miniBar,
-                FrameLayout.LayoutParams(-1, dp(76), Gravity.BOTTOM)
+                FrameLayout.LayoutParams(-1, dp(76), Gravity.BOTTOM).apply {
+                    bottomMargin = dp(12)
+                }
             )
         }
-        page.addView(listArea, lp(-1, 0, 1f).apply { topMargin = dp(4) })
+        page.addView(listArea, lp(-1, 0, 1f).apply {
+            topMargin = dp(4)
+            bottomMargin = -dp(12)
+        })
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
         startMiniProgressUpdates()
     }
