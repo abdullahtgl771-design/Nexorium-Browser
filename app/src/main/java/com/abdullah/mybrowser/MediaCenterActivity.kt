@@ -550,17 +550,16 @@ class MediaCenterActivity : Activity() {
         val mp = player ?: return
         try {
             if (shouldPlay && !mp.isPlaying) mp.start()
-            else if (!shouldPlay && mp.isPlaying) {
-                mp.pause()
-                progressAnchorPosition = mp.currentPosition
-            }
+            else if (!shouldPlay && mp.isPlaying) mp.pause()
+            progressAnchorPosition = mp.currentPosition
+            progressAnchorTime = SystemClock.elapsedRealtime()
         } catch (_: Exception) { return }
         findViewWithTag<AudioControlIconView>("nex_audio_play")?.playing = mp.isPlaying
         updateMiniPlayButton()
         publishLocalMediaSession(mp.isPlaying)
     }
 
-    private fun publishLocalMediaSession(isPlaying: Boolean) {
+    private fun publishLocalMediaSession(isPlaying: Boolean, positionMs: Long? = null) {
         val item = tracks.getOrNull(currentIndex) ?: return
         if (item.isVideo) return
         val isNewSession = !localMediaSessionStarted
@@ -572,6 +571,8 @@ class MediaCenterActivity : Activity() {
             putExtra(MediaPlaybackService.EXTRA_LOCAL_PLAYBACK, true)
             if (isNewSession) putExtra(MediaPlaybackService.EXTRA_ARTWORK_URI, item.uri.toString())
             putExtra(MediaPlaybackService.EXTRA_DURATION, try { player?.duration?.toLong() ?: item.duration } catch (_: Exception) { item.duration })
+            putExtra(MediaPlaybackService.EXTRA_POSITION, positionMs ?: try { player?.currentPosition?.toLong() ?: 0L } catch (_: Exception) { 0L })
+            putExtra(MediaPlaybackService.EXTRA_SPEED, playbackSpeed)
         }
         try {
             if (isNewSession && Build.VERSION.SDK_INT >= 26) startForegroundService(intent) else startService(intent)
@@ -982,6 +983,7 @@ class MediaCenterActivity : Activity() {
                     progressAnchorPosition = target
                     progressAnchorTime = SystemClock.elapsedRealtime()
                     seekByUser = false
+                    player?.let { publishLocalMediaSession(it.isPlaying, target.toLong()) }
                 }
             })
         }
@@ -1002,7 +1004,11 @@ class MediaCenterActivity : Activity() {
             val icon = it as AudioControlIconView
             if (p?.isPlaying == true) { p.pause(); icon.playing = false }
             else { p?.start(); icon.playing = true }
-            p?.let { publishLocalMediaSession(it.isPlaying) }
+            p?.let {
+                progressAnchorPosition = it.currentPosition
+                progressAnchorTime = SystemClock.elapsedRealtime()
+                publishLocalMediaSession(it.isPlaying)
+            }
         }
         play.tag = "nex_audio_play"
         val next = audioControl("next", dp(27), Color.WHITE) { playNext() }
@@ -2143,6 +2149,7 @@ class MediaCenterActivity : Activity() {
                 try { player?.playbackParams = (player?.playbackParams ?: android.media.PlaybackParams()).setSpeed(speed) } catch (_: Exception) {}
                 progressAnchorPosition = player?.currentPosition ?: 0
                 progressAnchorTime = SystemClock.elapsedRealtime()
+                player?.let { publishLocalMediaSession(it.isPlaying, progressAnchorPosition.toLong()) }
             }
         })
     }
