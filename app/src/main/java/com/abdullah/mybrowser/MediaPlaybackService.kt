@@ -18,7 +18,9 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 
-class MediaPlaybackService : Service() {
+open class MediaPlaybackService : Service() {
+    protected open val notificationId: Int = 4201
+    protected open val sessionTag: String = "NexoriumBrowserMedia"
     private lateinit var session: MediaSession
     private var title = "Media playing"
     private var artist = "Nexorium Browser"
@@ -34,7 +36,7 @@ class MediaPlaybackService : Service() {
     override fun onCreate() {
         super.onCreate()
         createChannel()
-        session = MediaSession(this, "NexoriumBrowserMedia").apply {
+        session = MediaSession(this, sessionTag).apply {
             setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS or MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS)
             setCallback(object : MediaSession.Callback() {
                 override fun onPlay() = sendControl("play")
@@ -64,10 +66,10 @@ class MediaPlaybackService : Service() {
                 updateSession()
                 val notification = buildNotification()
                 if (!foregroundStarted) {
-                    startForeground(NOTIFICATION_ID, notification)
+                    startForeground(notificationId, notification)
                     foregroundStarted = true
                 } else {
-                    getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
+                    getSystemService(NotificationManager::class.java).notify(notificationId, notification)
                 }
                 if (localPlayback && !requestedArtworkUri.isNullOrBlank() && artwork == null) {
                     loadArtworkAsync(requestedArtworkUri)
@@ -80,7 +82,7 @@ class MediaPlaybackService : Service() {
                 duration = intent.getLongExtra(EXTRA_DURATION, duration).coerceAtLeast(0L)
                 playing = intent.getBooleanExtra(EXTRA_PLAYING, false)
                 updateSession()
-                getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
+                getSystemService(NotificationManager::class.java).notify(notificationId, buildNotification())
             }
             ACTION_PLAY -> sendControl("play")
             ACTION_PAUSE -> sendControl("pause")
@@ -134,7 +136,7 @@ class MediaPlaybackService : Service() {
                     artwork?.recycle()
                     artwork = loaded
                     updateSession()
-                    getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
+                    getSystemService(NotificationManager::class.java).notify(notificationId, buildNotification())
                 } else {
                     loaded?.recycle()
                 }
@@ -170,19 +172,19 @@ class MediaPlaybackService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val pauseIntent = PendingIntent.getService(
-            this, 11, Intent(this, MediaPlaybackService::class.java).setAction(ACTION_PAUSE),
+            this, 11, Intent(this, this@MediaPlaybackService::class.java).setAction(ACTION_PAUSE),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val playIntent = PendingIntent.getService(
-            this, 12, Intent(this, MediaPlaybackService::class.java).setAction(ACTION_PLAY),
+            this, 12, Intent(this, this@MediaPlaybackService::class.java).setAction(ACTION_PLAY),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val previousIntent = PendingIntent.getService(
-            this, 13, Intent(this, MediaPlaybackService::class.java).setAction(ACTION_PREVIOUS),
+            this, 13, Intent(this, this@MediaPlaybackService::class.java).setAction(ACTION_PREVIOUS),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val nextIntent = PendingIntent.getService(
-            this, 14, Intent(this, MediaPlaybackService::class.java).setAction(ACTION_NEXT),
+            this, 14, Intent(this, this@MediaPlaybackService::class.java).setAction(ACTION_NEXT),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
@@ -263,6 +265,6 @@ class MediaPlaybackService : Service() {
         const val EXTRA_DURATION = "media_duration"
         const val EXTRA_CONTROL = "media_control"
         private const val CHANNEL_ID = "nexorium_media_playback"
-        private const val NOTIFICATION_ID = 4201
+        private const val notificationId = 4201
     }
 }

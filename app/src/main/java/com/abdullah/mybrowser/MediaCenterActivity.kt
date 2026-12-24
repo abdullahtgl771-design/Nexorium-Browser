@@ -564,7 +564,7 @@ class MediaCenterActivity : Activity() {
         val item = tracks.getOrNull(currentIndex) ?: return
         if (item.isVideo) return
         val isNewSession = !localMediaSessionStarted
-        val intent = Intent(this, MediaPlaybackService::class.java).apply {
+        val intent = Intent(this, LocalMediaPlaybackService::class.java).apply {
             action = if (isNewSession) MediaPlaybackService.ACTION_START else MediaPlaybackService.ACTION_UPDATE
             putExtra(MediaPlaybackService.EXTRA_TITLE, item.title)
             putExtra(MediaPlaybackService.EXTRA_ARTIST, item.artist.ifBlank { "Unknown artist" })
@@ -583,7 +583,7 @@ class MediaCenterActivity : Activity() {
 
     private fun stopLocalMediaSession() {
         if (!localMediaSessionStarted) return
-        try { stopService(Intent(this, MediaPlaybackService::class.java).setAction(MediaPlaybackService.ACTION_STOP)) } catch (_: Exception) {}
+        try { stopService(Intent(this, LocalMediaPlaybackService::class.java).setAction(MediaPlaybackService.ACTION_STOP)) } catch (_: Exception) {}
         localMediaSessionStarted = false
     }
 
