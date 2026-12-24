@@ -175,19 +175,19 @@ open class MediaPlaybackService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val pauseIntent = PendingIntent.getService(
-            this, 11, Intent(this, this@MediaPlaybackService::class.java).setAction(ACTION_PAUSE),
+            this, 11, Intent(this, this@MediaPlaybackService.javaClass).setAction(ACTION_PAUSE),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val playIntent = PendingIntent.getService(
-            this, 12, Intent(this, this@MediaPlaybackService::class.java).setAction(ACTION_PLAY),
+            this, 12, Intent(this, this@MediaPlaybackService.javaClass).setAction(ACTION_PLAY),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val previousIntent = PendingIntent.getService(
-            this, 13, Intent(this, this@MediaPlaybackService::class.java).setAction(ACTION_PREVIOUS),
+            this, 13, Intent(this, this@MediaPlaybackService.javaClass).setAction(ACTION_PREVIOUS),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val nextIntent = PendingIntent.getService(
-            this, 14, Intent(this, this@MediaPlaybackService::class.java).setAction(ACTION_NEXT),
+            this, 14, Intent(this, this@MediaPlaybackService.javaClass).setAction(ACTION_NEXT),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
