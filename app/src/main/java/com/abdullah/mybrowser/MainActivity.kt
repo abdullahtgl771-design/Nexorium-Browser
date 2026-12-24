@@ -5516,7 +5516,10 @@ window.vxFeedErr=function(){
             val pivot = overlayPivotFor(menuBtn, panel)
             panel.pivotX = pivot.first
             panel.pivotY = pivot.second
+            val stabilizeComplexPage = toolboxCurrentPageKey in setOf("About Nexorium", "History", "Help & Feedback")
+            if (stabilizeComplexPage) panel.setLayerType(View.LAYER_TYPE_HARDWARE, null)
             runParallelOverlayAnimation(panel, false, true) {
+                if (stabilizeComplexPage) panel.setLayerType(View.LAYER_TYPE_NONE, null)
                 if (toolboxPopup === popup) popup.dismiss()
             }
             return
@@ -5626,7 +5629,20 @@ window.vxFeedErr=function(){
         card.addView(texts, lp(0, wc, 1f))
         card.addView(ch, lp(dp(26), dp(36)))
         pressAnim(card)
-        card.setOnClickListener { if (!keepOpen) dismissToolbox(); tool.action() }
+        val deferActionUntilPressEnds = !keepOpen && tool.title in setOf(
+            "Downloads", "About Nexorium", "History", "Help & Feedback"
+        )
+        card.setOnClickListener {
+            val runAction = {
+                if (!keepOpen) dismissToolbox()
+                tool.action()
+            }
+            if (deferActionUntilPressEnds) {
+                card.postDelayed({ runAction() }, 110L)
+            } else {
+                runAction()
+            }
+        }
         return card
     }
 
