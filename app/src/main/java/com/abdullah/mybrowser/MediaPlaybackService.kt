@@ -29,6 +29,7 @@ open class MediaPlaybackService : Service() {
     private var artwork: Bitmap? = null
     private var artworkUri: String? = null
     private var duration = 0L
+    private var position = 0L
     private var foregroundStarted = false
     private var serviceDestroyed = false
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -57,6 +58,7 @@ open class MediaPlaybackService : Service() {
                 playing = intent.getBooleanExtra(EXTRA_PLAYING, true)
                 localPlayback = intent.getBooleanExtra(EXTRA_LOCAL_PLAYBACK, false)
                 duration = intent.getLongExtra(EXTRA_DURATION, 0L).coerceAtLeast(0L)
+                position = intent.getLongExtra(EXTRA_POSITION, 0L).coerceAtLeast(0L)
                 val requestedArtworkUri = intent.getStringExtra(EXTRA_ARTWORK_URI)
                 if (requestedArtworkUri != artworkUri) {
                     artwork?.recycle()
@@ -80,6 +82,7 @@ open class MediaPlaybackService : Service() {
                 title = intent.getStringExtra(EXTRA_TITLE)?.take(180)?.ifBlank { title } ?: title
                 artist = intent.getStringExtra(EXTRA_ARTIST)?.take(180)?.ifBlank { artist } ?: artist
                 duration = intent.getLongExtra(EXTRA_DURATION, duration).coerceAtLeast(0L)
+                position = intent.getLongExtra(EXTRA_POSITION, position).coerceAtLeast(0L)
                 playing = intent.getBooleanExtra(EXTRA_PLAYING, false)
                 updateSession()
                 getSystemService(NotificationManager::class.java).notify(notificationId, buildNotification())
@@ -114,7 +117,7 @@ open class MediaPlaybackService : Service() {
         session.setPlaybackState(
             PlaybackState.Builder()
                 .setActions(actions)
-                .setState(state, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
+                .setState(state, position.coerceAtMost(duration.takeIf { it > 0L } ?: Long.MAX_VALUE), if (playing) 1f else 0f)
                 .build()
         )
     }
@@ -263,6 +266,7 @@ open class MediaPlaybackService : Service() {
         const val EXTRA_LOCAL_PLAYBACK = "local_media_playback"
         const val EXTRA_ARTWORK_URI = "media_artwork_uri"
         const val EXTRA_DURATION = "media_duration"
+        const val EXTRA_POSITION = "media_position"
         const val EXTRA_CONTROL = "media_control"
         private const val CHANNEL_ID = "nexorium_media_playback"
         private const val notificationId = 4201
