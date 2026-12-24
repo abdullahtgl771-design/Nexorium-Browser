@@ -3237,8 +3237,18 @@ class MainActivity : Activity() {
     }
 
     private fun styleTab(tv: TextView, selected: Boolean) {
-        if (selected) { tv.background = glass(18, 0x40, 0x1C); tv.setTextColor(cAccent) }
-        else { tv.background = null; tv.setTextColor(cGray) }
+        if (selected) {
+            val fill = when (themeMode) {
+                "light" -> Color.rgb(232, 229, 240)
+                "oled" -> Color.rgb(42, 42, 47)
+                else -> Color.rgb(66, 59, 82)
+            }
+            tv.background = GradientDrawable().apply { cornerRadius = dp(12).toFloat(); setColor(fill) }
+            tv.setTextColor(cAccent)
+        } else {
+            tv.background = null
+            tv.setTextColor(cGray)
+        }
     }
 
     private fun pillTab(text: String): TextView {
@@ -4661,23 +4671,33 @@ window.vxFeedErr=function(){
 
 
     private fun showHelp() {
-        val page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = bgGradient()
-            setPadding(dp(20), dp(26), dp(20), dp(24))
+        val previousKey = toolboxCurrentPageKey
+        val previousPage = toolboxCurrentPage
+        if (previousKey != null && previousPage != null && previousKey != "Help & Feedback") {
+            if (previousKey == "Nexorium Browser") toolboxRootScrollY = toolboxScrollView?.scrollY ?: 0
+            toolboxBackStack.addLast(previousKey to previousPage)
         }
-        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val back = IconView(this, 0).apply { tint = cGray; setOnClickListener { closeOverlay() } }
-        header.addView(back, lp(dp(42), dp(44)))
+        toolboxCurrentPageKey = "Help & Feedback"
+        toolboxCurrentPage = { renderHelpToolbox() }
+        toolboxCurrentPage?.invoke()
+    }
+
+    private fun renderHelpToolbox() {
+        val col = toolboxContent ?: return
+        col.removeAllViews()
+        val header = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setPadding(dp(2), dp(2), dp(2), dp(12)) }
+        val back = IconView(this, 0).apply { tint = cGray; setOnClickListener { navigateToolboxBack() } }
+        header.addView(back, lp(dp(40), dp(42)))
         header.addView(TextView(this).apply {
             text = "Help & Feedback"
-            textSize = 20f
+            textSize = 18f
             setTextColor(cText)
             typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(10), 0, 0, 0)
         }, lp(0, wc, 1f))
-        val close = IconView(this, 7).apply { tint = cGray; setOnClickListener { closeOverlay() } }
-        header.addView(close, lp(dp(40), dp(44)))
-        page.addView(header)
+        val close = IconView(this, 7).apply { tint = cGray; setOnClickListener { dismissToolbox(true) } }
+        header.addView(close, lp(dp(38), dp(40)))
+        col.addView(header)
         val hero = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -4707,12 +4727,11 @@ window.vxFeedErr=function(){
             gravity = Gravity.CENTER
         })
         val heroParams = lp(mp, wc).apply { setMargins(0, dp(22), 0, dp(18)) }
-        page.addView(hero, heroParams)
-        page.addView(tile(Tool(25, "Report a bug", "Tell us what went wrong") { closeOverlay(); newTab(feedbackUrl) }))
-        page.addView(tile(Tool(16, "Share feedback", "Suggest a feature or improvement") { closeOverlay(); newTab(feedbackUrl) }))
-        page.addView(tile(Tool(6, "Contact developer", "Open the Nexorium support page") { closeOverlay(); newTab(feedbackUrl) }))
-        val scroll = ScrollView(this).apply { isFillViewport = true; addView(page) }
-        openOverlay(scroll)
+        col.addView(hero, heroParams)
+        col.addView(tile(Tool(25, "Report a bug", "Tell us what went wrong") { dismissToolbox(); newTab(feedbackUrl) }, true), lp(mp, wc))
+        col.addView(tile(Tool(16, "Share feedback", "Suggest a feature or improvement") { dismissToolbox(); newTab(feedbackUrl) }, true), lp(mp, wc))
+        col.addView(tile(Tool(6, "Contact developer", "Open the Nexorium support page") { dismissToolbox(); newTab(feedbackUrl) }, true), lp(mp, wc))
+        toolboxContent?.post { toolboxPopup?.contentView?.requestLayout() }
     }
 
 
@@ -5201,6 +5220,7 @@ window.vxFeedErr=function(){
     private fun showAboutNexorium() {
         val previousKey = toolboxCurrentPageKey
         val previousPage = toolboxCurrentPage
+        if (previousKey == "Nexorium Browser") toolboxRootScrollY = toolboxScrollView?.scrollY ?: 0
         if (previousKey != null && previousPage != null && previousKey != "About Nexorium") {
             toolboxBackStack.addLast(previousKey to previousPage)
         }
@@ -5434,7 +5454,7 @@ window.vxFeedErr=function(){
             Tool(40, "Website Permissions", "Manage saved website location access") { showSitePermissionManager() },
             Tool(39, "Password Manager", "Save and fill encrypted website logins") { showPasswordManager() },
             Tool(47, "Privacy & Security", "Browser protection and data controls") { dismissToolbox(); showPrivacySettings() },
-            Tool(25, "Help & Feedback", "Help, bug reports & suggestions") { dismissToolbox(); showHelp() },
+            Tool(25, "Help & Feedback", "Help, bug reports & suggestions") { showHelp() },
             Tool(38, "About Nexorium", "App information, legal & privacy") { showAboutNexorium() }
         )
         toolboxCurrentPageKey = "Nexorium Browser"
