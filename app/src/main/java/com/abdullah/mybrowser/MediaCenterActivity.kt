@@ -576,13 +576,13 @@ class MediaCenterActivity : Activity() {
                 }
             } else {
                 val mp = player ?: return
-                if (shouldPlay && !mp.isPlaying) mp.start()
-                else if (!shouldPlay && mp.isPlaying) {
+                if (shouldPlay && !mp.isPlaying) {
+                    mp.start()
+                    progressAnchorTime = SystemClock.elapsedRealtime()
+                } else if (!shouldPlay && mp.isPlaying) {
                     mp.pause()
                     progressAnchorPosition = mp.currentPosition.coerceAtLeast(0)
                 }
-                progressAnchorPosition = mp.currentPosition.coerceAtLeast(0)
-                progressAnchorTime = SystemClock.elapsedRealtime()
                 findViewWithTag<AudioControlIconView>("nex_audio_play")?.playing = mp.isPlaying
                 mp.isPlaying
             }
@@ -600,7 +600,7 @@ class MediaCenterActivity : Activity() {
                 mini != null -> mini.currentPosition.toLong()
                 videoView != null -> videoView.currentPosition.toLong()
                 item.isVideo -> miniVideoPosition.toLong()
-                else -> player?.currentPosition?.toLong() ?: progressAnchorPosition.toLong()
+                else -> progressAnchorPosition.toLong()
             }.coerceAtLeast(0L)
         } catch (_: Exception) { 0L }
         val duration = try {
@@ -1049,8 +1049,15 @@ class MediaCenterActivity : Activity() {
         val play = audioControl("play", dp(36), Color.WHITE, prominent = true) {
             val p = player
             val icon = it as AudioControlIconView
-            if (p?.isPlaying == true) { p.pause(); icon.playing = false }
-            else { p?.start(); icon.playing = true }
+            if (p?.isPlaying == true) {
+                p.pause()
+                progressAnchorPosition = p.currentPosition.coerceAtLeast(0)
+                icon.playing = false
+            } else {
+                p?.start()
+                progressAnchorTime = SystemClock.elapsedRealtime()
+                icon.playing = true
+            }
             p?.let { publishLocalMediaSession(it.isPlaying) }
         }
         play.tag = "nex_audio_play"
@@ -1210,7 +1217,7 @@ class MediaCenterActivity : Activity() {
                     if (mp != null) {
                         try {
                             if (mp.isPlaying) { mp.pause(); progressAnchorPosition = mp.currentPosition; miniPlayButton?.text = "▶" }
-                            else { mp.start(); progressAnchorPosition = mp.currentPosition; progressAnchorTime = SystemClock.elapsedRealtime() }
+                            else { mp.start(); progressAnchorTime = SystemClock.elapsedRealtime() }
                         } catch (_: Exception) {}
                     }
                 }
