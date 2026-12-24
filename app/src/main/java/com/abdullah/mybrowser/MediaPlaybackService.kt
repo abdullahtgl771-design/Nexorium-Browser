@@ -27,6 +27,8 @@ class MediaPlaybackService : Service() {
     private var artwork: Bitmap? = null
     private var artworkUri: String? = null
     private var duration = 0L
+    private var position = 0L
+    private var playbackSpeed = 1f
     private var foregroundStarted = false
     private var serviceDestroyed = false
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -55,6 +57,8 @@ class MediaPlaybackService : Service() {
                 playing = intent.getBooleanExtra(EXTRA_PLAYING, true)
                 localPlayback = intent.getBooleanExtra(EXTRA_LOCAL_PLAYBACK, false)
                 duration = intent.getLongExtra(EXTRA_DURATION, 0L).coerceAtLeast(0L)
+                position = intent.getLongExtra(EXTRA_POSITION, 0L).coerceIn(0L, duration.takeIf { it > 0L } ?: Long.MAX_VALUE)
+                playbackSpeed = intent.getFloatExtra(EXTRA_SPEED, 1f).takeIf { it.isFinite() && it > 0f } ?: 1f
                 val requestedArtworkUri = intent.getStringExtra(EXTRA_ARTWORK_URI)
                 if (requestedArtworkUri != artworkUri) {
                     artwork?.recycle()
@@ -78,6 +82,8 @@ class MediaPlaybackService : Service() {
                 title = intent.getStringExtra(EXTRA_TITLE)?.take(180)?.ifBlank { title } ?: title
                 artist = intent.getStringExtra(EXTRA_ARTIST)?.take(180)?.ifBlank { artist } ?: artist
                 duration = intent.getLongExtra(EXTRA_DURATION, duration).coerceAtLeast(0L)
+                position = intent.getLongExtra(EXTRA_POSITION, position).coerceIn(0L, duration.takeIf { it > 0L } ?: Long.MAX_VALUE)
+                playbackSpeed = intent.getFloatExtra(EXTRA_SPEED, playbackSpeed).takeIf { it.isFinite() && it > 0f } ?: playbackSpeed
                 playing = intent.getBooleanExtra(EXTRA_PLAYING, false)
                 updateSession()
                 getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
@@ -112,7 +118,7 @@ class MediaPlaybackService : Service() {
         session.setPlaybackState(
             PlaybackState.Builder()
                 .setActions(actions)
-                .setState(state, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
+                .setState(state, position, if (playing) playbackSpeed else 0f)
                 .build()
         )
     }
@@ -261,6 +267,8 @@ class MediaPlaybackService : Service() {
         const val EXTRA_LOCAL_PLAYBACK = "local_media_playback"
         const val EXTRA_ARTWORK_URI = "media_artwork_uri"
         const val EXTRA_DURATION = "media_duration"
+        const val EXTRA_POSITION = "media_position"
+        const val EXTRA_SPEED = "media_speed"
         const val EXTRA_CONTROL = "media_control"
         private const val CHANNEL_ID = "nexorium_media_playback"
         private const val NOTIFICATION_ID = 4201
