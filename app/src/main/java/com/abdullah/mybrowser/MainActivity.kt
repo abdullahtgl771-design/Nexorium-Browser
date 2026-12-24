@@ -5543,10 +5543,27 @@ window.vxFeedErr=function(){
             val previous = toolboxBackStack.removeLast()
             toolboxCurrentPageKey = previous.key
             toolboxCurrentPage = previous.render
-            toolboxCurrentPage?.invoke()
-            toolboxScrollView?.post {
-                toolboxScrollView?.scrollTo(0, previous.scrollY)
+
+            // Restore the previous scroll position before the restored page is drawn.
+            // Posting scrollTo() here lets the top of the list flash for one frame.
+            val scrollView = toolboxScrollView
+            val restoreBeforeDraw = scrollView?.let { target ->
+                object : android.view.ViewTreeObserver.OnPreDrawListener {
+                    override fun onPreDraw(): Boolean {
+                        if (target.viewTreeObserver.isAlive) {
+                            target.viewTreeObserver.removeOnPreDrawListener(this)
+                        }
+                        val contentHeight = target.getChildAt(0)?.height ?: 0
+                        val maxScroll = (contentHeight - target.height).coerceAtLeast(0)
+                        target.scrollTo(0, previous.scrollY.coerceIn(0, maxScroll))
+                        return true
+                    }
+                }
             }
+            if (scrollView != null && restoreBeforeDraw != null) {
+                scrollView.viewTreeObserver.addOnPreDrawListener(restoreBeforeDraw)
+            }
+            toolboxCurrentPage?.invoke()
         } else {
             dismissToolbox(true)
         }
