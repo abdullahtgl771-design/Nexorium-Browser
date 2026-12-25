@@ -408,6 +408,9 @@ private class VideoProgressView(context: android.content.Context) : View(context
         set(value) { field = value.coerceIn(0, durationMs.coerceAtLeast(1)); invalidate() }
     var onSeek: ((Int) -> Unit)? = null
     private var dragging = false
+    val isScrubbing: Boolean get() = dragging
+    var onScrub: ((Int) -> Unit)? = null
+    var onScrubEnd: (() -> Unit)? = null
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val left = paddingLeft.toFloat()
@@ -427,10 +430,10 @@ private class VideoProgressView(context: android.content.Context) : View(context
     }
     override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
         when(event.actionMasked) {
-            android.view.MotionEvent.ACTION_DOWN -> { dragging=true; parent?.requestDisallowInterceptTouchEvent(true); updateFromTouch(event.x); return true }
-            android.view.MotionEvent.ACTION_MOVE -> { if(dragging) updateFromTouch(event.x); return true }
-            android.view.MotionEvent.ACTION_UP -> { if(dragging) { updateFromTouch(event.x); onSeek?.invoke(progressMs) }; dragging=false; parent?.requestDisallowInterceptTouchEvent(false); performClick(); return true }
-            android.view.MotionEvent.ACTION_CANCEL -> { dragging=false; parent?.requestDisallowInterceptTouchEvent(false); return true }
+            android.view.MotionEvent.ACTION_DOWN -> { dragging=true; parent?.requestDisallowInterceptTouchEvent(true); updateFromTouch(event.x); onScrub?.invoke(progressMs); return true }
+            android.view.MotionEvent.ACTION_MOVE -> { if(dragging) { updateFromTouch(event.x); onScrub?.invoke(progressMs) }; return true }
+            android.view.MotionEvent.ACTION_UP -> { if(dragging) { updateFromTouch(event.x); onScrub?.invoke(progressMs); onSeek?.invoke(progressMs) }; dragging=false; parent?.requestDisallowInterceptTouchEvent(false); onScrubEnd?.invoke(); performClick(); return true }
+            android.view.MotionEvent.ACTION_CANCEL -> { dragging=false; parent?.requestDisallowInterceptTouchEvent(false); onScrubEnd?.invoke(); return true }
         }
         return true
     }
@@ -477,6 +480,7 @@ class MediaCenterActivity : Activity() {
     private var miniProgressTask: Runnable? = null
     private var activeMode = "videos"
     private var searchQuery = ""
+    private var liveSearchTask: Runnable? = null
     private var sortMode = "name_asc"
     private var progressAnchorPosition = 0
     private var progressAnchorTime = 0L
@@ -843,10 +847,28 @@ class MediaCenterActivity : Activity() {
             hint = if (activeMode == "music") "Search music..." else "Search videos..."
             setSingleLine(true); textSize = 14f; setTextColor(textColor); setHintTextColor(mutedColor)
             setPadding(dp(5), 0, dp(8), 0); background = null; setText(searchQuery)
-            setOnEditorActionListener { _, _, _ -> showLibrary(); true }
+            tag = "nex_media_search"
+            setOnEditorActionListener { _, _, _ -> liveSearchTask?.let { handler.removeCallbacks(it) }; showLibrary(); true }
             addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { searchQuery = s?.toString().orEmpty() }
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                    searchQuery = s?.toString().orEmpty()
+                    liveSearchTask?.let { handler.removeCallbacks(it) }
+                    val cursor = selectionStart.coerceAtLeast(0)
+                    val task = Runnable {
+                        if (isFinishing || showingPlayer) return@Runnable
+                        libraryScrollY = 0
+                        showLibrary()
+                        findViewWithTag<EditText>("nex_media_search")?.let { field ->
+                            field.requestFocus()
+                            field.setSelection(searchQuery.length.coerceAtMost(field.text.length))
+                            (getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                                .showSoftInput(field, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+                        }
+                    }
+                    liveSearchTask = task
+                    handler.postDelayed(task, 120L)
+                }
                 override fun afterTextChanged(s: android.text.Editable?) {}
             })
         }
@@ -1705,6 +1727,40 @@ class MediaCenterActivity : Activity() {
             contentDescription = "Video progress"
             setPadding(dp(1), 0, dp(1), 0)
         }
+        val previewFrames = java.util.Collections.synchronizedMap(mutableMapOf<Int, Bitmap>())
+        val previewFrame = FrameLayout(this).apply {
+            background = rounded(0xF0181818.toInt(), 10)
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+            elevation = dp(12).toFloat()
+            visibility = View.GONE
+        }
+        val previewImage = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        previewFrame.addView(previewImage, FrameLayout.LayoutParams(-1, dp(72)))
+        val previewTime = TextView(this).apply {
+            textSize = 11f
+            typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            background = rounded(0xE6000000.toInt(), 6)
+        }
+        previewFrame.addView(previewTime, FrameLayout.LayoutParams(-1, dp(20), Gravity.BOTTOM))
+        seek.onScrub = { target ->
+            val duration = seek.durationMs.coerceAtLeast(1)
+            val frameIndex = ((target.toFloat() / duration) * 11f).toInt().coerceIn(0, 11)
+            previewFrames[frameIndex]?.let { previewImage.setImageBitmap(it) }
+            previewTime.text = time(target.toLong())
+            previewFrame.visibility = if (previewFrames.isEmpty()) View.GONE else View.VISIBLE
+            previewFrame.post {
+                val fraction = target.toFloat() / duration
+                val centerX = seek.x + seek.width * fraction
+                val x = (bottom.x + centerX - previewFrame.width / 2f)
+                    .coerceIn(0f, (page.width - previewFrame.width).toFloat().coerceAtLeast(0f))
+                val y = (bottom.y + seek.y - previewFrame.height - dp(8)).coerceAtLeast(dp(8).toFloat())
+                previewFrame.x = x
+                previewFrame.y = y
+            }
+        }
+        seek.onScrubEnd = { previewFrame.visibility = View.GONE }
         val timeRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         val elapsed = label("00:00", 11, 0xE6FFFFFF.toInt())
         val total = label("00:00", 11, 0xE6FFFFFF.toInt()).apply { gravity = Gravity.END }
@@ -1763,6 +1819,7 @@ class MediaCenterActivity : Activity() {
         strip.post { strip.scrollTo(videoThumbScrollX, 0) }
         bottom.addView(strip, lp(-1, dp(64)))
         page.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        page.addView(previewFrame, FrameLayout.LayoutParams(dp(138), dp(98), Gravity.TOP or Gravity.START))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
 
         val gestureHud = LinearLayout(this).apply {
@@ -1945,6 +2002,25 @@ class MediaCenterActivity : Activity() {
             }
             seek.durationMs = mp.duration.coerceAtLeast(1)
             total.text = time(mp.duration.toLong())
+            Thread {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(this@MediaCenterActivity, item.uri)
+                    for (frameIndex in 0..11) {
+                        val timeUs = (mp.duration.toLong() * frameIndex / 11L).coerceAtLeast(0L) * 1000L
+                        val frame = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                        if (frame != null) {
+                            val scaled = Bitmap.createScaledBitmap(frame, dp(132), dp(74), true)
+                            if (scaled !== frame && !frame.isRecycled) frame.recycle()
+                            previewFrames[frameIndex] = scaled
+                        }
+                    }
+                } catch (error: Exception) {
+                    android.util.Log.w("NexoriumVideo", "Seek preview frames unavailable", error)
+                } finally {
+                    try { retriever.release() } catch (_: Exception) {}
+                }
+            }.start()
             if (pendingVideoPosition > 0) {
                 video.seekTo(pendingVideoPosition.coerceAtMost(mp.duration))
                 pendingVideoPosition = 0
@@ -1965,7 +2041,7 @@ class MediaCenterActivity : Activity() {
             }
             val task = object : Runnable {
                 override fun run() {
-                    if (video.isPlaying && !seek.isPressed) {
+                    if (video.isPlaying && !seek.isScrubbing) {
                         seek.progressMs = video.currentPosition
                         elapsed.text = time(video.currentPosition.toLong())
                     }
@@ -2672,6 +2748,8 @@ class MediaCenterActivity : Activity() {
 
     override fun onDestroy() {
         miniProgressTask?.let { handler.removeCallbacks(it) }
+        liveSearchTask?.let { handler.removeCallbacks(it) }
+        liveSearchTask = null
         if (localMediaReceiverRegistered) {
             try { unregisterReceiver(localMediaControlReceiver) } catch (_: Exception) {}
             localMediaReceiverRegistered = false
