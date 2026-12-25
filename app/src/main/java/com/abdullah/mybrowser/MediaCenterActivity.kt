@@ -781,11 +781,17 @@ class MediaCenterActivity : Activity() {
 
         val tabs = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            background = rounded(if (light) 0xFFE1E1E6.toInt() else 0xFF292932.toInt(), 28)
+            background = rounded(
+                when (themeMode) {
+                    "light" -> Color.rgb(229, 234, 240)
+                    "oled" -> Color.rgb(31, 31, 34)
+                    else -> Color.rgb(43, 36, 60)
+                }, 28
+            )
             setPadding(dp(4), dp(4), dp(4), dp(4))
         }
-        val videoTab = pillButton("Video")
-        val musicTab = pillButton("Music")
+        val videoTab = pillButton("▶   Video")
+        val musicTab = pillButton("♫   Music")
         fun styleTab(v: TextView, selected: Boolean) {
             v.background = rounded(if (selected) themeAccent else Color.TRANSPARENT, 24)
             v.setTextColor(if (selected && Color.luminance(themeAccent) > .55f) Color.BLACK else if (selected) Color.WHITE else mutedColor)
@@ -798,11 +804,27 @@ class MediaCenterActivity : Activity() {
         tabs.addView(musicTab, lp(0, dp(42), 1f))
         page.addView(tabs, lp(-1, dp(50)).apply { topMargin = dp(12) })
 
-        val searchSort = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL; setPadding(0, dp(14), 0, dp(4)) }
+        val searchSort = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, dp(14), 0, dp(4))
+        }
+        val searchBox = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), 0, dp(10), 0)
+            background = rounded(
+                when (themeMode) {
+                    "light" -> Color.rgb(245, 247, 250)
+                    "oled" -> Color.rgb(18, 18, 20)
+                    else -> Color.rgb(34, 29, 48)
+                }, 16
+            )
+        }
+        searchBox.addView(label("⌕", 27, mutedColor).apply { gravity = Gravity.CENTER }, lp(dp(34), dp(46)))
         val search = EditText(this).apply {
-            hint = if (activeMode == "music") "Search music" else "Search videos"
+            hint = if (activeMode == "music") "Search music..." else "Search videos..."
             setSingleLine(true); textSize = 14f; setTextColor(textColor); setHintTextColor(mutedColor)
-            setPadding(dp(12), 0, dp(10), 0); background = rounded(surfaceColor, 10); setText(searchQuery)
+            setPadding(dp(5), 0, dp(8), 0); background = null; setText(searchQuery)
             setOnEditorActionListener { _, _, _ -> showLibrary(); true }
             addTextChangedListener(object : android.text.TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -810,9 +832,19 @@ class MediaCenterActivity : Activity() {
                 override fun afterTextChanged(s: android.text.Editable?) {}
             })
         }
-        searchSort.addView(search, lp(0, dp(46), 1f))
-        searchSort.addView(pillButton("Sort ⇅").apply { background = rounded(surfaceColor, 10); setOnClickListener { showSortOptions() } }, lp(dp(90), dp(46)).apply { leftMargin = dp(8) })
-        page.addView(searchSort, lp(-1, dp(52)))
+        searchBox.addView(search, lp(0, dp(46), 1f))
+        searchSort.addView(searchBox, lp(0, dp(50), 1f))
+        searchSort.addView(pillButton("Sort ⇅").apply {
+            background = rounded(
+                when (themeMode) {
+                    "light" -> Color.rgb(245, 247, 250)
+                    "oled" -> Color.rgb(18, 18, 20)
+                    else -> Color.rgb(34, 29, 48)
+                }, 16
+            )
+            setOnClickListener { showSortOptions() }
+        }, lp(dp(88), dp(50)).apply { leftMargin = dp(10) })
+        page.addView(searchSort, lp(-1, dp(58)))
         val filtered = tracks.filter { item ->
             (if (activeMode == "music") !item.isVideo else item.isVideo) && (item.title.contains(searchQuery, true) || item.artist.contains(searchQuery, true))
         }.let { list -> when (sortMode) {
@@ -829,7 +861,21 @@ class MediaCenterActivity : Activity() {
             addView(list)
             post { scrollTo(0, libraryScrollY) }
         }
-        page.addView(label(if (activeMode == "music") "Your music" else "Your videos", 18, textColor, true).apply { setPadding(dp(2), dp(10), 0, dp(8)) }, lp(-1, -2))
+        val sectionHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(2), dp(12), dp(2), dp(10))
+        }
+        sectionHeader.addView(View(this).apply {
+            background = rounded(themeAccent, 3)
+        }, lp(dp(4), dp(30)))
+        sectionHeader.addView(label(if (activeMode == "music") "Your music" else "Your videos", 18, textColor, true),
+            lp(0, dp(34), 1f).apply { leftMargin = dp(12) })
+        sectionHeader.addView(label(
+            "Total: ${filtered.size} " + if (activeMode == "music") "tracks" else "videos",
+            11, mutedColor
+        ).apply { gravity = Gravity.CENTER_VERTICAL })
+        page.addView(sectionHeader, lp(-1, dp(46)))
         if (filtered.isEmpty()) {
             list.addView(label(if (activeMode == "music") "No music files found" else "No video files found", 15, mutedColor).apply {
                 gravity = Gravity.CENTER
@@ -840,7 +886,17 @@ class MediaCenterActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(10), dp(8), dp(10), dp(8))
-                background = rounded(if (light) Color.rgb(242,242,245) else if (themeMode == "oled") Color.rgb(18,18,18) else Color.rgb(43,37,59), 10)
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.LEFT_RIGHT,
+                    when (themeMode) {
+                        "light" -> intArrayOf(Color.rgb(244, 247, 250), Color.rgb(232, 237, 243))
+                        "oled" -> intArrayOf(Color.rgb(20, 20, 22), Color.rgb(15, 15, 17))
+                        else -> intArrayOf(Color.rgb(48, 41, 65), Color.rgb(37, 31, 52))
+                    }
+                ).apply {
+                    cornerRadius = dp(18).toFloat()
+                    setStroke(dp(1), if (light) 0x223F5368 else 0x18FFFFFF)
+                }
                 setOnClickListener {
                     libraryScrollY = scroll.scrollY
                     val index = tracks.indexOf(item)
@@ -865,10 +921,26 @@ class MediaCenterActivity : Activity() {
                     }
                 }
             }.start()
-            row.addView(thumbFrame, lp(dp(58), dp(58)))
+            row.addView(thumbFrame, lp(dp(72), dp(72)))
             val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
-            info.addView(label(item.title, 15, textColor, true).apply { maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END })
-            info.addView(label(if (item.isVideo) time(item.duration) else item.artist, 12, mutedColor).apply { maxLines = 1 })
+            info.addView(label(item.title, 15, textColor, true).apply {
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            })
+            val detailRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            if (item.isVideo) {
+                detailRow.addView(label("◷", 15, mutedColor), lp(dp(18), dp(20)))
+                detailRow.addView(label(time(item.duration), 12, mutedColor), lp(-2, dp(20)))
+            } else {
+                detailRow.addView(label(item.artist, 12, mutedColor).apply {
+                    maxLines = 1
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                }, lp(-1, dp(20)))
+            }
+            info.addView(detailRow, lp(-1, dp(22)))
             val isCurrentPlaying = currentIndex == tracks.indexOf(item) &&
                 (if (item.isVideo) videoCurrentlyPlaying else player?.isPlaying == true)
             if (isCurrentPlaying) {
@@ -890,7 +962,7 @@ class MediaCenterActivity : Activity() {
                 setOnClickListener { showLibraryItemOptions(item, tracks.indexOf(item), this) }
             }
             row.addView(menuAnchor, lp(dp(42), dp(48)))
-            list.addView(row, lp(-1, dp(72)).apply { bottomMargin = dp(7) })
+            list.addView(row, lp(-1, dp(90)).apply { bottomMargin = dp(9) })
         }
         list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight, dp(86))
         list.clipToPadding = false
