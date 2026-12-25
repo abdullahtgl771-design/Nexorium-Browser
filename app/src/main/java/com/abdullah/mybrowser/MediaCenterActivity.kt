@@ -1163,7 +1163,7 @@ class MediaCenterActivity : Activity() {
                 }
             })
         }
-        page.addView(seek, lp(-1, dp(32)).apply { topMargin = dp(16) })
+
         val timeRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         timeRow.addView(label("00:00", 12, 0xCCFFFFFF.toInt()).apply { tag = "nex_audio_elapsed" }, lp(0, -2, 1f))
         timeRow.addView(label(time(item.duration), 12, 0xCCFFFFFF.toInt()).apply { gravity = Gravity.END }, lp(-2, -2))
