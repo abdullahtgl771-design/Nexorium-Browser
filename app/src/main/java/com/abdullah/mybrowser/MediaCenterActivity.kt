@@ -1161,7 +1161,6 @@ class MediaCenterActivity : Activity() {
         page.addView(timeRow, lp(-1, dp(22)))
 
         val controlArea = FrameLayout(this)
-        controlArea.addView(musicSmoke, FrameLayout.LayoutParams(-1, -1))
         val controls = LinearLayout(this).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(22), 0, dp(8))
@@ -1197,6 +1196,9 @@ class MediaCenterActivity : Activity() {
             rightMargin = -dp(22)
             bottomMargin = -dp(18)
         })
+        // Draw the ambient smoke as a root-level bottom overlay, outside the
+        // padded music page, so it reaches both screen edges and the true bottom.
+        root.addView(musicSmoke, FrameLayout.LayoutParams(-1, dp(106), Gravity.BOTTOM))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
 
         val art = loadArtwork(item.uri)
