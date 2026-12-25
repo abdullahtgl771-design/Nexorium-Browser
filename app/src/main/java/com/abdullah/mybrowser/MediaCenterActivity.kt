@@ -1111,20 +1111,12 @@ class MediaCenterActivity : Activity() {
             }
         }
         titleRow.addView(heart, lp(dp(48), dp(48)))
-        val lowerArea = FrameLayout(this).apply {
-            clipChildren = true
-            clipToPadding = true
-        }
         val musicSmoke = MiniPlayerAmbientView(this, themeAccent, collapseWhenPaused = true).apply {
             running = false
         }
         musicAmbientView = musicSmoke
-        val lowerContent = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.BOTTOM
-            setPadding(dp(22), 0, dp(22), 0)
-        }
-        lowerContent.addView(titleRow, lp(-1, -2))
+        page.addView(View(this), lp(-1, 0, 1f))
+        page.addView(titleRow, lp(-1, -2))
 
         val seek = SeekBar(this).apply {
             tag = "nex_audio_seek"
@@ -1165,20 +1157,11 @@ class MediaCenterActivity : Activity() {
         val timeRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         timeRow.addView(label("00:00", 12, 0xCCFFFFFF.toInt()).apply { tag = "nex_audio_elapsed" }, lp(0, -2, 1f))
         timeRow.addView(label(time(item.duration), 12, 0xCCFFFFFF.toInt()).apply { gravity = Gravity.END }, lp(-2, -2))
-        lowerContent.addView(seek, lp(-1, dp(32)).apply { topMargin = dp(16) })
-        lowerContent.addView(timeRow, lp(-1, dp(22)))
-        lowerArea.addView(lowerContent, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-        page.addView(lowerArea, lp(-1, 0, 1f).apply {
-            leftMargin = -dp(22)
-            rightMargin = -dp(22)
-        })
-        val smokeBand = FrameLayout(this).apply {
-            clipChildren = true
-            clipToPadding = true
-        }
-        smokeBand.addView(musicSmoke, FrameLayout.LayoutParams(-1, -1))
-        page.addView(smokeBand, lp(-1, dp(90)))
+        page.addView(seek, lp(-1, dp(32)).apply { topMargin = dp(16) })
+        page.addView(timeRow, lp(-1, dp(22)))
 
+        val controlArea = FrameLayout(this)
+        controlArea.addView(musicSmoke, FrameLayout.LayoutParams(-1, -1))
         val controls = LinearLayout(this).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(22), 0, dp(8))
@@ -1208,7 +1191,8 @@ class MediaCenterActivity : Activity() {
         controls.addView(play, lp(0, dp(70), 1.18f))
         controls.addView(next, lp(0, dp(62), 1f))
         controls.addView(more, lp(0, dp(62), 1f))
-        page.addView(controls, lp(-1, dp(88)))
+        controlArea.addView(controls, FrameLayout.LayoutParams(-1, -1))
+        page.addView(controlArea, lp(-1, dp(88)))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
 
         val art = loadArtwork(item.uri)
