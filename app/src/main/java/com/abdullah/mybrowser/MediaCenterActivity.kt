@@ -854,20 +854,28 @@ class MediaCenterActivity : Activity() {
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                     searchQuery = s?.toString().orEmpty()
                     liveSearchTask?.let { handler.removeCallbacks(it) }
-                    val cursor = selectionStart.coerceAtLeast(0)
                     val task = Runnable {
                         if (isFinishing || showingPlayer) return@Runnable
-                        libraryScrollY = 0
-                        showLibrary()
-                        findViewWithTag<EditText>("nex_media_search")?.let { field ->
-                            field.requestFocus()
-                            field.setSelection(searchQuery.length.coerceAtMost(field.text.length))
-                            (getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
-                                .showSoftInput(field, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+                        val libraryList = root.findViewWithTag<LinearLayout>("nex_media_library_list") ?: return@Runnable
+                        var visibleCount = 0
+                        for (index in 0 until libraryList.childCount) {
+                            val row = libraryList.getChildAt(index)
+                            val track = row.tag as? LocalTrack ?: continue
+                            val matches = track.title.contains(searchQuery, true) || track.artist.contains(searchQuery, true)
+                            row.visibility = if (matches) View.VISIBLE else View.GONE
+                            if (matches) visibleCount++
+                        }
+                        root.findViewWithTag<TextView>("nex_media_result_count")?.text =
+                            "Total: $visibleCount " + if (activeMode == "music") "tracks" else "videos"
+                        root.findViewWithTag<TextView>("nex_media_empty_state")?.apply {
+                            visibility = if (visibleCount == 0) View.VISIBLE else View.GONE
+                            text = if (searchQuery.isBlank()) {
+                                if (activeMode == "music") "No music files found" else "No video files found"
+                            } else "No matching files found"
                         }
                     }
                     liveSearchTask = task
-                    handler.postDelayed(task, 120L)
+                    handler.post(task)
                 }
                 override fun afterTextChanged(s: android.text.Editable?) {}
             })
@@ -885,16 +893,16 @@ class MediaCenterActivity : Activity() {
             setOnClickListener { showSortOptions() }
         }, lp(dp(88), dp(50)).apply { leftMargin = dp(10) })
         page.addView(searchSort, lp(-1, dp(58)))
-        val filtered = tracks.filter { item ->
-            (if (activeMode == "music") !item.isVideo else item.isVideo) && (item.title.contains(searchQuery, true) || item.artist.contains(searchQuery, true))
-        }.let { list -> when (sortMode) {
-            "name_desc" -> list.sortedByDescending { it.title.lowercase(Locale.ROOT) }
-            "duration_asc" -> list.sortedBy { it.duration }
-            "duration_desc" -> list.sortedByDescending { it.duration }
-            "newest" -> list.reversed()
-            else -> list.sortedBy { it.title.lowercase(Locale.ROOT) }
-        } }
-        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val modeTracks = tracks.filter { item -> if (activeMode == "music") !item.isVideo else item.isVideo }
+            .let { items -> when (sortMode) {
+                "name_desc" -> items.sortedByDescending { it.title.lowercase(Locale.ROOT) }
+                "duration_asc" -> items.sortedBy { it.duration }
+                "duration_desc" -> items.sortedByDescending { it.duration }
+                "newest" -> items.reversed()
+                else -> items.sortedBy { it.title.lowercase(Locale.ROOT) }
+            } }
+        val filtered = modeTracks.filter { item -> item.title.contains(searchQuery, true) || item.artist.contains(searchQuery, true) }
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; tag = "nex_media_library_list" }
         val scroll = ScrollView(this).apply {
             tag = "nex_media_library_scroll"
             isFillViewport = true
@@ -914,15 +922,12 @@ class MediaCenterActivity : Activity() {
         sectionHeader.addView(label(
             "Total: ${filtered.size} " + if (activeMode == "music") "tracks" else "videos",
             11, mutedColor
-        ).apply { gravity = Gravity.CENTER_VERTICAL })
+        ).apply { gravity = Gravity.CENTER_VERTICAL; tag = "nex_media_result_count" })
         page.addView(sectionHeader, lp(-1, dp(46)))
-        if (filtered.isEmpty()) {
-            list.addView(label(if (activeMode == "music") "No music files found" else "No video files found", 15, mutedColor).apply {
-                gravity = Gravity.CENTER
-                setPadding(0, dp(60), 0, dp(60))
-            }, lp(-1, -2))
-        } else filtered.forEach { item ->
+        modeTracks.forEach { item ->
             val row = LinearLayout(this).apply {
+                tag = item
+                visibility = if (item in filtered) View.VISIBLE else View.GONE
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(10), dp(8), dp(10), dp(8))
@@ -1013,6 +1018,14 @@ class MediaCenterActivity : Activity() {
             row.addView(menuAnchor, lp(dp(42), dp(48)))
             list.addView(row, lp(-1, dp(90)).apply { bottomMargin = dp(9) })
         }
+        list.addView(label(
+            if (searchQuery.isBlank()) { if (activeMode == "music") "No music files found" else "No video files found" }
+            else "No matching files found", 15, mutedColor
+        ).apply {
+            tag = "nex_media_empty_state"; gravity = Gravity.CENTER
+            setPadding(0, dp(60), 0, dp(60))
+            visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
+        }, lp(-1, -2))
         list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight, dp(86))
         list.clipToPadding = false
         val listArea = FrameLayout(this)
@@ -1744,21 +1757,26 @@ class MediaCenterActivity : Activity() {
             background = rounded(0xE6000000.toInt(), 6)
         }
         previewFrame.addView(previewTime, FrameLayout.LayoutParams(-1, dp(20), Gravity.BOTTOM))
+        var displayedPreviewBitmap: Bitmap? = null
         seek.onScrub = { target ->
             val duration = seek.durationMs.coerceAtLeast(1)
-            val frameIndex = ((target.toFloat() / duration) * 11f).toInt().coerceIn(0, 11)
-            previewFrames[frameIndex]?.let { previewImage.setImageBitmap(it) }
-            previewTime.text = time(target.toLong())
-            previewFrame.visibility = if (previewFrames.isEmpty()) View.GONE else View.VISIBLE
-            previewFrame.post {
-                val fraction = target.toFloat() / duration
-                val centerX = seek.x + seek.width * fraction
-                val x = (bottom.x + centerX - previewFrame.width / 2f)
-                    .coerceIn(0f, (page.width - previewFrame.width).toFloat().coerceAtLeast(0f))
-                val y = (bottom.y + seek.y - previewFrame.height - dp(8)).coerceAtLeast(dp(8).toFloat())
-                previewFrame.x = x
-                previewFrame.y = y
+            val fraction = (target.toFloat() / duration).coerceIn(0f, 1f)
+            val frameIndex = (fraction * 23f).toInt().coerceIn(0, 23)
+            val nearestFrame = synchronized(previewFrames) {
+                previewFrames[frameIndex] ?: previewFrames.entries.minByOrNull { kotlin.math.abs(it.key - frameIndex) }?.value
             }
+            if (nearestFrame != null) {
+                if (displayedPreviewBitmap !== nearestFrame) {
+                    previewImage.setImageBitmap(nearestFrame)
+                    displayedPreviewBitmap = nearestFrame
+                }
+                previewFrame.visibility = View.VISIBLE
+            }
+            previewTime.text = time(target.toLong())
+            val centerX = seek.x + seek.width * fraction
+            previewFrame.x = (bottom.x + centerX - previewFrame.width / 2f)
+                .coerceIn(0f, (page.width - previewFrame.width).toFloat().coerceAtLeast(0f))
+            previewFrame.y = (bottom.y + seek.y - previewFrame.height - dp(8)).coerceAtLeast(dp(8).toFloat())
         }
         seek.onScrubEnd = { previewFrame.visibility = View.GONE }
         val timeRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
@@ -2006,8 +2024,8 @@ class MediaCenterActivity : Activity() {
                 val retriever = MediaMetadataRetriever()
                 try {
                     retriever.setDataSource(this@MediaCenterActivity, item.uri)
-                    for (frameIndex in 0..11) {
-                        val timeUs = (mp.duration.toLong() * frameIndex / 11L).coerceAtLeast(0L) * 1000L
+                    for (frameIndex in 0..23) {
+                        val timeUs = (mp.duration.toLong() * frameIndex / 23L).coerceAtLeast(0L) * 1000L
                         val frame = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                         if (frame != null) {
                             val scaled = Bitmap.createScaledBitmap(frame, dp(132), dp(74), true)
