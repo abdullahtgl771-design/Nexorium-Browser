@@ -1195,7 +1195,7 @@ class MediaCenterActivity : Activity() {
             scaleType = ImageView.ScaleType.CENTER_CROP
         }
         artFrame.addView(art, FrameLayout.LayoutParams(-1, -1))
-        val fallback = label(if (item.isVideo) "▶" else "♫", 22, themeAccent, true).apply {
+        val fallback = label(if (item.isVideo) "▶" else "♫", 22, accent, true).apply {
             gravity = Gravity.CENTER
             tag = "nex_mini_fallback"
         }
