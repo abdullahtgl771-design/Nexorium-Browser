@@ -1124,6 +1124,7 @@ class MediaCenterActivity : Activity() {
         val lowerContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.BOTTOM
+            setPadding(dp(22), 0, dp(22), 0)
         }
         lowerContent.addView(titleRow, lp(-1, -2))
 
@@ -1169,7 +1170,10 @@ class MediaCenterActivity : Activity() {
         lowerContent.addView(seek, lp(-1, dp(32)).apply { topMargin = dp(16) })
         lowerContent.addView(timeRow, lp(-1, dp(22)))
         lowerArea.addView(lowerContent, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-        page.addView(lowerArea, lp(-1, 0, 1f))
+        page.addView(lowerArea, lp(-1, 0, 1f).apply {
+            leftMargin = -dp(22)
+            rightMargin = -dp(22)
+        })
 
         val controls = LinearLayout(this).apply {
             gravity = Gravity.CENTER
