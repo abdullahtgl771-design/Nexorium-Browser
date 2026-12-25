@@ -1726,7 +1726,7 @@ class MainActivity : Activity() {
         hudBox.visibility = View.GONE
         fs.addView(hudBox, FrameLayout.LayoutParams(dp(220), dp(82), Gravity.CENTER))
 
-        // Website fullscreen controls mirror the in-app Media Player layout.
+        // Website fullscreen controls mirror the in-app Nexorium Player layout.
         val fsCenter = LinearLayout(this).apply {
             tag = "nex_fs_center"
             orientation = LinearLayout.HORIZONTAL
@@ -5439,7 +5439,7 @@ window.vxFeedErr=function(){
         val tools = listOf(
             Tool(2, "Homepage Settings", "Shortcuts, Discover & background") { showHomepageSettings() },
             Tool(42, "Theme", "Purple, Light & OLED Dark · Accent color") { showThemeDialog() },
-            Tool(49, "Media Player", "Play music and videos on this device") { dismissToolbox(); startActivity(Intent(this@MainActivity, MediaCenterActivity::class.java)) },
+            Tool(49, "Nexorium Player", "Play music and videos on this device") { dismissToolbox(); startActivity(Intent(this@MainActivity, MediaCenterActivity::class.java)) },
             Tool(31, "Reload", "Reload the current page") { dismissToolbox(); tabs.getOrNull(cur)?.reload() },
             Tool(13, "Scan QR code", "Scan a QR code and open or search its content") { dismissToolbox(); startQrScanner() },
             Tool(26, "Bookmarks", "Add or manage saved websites") { showBookmarkActions() },
