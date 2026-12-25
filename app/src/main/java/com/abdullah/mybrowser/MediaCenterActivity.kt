@@ -468,6 +468,7 @@ class MediaCenterActivity : Activity() {
     private var miniVideoPosition = 0
     private var miniVideoDuration = 0
     private var miniVideoPlaying = false
+    private var videoPlayingAsMusic = false
     private var pendingAudioPosition = 0
     private var miniProgress: android.widget.ProgressBar? = null
     private var miniAmbientView: MiniPlayerAmbientView? = null
@@ -754,12 +755,9 @@ class MediaCenterActivity : Activity() {
             val videoView = findViewWithTag<ScalableVideoView>("nex_video_view")
             val item = tracks.getOrNull(currentIndex)
             if (videoView != null && item?.isVideo == true) {
-                miniVideoPosition = videoView.currentPosition.coerceAtLeast(0)
-                miniVideoDuration = videoView.duration.coerceAtLeast(0)
-                miniVideoPlaying = videoView.isPlaying
                 try { videoView.stopPlayback() } catch (_: Exception) {}
-                startMiniVideoAudio(item, miniVideoPosition, miniVideoPlaying)
                 activeVideoPlayer = null
+                releaseMiniVideoPlayer()
             }
         }
         showingPlayer = false
@@ -1024,6 +1022,7 @@ class MediaCenterActivity : Activity() {
         currentIndex = index
         val item = tracks[index]
         stopPlayer()
+        videoPlayingAsMusic = item.isVideo
         root.removeAllViews()
         val backdrop = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
@@ -1120,7 +1119,7 @@ class MediaCenterActivity : Activity() {
             running = false
         }
         musicAmbientView = musicSmoke
-        lowerArea.addView(musicSmoke, FrameLayout.LayoutParams(-1, -1))
+        lowerArea.addView(musicSmoke, FrameLayout.LayoutParams(-1, dp(170), Gravity.BOTTOM))
         val lowerContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.BOTTOM
@@ -1276,7 +1275,7 @@ class MediaCenterActivity : Activity() {
 
     private fun currentMediaIsPlaying(): Boolean {
         val item = tracks.getOrNull(currentIndex) ?: return false
-        return if (item.isVideo) {
+        return if (item.isVideo && !videoPlayingAsMusic) {
             try { miniVideoPlayer?.isPlaying == true } catch (_: Exception) { false }
         } else {
             try { player?.isPlaying == true } catch (_: Exception) { false }
@@ -1285,14 +1284,14 @@ class MediaCenterActivity : Activity() {
 
     private fun buildMiniPlayerBar(): View? {
         val item = tracks.getOrNull(currentIndex) ?: return null
-        val hasPlayer = if (item.isVideo) miniVideoPlayer != null else player != null
+        val hasPlayer = if (item.isVideo && !videoPlayingAsMusic) miniVideoPlayer != null else player != null
         if (!hasPlayer) return null
 
         val bar = FrameLayout(this).apply {
             background = rounded(
                 if (light) Color.rgb(239, 239, 244) else if (themeMode == "oled") Color.rgb(13, 13, 16) else Color.rgb(34, 29, 49),
                 16
-            )
+            ).apply { setStroke(dp(1), Color.argb(112, 255, 255, 255)) }
             clipToOutline = true
             isClickable = true
             isFocusable = true
@@ -1332,7 +1331,7 @@ class MediaCenterActivity : Activity() {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }, lp(-1, -2))
-        names.addView(label(if (item.isVideo) "Video" else item.artist, 11, mutedColor).apply {
+        names.addView(label(if (item.isVideo) "Music" else item.artist, 11, mutedColor).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
         }, lp(-1, -2))
@@ -1341,7 +1340,7 @@ class MediaCenterActivity : Activity() {
             gravity = Gravity.CENTER
             contentDescription = if (currentMediaIsPlaying()) "Pause" else "Play"
             setOnClickListener {
-                if (item.isVideo) {
+                if (item.isVideo && !videoPlayingAsMusic) {
                     val mp = miniVideoPlayer
                     if (mp != null) {
                         try {
@@ -1396,7 +1395,7 @@ class MediaCenterActivity : Activity() {
 
     private fun openMiniPlayer() {
         val item = tracks.getOrNull(currentIndex) ?: return
-        if (item.isVideo) {
+        if (item.isVideo && !videoPlayingAsMusic) {
             val mp = miniVideoPlayer
             if (mp != null) {
                 try {
@@ -1423,7 +1422,7 @@ class MediaCenterActivity : Activity() {
                 if (item != null) {
                     val position: Int
                     val duration: Int
-                    if (item.isVideo) {
+                    if (item.isVideo && !videoPlayingAsMusic) {
                         val mp = miniVideoPlayer
                         position = try { mp?.currentPosition ?: miniVideoPosition } catch (_: Exception) { miniVideoPosition }
                         duration = try { mp?.duration ?: miniVideoDuration } catch (_: Exception) { miniVideoDuration }
@@ -1514,6 +1513,7 @@ class MediaCenterActivity : Activity() {
     private fun showVideo(item: LocalTrack) {
         releaseMiniVideoPlayer()
         showingPlayer = true
+        videoPlayingAsMusic = false
         currentIndex = tracks.indexOf(item).takeIf { it >= 0 } ?: currentIndex
         stopPlayer()
         videoProgressTask?.let { handler.removeCallbacks(it) }
