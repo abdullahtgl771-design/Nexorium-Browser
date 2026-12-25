@@ -499,7 +499,6 @@ class MediaCenterActivity : Activity() {
         "oled" -> Color.rgb(205, 208, 214)
         else -> prefs.getInt("custom_accent_color", 0).takeIf { it != 0 } ?: Color.rgb(154, 134, 255)
     }
-    }
     private val textColor get() = if (light) Color.rgb(22, 22, 22) else Color.WHITE
     private val mutedColor get() = if (light) Color.rgb(90, 90, 90) else Color.rgb(190, 190, 200)
     private val surfaceColor get() = when (themeMode) { "light" -> Color.WHITE; "oled" -> Color.BLACK; else -> Color.rgb(35,29,52) }
