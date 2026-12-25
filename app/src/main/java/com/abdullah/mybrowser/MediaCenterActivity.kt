@@ -1191,8 +1191,12 @@ class MediaCenterActivity : Activity() {
         controls.addView(play, lp(0, dp(70), 1.18f))
         controls.addView(next, lp(0, dp(62), 1f))
         controls.addView(more, lp(0, dp(62), 1f))
-        controlArea.addView(controls, FrameLayout.LayoutParams(-1, -1))
-        page.addView(controlArea, lp(-1, dp(88)))
+        controlArea.addView(controls, FrameLayout.LayoutParams(-1, dp(88), Gravity.TOP))
+        page.addView(controlArea, lp(-1, dp(106)).apply {
+            leftMargin = -dp(22)
+            rightMargin = -dp(22)
+            bottomMargin = -dp(18)
+        })
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
 
         val art = loadArtwork(item.uri)
