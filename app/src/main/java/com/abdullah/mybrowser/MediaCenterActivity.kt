@@ -491,8 +491,11 @@ class MediaCenterActivity : Activity() {
     private lateinit var root: FrameLayout
     private val themeMode get() = prefs.getString("theme", "oled") ?: "oled"
     private val light get() = themeMode == "light"
-    private val accent get() = prefs.getInt("custom_accent_color", 0).takeIf { it != 0 }
-        ?: when (themeMode) { "light" -> Color.rgb(65, 63, 72); "oled" -> Color.rgb(190, 190, 205); else -> Color.rgb(154, 134, 255) }
+    private val accent get() = when (themeMode) {
+        "light" -> Color.rgb(76, 91, 108)
+        "oled" -> Color.rgb(205, 208, 214)
+        else -> prefs.getInt("custom_accent_color", 0).takeIf { it != 0 } ?: Color.rgb(154, 134, 255)
+    }
     private val textColor get() = if (light) Color.rgb(22, 22, 22) else Color.WHITE
     private val mutedColor get() = if (light) Color.rgb(90, 90, 90) else Color.rgb(190, 190, 200)
     private val surfaceColor get() = when (themeMode) { "light" -> Color.WHITE; "oled" -> Color.BLACK; else -> Color.rgb(35,29,52) }
@@ -817,6 +820,7 @@ class MediaCenterActivity : Activity() {
         } }
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val scroll = ScrollView(this).apply {
+            tag = "nex_media_library_scroll"
             isFillViewport = true
             addView(list)
             post { scrollTo(0, libraryScrollY) }
@@ -864,8 +868,8 @@ class MediaCenterActivity : Activity() {
             val isCurrentPlaying = currentIndex == tracks.indexOf(item) &&
                 (if (item.isVideo) videoCurrentlyPlaying else player?.isPlaying == true)
             if (isCurrentPlaying) {
-                row.background = rounded(if (light) Color.rgb(235, 231, 246) else
-                    if (themeMode == "oled") Color.rgb(29, 25, 38) else Color.rgb(54, 44, 75), 10)
+                row.background = rounded(if (light) Color.rgb(232, 237, 243) else
+                    if (themeMode == "oled") Color.rgb(30, 30, 33) else Color.rgb(54, 44, 75), 10)
                 info.addView(label("NOW PLAYING", 10, accent, true), lp(-1, dp(16)))
                 info.getChildAt(0)?.let { (it as? TextView)?.setTextColor(accent) }
             }
@@ -874,7 +878,14 @@ class MediaCenterActivity : Activity() {
                 row.addView(PlayingEqualizerView(this, accent).apply { running = true },
                     lp(dp(26), dp(24)).apply { rightMargin = dp(5) })
             }
-            row.addView(label("⋮", 23, mutedColor).apply { gravity = Gravity.CENTER }, lp(dp(30), dp(48)))
+            val menuAnchor = label("⋮", 23, mutedColor).apply {
+                gravity = Gravity.CENTER
+                contentDescription = if (item.isVideo) "Video options" else "Audio options"
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { showLibraryItemOptions(item, tracks.indexOf(item), this) }
+            }
+            row.addView(menuAnchor, lp(dp(42), dp(48)))
             list.addView(row, lp(-1, dp(72)).apply { bottomMargin = dp(7) })
         }
         list.setPadding(list.paddingLeft, list.paddingTop, list.paddingRight, dp(86))
@@ -2063,18 +2074,98 @@ class MediaCenterActivity : Activity() {
         closeMenu = showAnimatedMediaMenu(anchor, panel, 252, true)
     }
 
+    private fun showLibraryItemOptions(item: LocalTrack, index: Int, anchor: View) {
+        if (index !in tracks.indices) return
+        val panel = createMediaMenuPanel(
+            if (item.isVideo) "Video options" else "Audio options",
+            if (item.isVideo) "Play and manage this video" else "Play and manage this track"
+        )
+        var closeMenu: ((() -> Unit) -> Unit) = { action -> action() }
+        fun option(title: String, subtitle: String, action: () -> Unit) {
+            panel.addView(mediaMenuOption(title, subtitle) { closeMenu(action) },
+                lp(-1, dp(50)).apply { topMargin = dp(6) })
+        }
+        option(if (item.isVideo) "Play video" else "Play music", "Open in Media Player") {
+            libraryScrollY = root.findViewWithTag<ScrollView>("nex_media_library_scroll")?.scrollY ?: libraryScrollY
+            if (item.isVideo) showVideo(item) else showAudio(index)
+        }
+        if (item.isVideo) {
+            option("Play as music", "Listen to the video's audio") {
+                pendingVideoPosition = 0
+                showAudio(index)
+            }
+        }
+        option(if (item.isVideo) "Share video" else "Share track", "Send this media file") { shareLocalTrack(item) }
+        option("Media information", "View file details") { showTrackInfo(item) }
+        option(if (item.isVideo) "Delete video" else "Delete track", "Remove this file from device") { confirmDeleteTrack(item) }
+        val anchorPos = IntArray(2)
+        val rootPos = IntArray(2)
+        anchor.getLocationOnScreen(anchorPos)
+        root.getLocationOnScreen(rootPos)
+        val placeAbove = anchorPos[1] - rootPos[1] > root.height / 2
+        closeMenu = showAnimatedMediaMenu(anchor, panel, 252, placeAbove)
+    }
+
+    private fun shareLocalTrack(item: LocalTrack) {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = if (item.isVideo) "video/*" else "audio/*"
+            putExtra(Intent.EXTRA_STREAM, item.uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(send, "Share media"))
+    }
+
+    private fun showTrackInfo(item: LocalTrack) {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(16), dp(18), dp(12))
+            background = rounded(surfaceColor, 12)
+        }
+        panel.addView(label("Media information", 18, textColor, true), lp(-1, dp(42)))
+        listOf(
+            "Title" to item.title,
+            "Artist" to item.artist,
+            "Duration" to time(item.duration),
+            "Type" to if (item.isVideo) "Video" else "Audio",
+            "Location" to (item.uri.lastPathSegment ?: "Unknown")
+        ).forEach { (name, value) ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(12), dp(8), dp(12), dp(8))
+                background = rounded(if (light) Color.rgb(240, 244, 248) else if (themeMode == "oled") Color.rgb(20, 20, 20) else Color.rgb(47, 39, 65), 8)
+            }
+            row.addView(label(name, 11, mutedColor, true))
+            row.addView(label(value, 14, textColor))
+            panel.addView(row, lp(-1, -2).apply { topMargin = dp(6) })
+        }
+        val dialog = Dialog(this)
+        panel.addView(label("Close", 14, accent, true).apply {
+            gravity = Gravity.CENTER
+            setOnClickListener { dialog.dismiss() }
+        }, lp(-1, dp(42)))
+        dialog.setContentView(panel)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.show()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels - dp(48), dp(360)), ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
+
+    private fun confirmDeleteTrack(item: LocalTrack) {
+        showFlatChoiceDialog("Delete this file?", listOf("Delete permanently" to { deleteCurrentTrack(item) }))
+    }
+
     private var mediaMenuDismiss: ((() -> Unit) -> Unit)? = null
 
     private fun mediaMenuRowColor(): Int = when (themeMode) {
-        "light" -> Color.rgb(239, 238, 245)
-        "oled" -> Color.rgb(25, 25, 29)
+        "light" -> Color.rgb(232, 237, 243)
+        "oled" -> Color.rgb(29, 29, 32)
         else -> Color.rgb(48, 40, 66)
     }
 
     private fun createMediaMenuPanel(title: String, subtitle: String): LinearLayout {
         val base = when (themeMode) {
-            "light" -> intArrayOf(Color.rgb(250, 249, 253), Color.rgb(235, 233, 243))
-            "oled" -> intArrayOf(Color.rgb(25, 25, 29), Color.rgb(8, 8, 10))
+            "light" -> intArrayOf(Color.rgb(250, 252, 255), Color.rgb(232, 237, 243))
+            "oled" -> intArrayOf(Color.rgb(25, 25, 27), Color.rgb(8, 8, 9))
             else -> intArrayOf(Color.rgb(48, 41, 66), Color.rgb(25, 22, 36))
         }
         val bg = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, base).apply {
@@ -2146,16 +2237,18 @@ class MediaCenterActivity : Activity() {
         root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
         panel.pivotX = (anchorPos[0] - rootPos[0] + anchor.width / 2f - x).coerceIn(0f, measuredWidth.toFloat())
         panel.pivotY = (anchorPos[1] - rootPos[1] + anchor.height / 2f - y).coerceIn(0f, measuredHeight.toFloat())
-        panel.alpha = 0.28f
-        panel.scaleX = 0.14f
-        panel.scaleY = 0.14f
+        panel.alpha = 0.22f
+        panel.scaleX = 0.82f
+        panel.scaleY = 0.82f
+        panel.translationX = 0f
+        panel.translationY = dp(7).toFloat()
         lateinit var dismiss: ((() -> Unit) -> Unit)
         dismiss = { after ->
             panel.animate().cancel()
             panel.animate()
-                .scaleX(0.14f).scaleY(0.14f).alpha(0f)
-                .translationX(dp(2).toFloat()).translationY(dp(2).toFloat())
-                .setDuration(260L)
+                .scaleX(0.82f).scaleY(0.82f).alpha(0f)
+                .translationX(0f).translationY(dp(7).toFloat())
+                .setDuration(170L)
                 .setInterpolator(android.view.animation.AccelerateInterpolator(1.45f))
                 .withEndAction {
                     if (mediaMenuDismiss === dismiss) mediaMenuDismiss = null
@@ -2167,8 +2260,8 @@ class MediaCenterActivity : Activity() {
         panel.animate()
             .scaleX(1f).scaleY(1f).alpha(1f)
             .translationX(0f).translationY(0f)
-            .setDuration(360L)
-            .setInterpolator(android.view.animation.DecelerateInterpolator(1.65f))
+            .setDuration(280L)
+            .setInterpolator(android.view.animation.DecelerateInterpolator(1.7f))
             .start()
         return { after -> dismiss(after) }
     }
