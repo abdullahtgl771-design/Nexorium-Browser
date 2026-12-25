@@ -789,8 +789,18 @@ class MediaCenterActivity : Activity() {
             )
             setPadding(dp(4), dp(4), dp(4), dp(4))
         }
-        val videoTab = pillButton("▶   Video")
-        val musicTab = pillButton("♫   Music")
+        val videoTab = pillButton("▶   Video").apply {
+            text = android.text.SpannableString("▶   Video").apply {
+                setSpan(android.text.style.RelativeSizeSpan(1.5f), 0, 1,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
+        val musicTab = pillButton("♫   Music").apply {
+            text = android.text.SpannableString("♫   Music").apply {
+                setSpan(android.text.style.RelativeSizeSpan(1.5f), 0, 1,
+                    android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+        }
         fun styleTab(v: TextView, selected: Boolean) {
             v.background = rounded(if (selected) themeAccent else Color.TRANSPARENT, 24)
             v.setTextColor(if (selected && Color.luminance(themeAccent) > .55f) Color.BLACK else if (selected) Color.WHITE else mutedColor)
@@ -910,6 +920,23 @@ class MediaCenterActivity : Activity() {
             thumbFrame.addView(thumb, FrameLayout.LayoutParams(-1, -1))
             val fallback = TextView(this).apply { text = if (item.isVideo) "▶" else "♫"; textSize = 22f; gravity = Gravity.CENTER; setTextColor(themeAccent) }
             thumbFrame.addView(fallback, FrameLayout.LayoutParams(-1, -1))
+            if (item.isVideo) {
+                val durationOverlay = TextView(this).apply {
+                    text = time(item.duration)
+                    textSize = 10f
+                    typeface = Typeface.DEFAULT_BOLD
+                    setTextColor(Color.WHITE)
+                    gravity = Gravity.CENTER
+                    setPadding(dp(2), 0, dp(2), 0)
+                    setShadowLayer(dp(2).toFloat(), 0f, dp(1).toFloat(), Color.BLACK)
+                }
+                thumbFrame.addView(durationOverlay, FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, dp(16), Gravity.BOTTOM or Gravity.START
+                ).apply {
+                    leftMargin = dp(4)
+                    bottomMargin = dp(3)
+                })
+            }
             thumb.tag = item.uri
             Thread {
                 val art = if (item.isVideo) loadVideoThumbnail(item.uri) else loadArtwork(item.uri)
@@ -926,20 +953,12 @@ class MediaCenterActivity : Activity() {
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
             })
-            val detailRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-            }
-            if (item.isVideo) {
-                detailRow.addView(label("◷", 15, mutedColor), lp(dp(18), dp(20)))
-                detailRow.addView(label(time(item.duration), 12, mutedColor), lp(-2, dp(20)))
-            } else {
-                detailRow.addView(label(item.artist, 12, mutedColor).apply {
+            if (!item.isVideo) {
+                info.addView(label(item.artist, 12, mutedColor).apply {
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
-                }, lp(-1, dp(20)))
+                }, lp(-1, dp(22)))
             }
-            info.addView(detailRow, lp(-1, dp(22)))
             val isCurrentPlaying = currentIndex == tracks.indexOf(item) &&
                 (if (item.isVideo) videoCurrentlyPlaying else player?.isPlaying == true)
             if (isCurrentPlaying) {
