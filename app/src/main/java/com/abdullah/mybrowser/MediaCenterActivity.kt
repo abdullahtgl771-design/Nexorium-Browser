@@ -1119,7 +1119,6 @@ class MediaCenterActivity : Activity() {
             running = false
         }
         musicAmbientView = musicSmoke
-        lowerArea.addView(musicSmoke, FrameLayout.LayoutParams(-1, dp(170), Gravity.BOTTOM))
         val lowerContent = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.BOTTOM
@@ -1173,6 +1172,12 @@ class MediaCenterActivity : Activity() {
             leftMargin = -dp(22)
             rightMargin = -dp(22)
         })
+        val smokeBand = FrameLayout(this).apply {
+            clipChildren = true
+            clipToPadding = true
+        }
+        smokeBand.addView(musicSmoke, FrameLayout.LayoutParams(-1, -1))
+        page.addView(smokeBand, lp(-1, dp(90)))
 
         val controls = LinearLayout(this).apply {
             gravity = Gravity.CENTER
