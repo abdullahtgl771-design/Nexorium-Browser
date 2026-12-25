@@ -780,7 +780,7 @@ class MediaCenterActivity : Activity() {
         val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         val back = label("‹", 34, textColor).apply { gravity = Gravity.CENTER; setOnClickListener { finish() } }
         header.addView(back, lp(dp(44), dp(48)))
-        header.addView(label("Media Center", 21, textColor, true), lp(0, -2, 1f))
+        header.addView(label("Nexorium Player", 21, textColor, true), lp(0, -2, 1f))
         header.addView(label("↻", 25, mutedColor).apply {
             gravity = Gravity.CENTER
             setOnClickListener { loadLibrary(); showLibrary() }
@@ -2207,7 +2207,7 @@ class MediaCenterActivity : Activity() {
             panel.addView(mediaMenuOption(title, subtitle) { closeMenu(action) },
                 lp(-1, dp(50)).apply { topMargin = dp(6) })
         }
-        option(if (item.isVideo) "Play video" else "Play music", "Open in Media Player") {
+        option(if (item.isVideo) "Play video" else "Play music", "Open in Nexorium Player") {
             libraryScrollY = root.findViewWithTag<ScrollView>("nex_media_library_scroll")?.scrollY ?: libraryScrollY
             if (item.isVideo) showVideo(item) else showAudio(index)
         }
