@@ -1540,6 +1540,20 @@ class MediaCenterActivity : Activity() {
         }
     }
 
+    private fun seekVideoPrecisely(video: VideoView, targetMs: Int) {
+        val target = targetMs.coerceIn(0, video.duration.coerceAtLeast(0))
+        val mediaPlayer = activeVideoPlayer
+        if (Build.VERSION.SDK_INT >= 26 && mediaPlayer != null) {
+            try {
+                mediaPlayer.seekTo(target.toLong(), MediaPlayer.SEEK_CLOSEST)
+            } catch (_: Exception) {
+                video.seekTo(target)
+            }
+        } else {
+            video.seekTo(target)
+        }
+    }
+
     private fun showVideo(item: LocalTrack) {
         releaseMiniVideoPlayer()
         showingPlayer = true
@@ -1623,7 +1637,7 @@ class MediaCenterActivity : Activity() {
             center.addView(holder, lp(dp(width), dp(66)))
             holder.setOnClickListener { action() }
         }
-        centerControl(R.drawable.ic_video_rewind, { video.seekTo((video.currentPosition - 10_000).coerceAtLeast(0)) }, 62, false)
+        centerControl(R.drawable.ic_video_rewind, { seekVideoPrecisely(video, (video.currentPosition - 10_000).coerceAtLeast(0)) }, 62, false)
         val playHolder = FrameLayout(this)
         val playShadow = ImageView(this).apply {
             tag = "nex_video_play_shadow"
@@ -1659,7 +1673,7 @@ class MediaCenterActivity : Activity() {
             }
             publishLocalMediaSession(video.isPlaying)
         }
-        centerControl(R.drawable.ic_video_forward, { video.seekTo((video.currentPosition + 10_000).coerceAtMost(video.duration)) }, 62, true)
+        centerControl(R.drawable.ic_video_forward, { seekVideoPrecisely(video, (video.currentPosition + 10_000).coerceAtMost(video.duration)) }, 62, true)
         page.addView(center, FrameLayout.LayoutParams(-2, dp(74), Gravity.CENTER))
 
         val bottom = LinearLayout(this).apply {
@@ -1754,7 +1768,7 @@ class MediaCenterActivity : Activity() {
             background = rounded(0xFF181818.toInt(), 7)
             clipToOutline = true
         }
-        previewFrame.addView(previewImage, FrameLayout.LayoutParams(-1, dp(72)))
+        previewFrame.addView(previewImage, FrameLayout.LayoutParams(-1, dp(62)))
         val previewTime = TextView(this).apply {
             textSize = 11f
             typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
@@ -1850,7 +1864,7 @@ class MediaCenterActivity : Activity() {
         strip.post { strip.scrollTo(videoThumbScrollX, 0) }
         bottom.addView(strip, lp(-1, dp(64)))
         page.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-        page.addView(previewFrame, FrameLayout.LayoutParams(dp(138), dp(98), Gravity.TOP or Gravity.START))
+        page.addView(previewFrame, FrameLayout.LayoutParams(dp(122), dp(88), Gravity.TOP or Gravity.START))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
 
         val gestureHud = LinearLayout(this).apply {
@@ -2040,19 +2054,28 @@ class MediaCenterActivity : Activity() {
                     val durationMs = mp.duration.toLong().coerceAtLeast(1L)
                     // Aim for a frame every 250 ms, with a hard cache cap to
                     // prevent long videos from consuming unbounded memory.
-                    val sampleCount = kotlin.math.ceil(durationMs / 250.0)
+                    val sampleCount = kotlin.math.ceil(durationMs / 200.0)
                         .toInt().coerceIn(24, 720)
-                    val previewWidth = dp(132)
-                    val previewHeight = dp(74)
+                    val previewWidth = dp(108)
+                    val previewHeight = dp(61)
                     val destination = RectF(0f, 0f, previewWidth.toFloat(), previewHeight.toFloat())
                     val scalePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
                     for (frameIndex in 0 until sampleCount) {
                         val timeMs = if (sampleCount <= 1) 0L
                             else durationMs * frameIndex / (sampleCount - 1)
-                        val frame = retriever.getFrameAtTime(
-                            timeMs * 1000L,
-                            MediaMetadataRetriever.OPTION_CLOSEST
-                        )
+                        val frame = if (Build.VERSION.SDK_INT >= 27) {
+                            retriever.getScaledFrameAtTime(
+                                timeMs * 1000L,
+                                MediaMetadataRetriever.OPTION_CLOSEST,
+                                previewWidth,
+                                previewHeight
+                            )
+                        } else {
+                            retriever.getFrameAtTime(
+                                timeMs * 1000L,
+                                MediaMetadataRetriever.OPTION_CLOSEST
+                            )
+                        }
                         if (frame != null) {
                             val scaled = Bitmap.createBitmap(
                                 previewWidth, previewHeight, Bitmap.Config.RGB_565
@@ -2102,7 +2125,7 @@ class MediaCenterActivity : Activity() {
             publishLocalMediaSession(video.isPlaying)
         }
         seek.onSeek = { target ->
-            video.seekTo(target)
+            seekVideoPrecisely(video, target)
             publishLocalMediaSession(video.isPlaying)
         }
         video.setOnCompletionListener {
