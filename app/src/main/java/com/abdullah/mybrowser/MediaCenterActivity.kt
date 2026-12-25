@@ -491,16 +491,20 @@ class MediaCenterActivity : Activity() {
     private lateinit var root: FrameLayout
     private val themeMode get() = prefs.getString("theme", "oled") ?: "oled"
     private val light get() = themeMode == "light"
-    private val accent get() = when (themeMode) {
+    // Keep the bottom mini-player's artwork-driven ambient themeAccent unchanged.
+    private val accent get() = prefs.getInt("custom_accent_color", 0).takeIf { it != 0 }
+        ?: when (themeMode) { "light" -> Color.rgb(65, 63, 72); "oled" -> Color.rgb(190, 190, 205); else -> Color.rgb(154, 134, 255) }
+    private val themeAccent get() = when (themeMode) {
         "light" -> Color.rgb(76, 91, 108)
         "oled" -> Color.rgb(205, 208, 214)
         else -> prefs.getInt("custom_accent_color", 0).takeIf { it != 0 } ?: Color.rgb(154, 134, 255)
+    }
     }
     private val textColor get() = if (light) Color.rgb(22, 22, 22) else Color.WHITE
     private val mutedColor get() = if (light) Color.rgb(90, 90, 90) else Color.rgb(190, 190, 200)
     private val surfaceColor get() = when (themeMode) { "light" -> Color.WHITE; "oled" -> Color.BLACK; else -> Color.rgb(35,29,52) }
     private val pageColor get() = when (themeMode) { "light" -> Color.WHITE; "oled" -> Color.BLACK; else -> Color.rgb(27,22,41) }
-    private val progressColor get() = when (themeMode) { "light" -> Color.BLACK; "oled" -> Color.WHITE; else -> accent }
+    private val progressColor get() = when (themeMode) { "light" -> Color.BLACK; "oled" -> Color.WHITE; else -> themeAccent }
     private val progressTask = object : Runnable {
         override fun run() {
             val p = player
@@ -783,8 +787,8 @@ class MediaCenterActivity : Activity() {
         val videoTab = pillButton("Video")
         val musicTab = pillButton("Music")
         fun styleTab(v: TextView, selected: Boolean) {
-            v.background = rounded(if (selected) accent else Color.TRANSPARENT, 24)
-            v.setTextColor(if (selected && Color.luminance(accent) > .55f) Color.BLACK else if (selected) Color.WHITE else mutedColor)
+            v.background = rounded(if (selected) themeAccent else Color.TRANSPARENT, 24)
+            v.setTextColor(if (selected && Color.luminance(themeAccent) > .55f) Color.BLACK else if (selected) Color.WHITE else mutedColor)
         }
         styleTab(videoTab, activeMode == "videos")
         styleTab(musicTab, activeMode == "music")
@@ -849,7 +853,7 @@ class MediaCenterActivity : Activity() {
             }
             val thumb = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
             thumbFrame.addView(thumb, FrameLayout.LayoutParams(-1, -1))
-            val fallback = TextView(this).apply { text = if (item.isVideo) "▶" else "♫"; textSize = 22f; gravity = Gravity.CENTER; setTextColor(accent) }
+            val fallback = TextView(this).apply { text = if (item.isVideo) "▶" else "♫"; textSize = 22f; gravity = Gravity.CENTER; setTextColor(themeAccent) }
             thumbFrame.addView(fallback, FrameLayout.LayoutParams(-1, -1))
             thumb.tag = item.uri
             Thread {
@@ -870,12 +874,12 @@ class MediaCenterActivity : Activity() {
             if (isCurrentPlaying) {
                 row.background = rounded(if (light) Color.rgb(232, 237, 243) else
                     if (themeMode == "oled") Color.rgb(30, 30, 33) else Color.rgb(54, 44, 75), 10)
-                info.addView(label("NOW PLAYING", 10, accent, true), lp(-1, dp(16)))
-                info.getChildAt(0)?.let { (it as? TextView)?.setTextColor(accent) }
+                info.addView(label("NOW PLAYING", 10, themeAccent, true), lp(-1, dp(16)))
+                info.getChildAt(0)?.let { (it as? TextView)?.setTextColor(themeAccent) }
             }
             row.addView(info, lp(0, -2, 1f).apply { leftMargin = dp(12) })
             if (isCurrentPlaying) {
-                row.addView(PlayingEqualizerView(this, accent).apply { running = true },
+                row.addView(PlayingEqualizerView(this, themeAccent).apply { running = true },
                     lp(dp(26), dp(24)).apply { rightMargin = dp(5) })
             }
             val menuAnchor = label("⋮", 23, mutedColor).apply {
@@ -926,7 +930,7 @@ class MediaCenterActivity : Activity() {
         }
         root.addView(backdrop, FrameLayout.LayoutParams(-1, -1))
         val shade = View(this).apply {
-            val tint = Color.argb(if (light) 42 else 58, Color.red(accent), Color.green(accent), Color.blue(accent))
+            val tint = Color.argb(if (light) 42 else 58, Color.red(themeAccent), Color.green(themeAccent), Color.blue(themeAccent))
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 if (light) intArrayOf(tint, 0x66000000, 0xDD111820.toInt())
                 else intArrayOf(tint, 0x88000000.toInt(), 0xEE080A10.toInt()))
@@ -941,12 +945,12 @@ class MediaCenterActivity : Activity() {
             gravity = Gravity.CENTER
             setOnClickListener { showLibrary() }
         }, lp(dp(44), dp(48)))
-        top.addView(label("NOW PLAYING", 12, accent, true).apply { gravity = Gravity.CENTER }, lp(0, dp(48), 1f))
+        top.addView(label("NOW PLAYING", 12, themeAccent, true).apply { gravity = Gravity.CENTER }, lp(0, dp(48), 1f))
         page.addView(top, lp(-1, dp(50)))
 
         val coverFrame = FrameLayout(this).apply {
             background = rounded(0x22FFFFFF, 24).apply {
-                setStroke(dp(1), Color.argb(150, Color.red(accent), Color.green(accent), Color.blue(accent)))
+                setStroke(dp(1), Color.argb(150, Color.red(themeAccent), Color.green(themeAccent), Color.blue(themeAccent)))
             }
             clipToOutline = true
             elevation = dp(8).toFloat()
@@ -964,7 +968,7 @@ class MediaCenterActivity : Activity() {
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(accent, if (light) 0xFF778899.toInt() else if (themeMode == "purple") 0xFF28213D.toInt() else 0xFF17171D.toInt()))
+                intArrayOf(themeAccent, if (light) 0xFF778899.toInt() else if (themeMode == "purple") 0xFF28213D.toInt() else 0xFF17171D.toInt()))
         }
         coverFrame.addView(fallback, FrameLayout.LayoutParams(-1, -1))
         val coverWrap = FrameLayout(this).apply { addView(coverFrame, FrameLayout.LayoutParams(-1, -1)) }
@@ -985,19 +989,19 @@ class MediaCenterActivity : Activity() {
         }, lp(-1, -2))
         titleRow.addView(names, lp(0, -2, 1f))
         val heart = label(if (prefs.getBoolean("media_fav_${item.uri}", false)) "♥" else "♡", 29,
-            if (prefs.getBoolean("media_fav_${item.uri}", false)) accent else Color.WHITE, true).apply {
+            if (prefs.getBoolean("media_fav_${item.uri}", false)) themeAccent else Color.WHITE, true).apply {
             gravity = Gravity.CENTER
             background = null
             elevation = 0f
-            setShadowLayer(dp(5).toFloat(), 0f, 0f, if (prefs.getBoolean("media_fav_${item.uri}", false)) accent else 0x66FFFFFF)
+            setShadowLayer(dp(5).toFloat(), 0f, 0f, if (prefs.getBoolean("media_fav_${item.uri}", false)) themeAccent else 0x66FFFFFF)
             contentDescription = "Favorite"
             setOnClickListener {
                 favorite = !prefs.getBoolean("media_fav_${item.uri}", false)
                 prefs.edit().putBoolean("media_fav_${item.uri}", favorite).apply()
                 text = if (favorite) "♥" else "♡"
-                setTextColor(if (favorite) accent else Color.WHITE)
+                setTextColor(if (favorite) themeAccent else Color.WHITE)
                 background = null
-                setShadowLayer(dp(5).toFloat(), 0f, 0f, if (favorite) accent else 0x66FFFFFF)
+                setShadowLayer(dp(5).toFloat(), 0f, 0f, if (favorite) themeAccent else 0x66FFFFFF)
                 animate().cancel()
                 scaleX = 0.82f
                 scaleY = 0.82f
@@ -1093,7 +1097,7 @@ class MediaCenterActivity : Activity() {
             fallback.visibility = View.VISIBLE
             backdrop.setImageDrawable(null)
             backdrop.setBackground(GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(accent, if (light) 0xFF7D8998.toInt() else 0xFF171722.toInt(), Color.rgb(12, 28, 38))))
+                intArrayOf(themeAccent, if (light) 0xFF7D8998.toInt() else 0xFF171722.toInt(), Color.rgb(12, 28, 38))))
         }
         startAudio(item, seek, pendingAudioPosition)
         pendingAudioPosition = 0
@@ -1191,7 +1195,7 @@ class MediaCenterActivity : Activity() {
             scaleType = ImageView.ScaleType.CENTER_CROP
         }
         artFrame.addView(art, FrameLayout.LayoutParams(-1, -1))
-        val fallback = label(if (item.isVideo) "▶" else "♫", 22, accent, true).apply {
+        val fallback = label(if (item.isVideo) "▶" else "♫", 22, themeAccent, true).apply {
             gravity = Gravity.CENTER
             tag = "nex_mini_fallback"
         }
@@ -1343,7 +1347,7 @@ class MediaCenterActivity : Activity() {
         val best = hueWeights.indices.maxByOrNull { hueWeights[it] }
         val result = if (best != null && counts[best] > 0) {
             Color.rgb(redSums[best] / counts[best], greenSums[best] / counts[best], blueSums[best] / counts[best])
-        } else accent
+        } else themeAccent
         if (sample !== bitmap && !sample.isRecycled) sample.recycle()
         return result
     }
@@ -1888,7 +1892,7 @@ class MediaCenterActivity : Activity() {
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 setTextColor(if (selected) Color.WHITE else textColor)
                 gravity = Gravity.CENTER
-                background = rounded(if (selected) accent else mediaMenuRowColor(), 10)
+                background = rounded(if (selected) themeAccent else mediaMenuRowColor(), 10)
                 setOnClickListener {
                     closeMenu {
                         videoPlaybackSpeed = speed
@@ -1961,7 +1965,7 @@ class MediaCenterActivity : Activity() {
             text = "Set"
             textSize = 14f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setTextColor(accent)
+            setTextColor(themeAccent)
             gravity = Gravity.CENTER
             setOnClickListener {
                 val minutes = customMinutes.text.toString().toIntOrNull()
@@ -1980,7 +1984,7 @@ class MediaCenterActivity : Activity() {
         val cancelTimer = TextView(this).apply {
             text = "Cancel timer"
             textSize = 13f
-            setTextColor(accent)
+            setTextColor(themeAccent)
             gravity = Gravity.CENTER
             setPadding(dp(12), 0, dp(12), 0)
             setOnClickListener {
@@ -2139,7 +2143,7 @@ class MediaCenterActivity : Activity() {
             panel.addView(row, lp(-1, -2).apply { topMargin = dp(6) })
         }
         val dialog = Dialog(this)
-        panel.addView(label("Close", 14, accent, true).apply {
+        panel.addView(label("Close", 14, themeAccent, true).apply {
             gravity = Gravity.CENTER
             setOnClickListener { dialog.dismiss() }
         }, lp(-1, dp(42)))
@@ -2183,7 +2187,7 @@ class MediaCenterActivity : Activity() {
                 addView(label(subtitle, 11, mutedColor), lp(-1, dp(20)))
             }, lp(-1, dp(46)))
             addView(View(this@MediaCenterActivity).apply {
-                background = rounded(accent, 2)
+                background = rounded(themeAccent, 2)
             }, lp(dp(34), dp(3)).apply { topMargin = dp(4); bottomMargin = dp(3) })
         }
     }
@@ -2197,7 +2201,7 @@ class MediaCenterActivity : Activity() {
             isClickable = true
             isFocusable = true
         }
-        row.addView(View(this).apply { background = rounded(accent, 3) }, lp(dp(3), dp(28)))
+        row.addView(View(this).apply { background = rounded(themeAccent, 3) }, lp(dp(3), dp(28)))
         val labels = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), 0, 0, 0)
@@ -2205,7 +2209,7 @@ class MediaCenterActivity : Activity() {
             addView(label(subtitle, 10, mutedColor), lp(-1, dp(16)))
         }
         row.addView(labels, lp(0, -2, 1f))
-        row.addView(label("›", 22, accent, true).apply { gravity = Gravity.CENTER }, lp(dp(20), dp(36)))
+        row.addView(label("›", 22, themeAccent, true).apply { gravity = Gravity.CENTER }, lp(dp(20), dp(36)))
         row.setOnClickListener { action() }
         return row
     }
@@ -2279,7 +2283,7 @@ class MediaCenterActivity : Activity() {
                 setOnClickListener { dialog.dismiss(); action() }
             }, lp(-1, dp(46)).apply { topMargin = dp(5) })
         }
-        panel.addView(TextView(this).apply { text = "Cancel"; textSize = 14f; gravity = Gravity.CENTER; setTextColor(accent); setOnClickListener { dialog.dismiss() } }, lp(-1, dp(42)))
+        panel.addView(TextView(this).apply { text = "Cancel"; textSize = 14f; gravity = Gravity.CENTER; setTextColor(themeAccent); setOnClickListener { dialog.dismiss() } }, lp(-1, dp(42)))
         dialog.setContentView(panel); dialog.window?.setBackgroundDrawableResource(android.R.color.transparent); dialog.show()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels - dp(48), dp(360)), ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -2340,7 +2344,7 @@ class MediaCenterActivity : Activity() {
             panel.addView(row, lp(-1, -2).apply { topMargin = dp(6) })
         }
         val dialog = Dialog(this)
-        panel.addView(label("Close", 14, accent, true).apply { gravity = Gravity.CENTER; setOnClickListener { dialog.dismiss() } }, lp(-1, dp(42)))
+        panel.addView(label("Close", 14, themeAccent, true).apply { gravity = Gravity.CENTER; setOnClickListener { dialog.dismiss() } }, lp(-1, dp(42)))
         dialog.setContentView(panel); dialog.window?.setBackgroundDrawableResource(android.R.color.transparent); dialog.show()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels - dp(48), dp(360)), ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -2406,7 +2410,7 @@ class MediaCenterActivity : Activity() {
             rows.addView(label(track.title, 14, textColor).apply { setPadding(dp(12), 0, dp(8), 0); background = rounded(if (light) Color.rgb(240,240,244) else if (themeMode == "oled") Color.rgb(22,22,22) else Color.rgb(48,40,66), 8); setOnClickListener { dialog.dismiss(); if (track.isVideo) showVideo(track) else showAudio(tracks.indexOf(track)) } }, lp(-1, dp(44)).apply { topMargin = dp(5) })
         }
         scroll.addView(rows); panel.addView(scroll, lp(-1, dp(280)))
-        panel.addView(label("Close", 14, accent, true).apply { gravity = Gravity.CENTER; setOnClickListener { dialog.dismiss() } }, lp(-1, dp(42)))
+        panel.addView(label("Close", 14, themeAccent, true).apply { gravity = Gravity.CENTER; setOnClickListener { dialog.dismiss() } }, lp(-1, dp(42)))
         dialog.setContentView(panel); dialog.window?.setBackgroundDrawableResource(android.R.color.transparent); dialog.show()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.window?.setLayout(minOf(resources.displayMetrics.widthPixels - dp(48), dp(360)), ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -2469,12 +2473,12 @@ class MediaCenterActivity : Activity() {
     }
 
     private fun control(text: String, size: Int, prominent: Boolean = false, click: (View) -> Unit): TextView =
-        label(text, size, if (prominent) accent else textColor, true).apply {
+        label(text, size, if (prominent) themeAccent else textColor, true).apply {
             gravity = Gravity.CENTER
             background = null
             elevation = 0f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            if (prominent) setShadowLayer(dp(7).toFloat(), 0f, 0f, accent)
+            if (prominent) setShadowLayer(dp(7).toFloat(), 0f, 0f, themeAccent)
             setOnClickListener {
                 animate().cancel()
                 scaleX = 0.82f
