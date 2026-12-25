@@ -1740,14 +1740,20 @@ class MediaCenterActivity : Activity() {
             contentDescription = "Video progress"
             setPadding(dp(1), 0, dp(1), 0)
         }
-        val previewFrames = java.util.Collections.synchronizedMap(mutableMapOf<Int, Bitmap>())
+        // Timestamp-indexed, predecoded thumbnails keep scrubbing responsive.
+        // RGB_565 keeps the bounded high-density cache relatively small.
+        val previewFrames = java.util.Collections.synchronizedMap(java.util.TreeMap<Long, Bitmap>())
         val previewFrame = FrameLayout(this).apply {
             background = rounded(0xF0181818.toInt(), 10)
             setPadding(dp(3), dp(3), dp(3), dp(3))
             elevation = dp(12).toFloat()
             visibility = View.GONE
         }
-        val previewImage = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        val previewImage = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = rounded(0xFF181818.toInt(), 7)
+            clipToOutline = true
+        }
         previewFrame.addView(previewImage, FrameLayout.LayoutParams(-1, dp(72)))
         val previewTime = TextView(this).apply {
             textSize = 11f
@@ -1761,9 +1767,16 @@ class MediaCenterActivity : Activity() {
         seek.onScrub = { target ->
             val duration = seek.durationMs.coerceAtLeast(1)
             val fraction = (target.toFloat() / duration).coerceIn(0f, 1f)
-            val frameIndex = (fraction * 23f).toInt().coerceIn(0, 23)
+            val targetMs = target.toLong().coerceIn(0L, duration.toLong())
             val nearestFrame = synchronized(previewFrames) {
-                previewFrames[frameIndex] ?: previewFrames.entries.minByOrNull { kotlin.math.abs(it.key - frameIndex) }?.value
+                val before = previewFrames.floorEntry(targetMs)
+                val after = previewFrames.ceilingEntry(targetMs)
+                when {
+                    before == null -> after?.value
+                    after == null -> before.value
+                    targetMs - before.key <= after.key - targetMs -> before.value
+                    else -> after.value
+                }
             }
             if (nearestFrame != null) {
                 if (displayedPreviewBitmap !== nearestFrame) {
@@ -2024,13 +2037,31 @@ class MediaCenterActivity : Activity() {
                 val retriever = MediaMetadataRetriever()
                 try {
                     retriever.setDataSource(this@MediaCenterActivity, item.uri)
-                    for (frameIndex in 0..23) {
-                        val timeUs = (mp.duration.toLong() * frameIndex / 23L).coerceAtLeast(0L) * 1000L
-                        val frame = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    val durationMs = mp.duration.toLong().coerceAtLeast(1L)
+                    // Aim for a frame every 250 ms, with a hard cache cap to
+                    // prevent long videos from consuming unbounded memory.
+                    val sampleCount = kotlin.math.ceil(durationMs / 250.0)
+                        .toInt().coerceIn(24, 720)
+                    val previewWidth = dp(132)
+                    val previewHeight = dp(74)
+                    val destination = RectF(0f, 0f, previewWidth.toFloat(), previewHeight.toFloat())
+                    val scalePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                    for (frameIndex in 0 until sampleCount) {
+                        val timeMs = if (sampleCount <= 1) 0L
+                            else durationMs * frameIndex / (sampleCount - 1)
+                        val frame = retriever.getFrameAtTime(
+                            timeMs * 1000L,
+                            MediaMetadataRetriever.OPTION_CLOSEST
+                        )
                         if (frame != null) {
-                            val scaled = Bitmap.createScaledBitmap(frame, dp(132), dp(74), true)
-                            if (scaled !== frame && !frame.isRecycled) frame.recycle()
-                            previewFrames[frameIndex] = scaled
+                            val scaled = Bitmap.createBitmap(
+                                previewWidth, previewHeight, Bitmap.Config.RGB_565
+                            )
+                            Canvas(scaled).drawBitmap(frame, null, destination, scalePaint)
+                            if (!frame.isRecycled) frame.recycle()
+                            synchronized(previewFrames) {
+                                previewFrames[timeMs] = scaled
+                            }
                         }
                     }
                 } catch (error: Exception) {
