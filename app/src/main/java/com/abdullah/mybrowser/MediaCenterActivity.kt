@@ -212,7 +212,11 @@ private class PlayingEqualizerView(context: android.content.Context, private val
 }
 
 
-private class MiniPlayerAmbientView(context: android.content.Context, initialColor: Int) : View(context) {
+private class MiniPlayerAmbientView(
+    context: android.content.Context,
+    initialColor: Int,
+    private val collapseWhenPaused: Boolean = false
+) : View(context) {
     private var ambientColor: Int = initialColor
     private val smokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -318,9 +322,13 @@ private class MiniPlayerAmbientView(context: android.content.Context, initialCol
         // rectangular strip/line. Dense soft cores keep the whole bottom
         // filled while the irregular upper edges still read as smoke.
         val breathe = (0.5 + 0.5 * kotlin.math.sin(phase * 0.48)).toFloat()
-        val smokeStrength = 1f - pauseFill
+        val smokeStrength = if (collapseWhenPaused) 1f - pauseFill else 1f - pauseFill
         val radius = w * 0.205f
         val driftA = kotlin.math.sin(phase * 0.72).toFloat()
+        // The full-player variant retreats downward and fades out on pause.
+        // Default mini-player rendering keeps its existing bloom animation.
+        canvas.save()
+        if (collapseWhenPaused) canvas.translate(0f, h * 0.72f * pauseFill)
         val driftB = kotlin.math.sin(phase * 0.53 + 1.7).toFloat()
         val driftC = kotlin.math.sin(phase * 0.91 + 3.1).toFloat()
         val driftD = kotlin.math.sin(phase * 0.61 + 4.4).toFloat()
@@ -340,13 +348,14 @@ private class MiniPlayerAmbientView(context: android.content.Context, initialCol
 
         // On pause, broad overlapping clouds bloom upward to fill the bar
         // with smoke texture (not a flat color wash), then hold still.
-        if (pauseFill > 0f) {
+        if (pauseFill > 0f && !collapseWhenPaused) {
             val bloom = pauseFill
             drawSmokeLobe(canvas, w * 0.08f, h * 0.54f, w * 0.34f, mainColor, 0.95f, bloom * 0.78f)
             drawSmokeLobe(canvas, w * 0.34f, h * 0.49f, w * 0.36f, mainColor, 0.92f, bloom * 0.82f)
             drawSmokeLobe(canvas, w * 0.62f, h * 0.52f, w * 0.37f, mainColor, 0.94f, bloom * 0.82f)
             drawSmokeLobe(canvas, w * 0.91f, h * 0.55f, w * 0.34f, secondary, 0.92f, bloom * 0.76f)
         }
+        canvas.restore()
 
         if (isShown && (running || pauseFillAnimator?.isRunning == true)) {
             postInvalidateDelayed(45L)
@@ -462,6 +471,7 @@ class MediaCenterActivity : Activity() {
     private var pendingAudioPosition = 0
     private var miniProgress: android.widget.ProgressBar? = null
     private var miniAmbientView: MiniPlayerAmbientView? = null
+    private var musicAmbientView: MiniPlayerAmbientView? = null
     private var miniPlayButton: TextView? = null
     private var miniProgressTask: Runnable? = null
     private var activeMode = "videos"
@@ -594,6 +604,7 @@ class MediaCenterActivity : Activity() {
             }
         } catch (_: Exception) { return }
         updateMiniPlayButton()
+        musicAmbientView?.running = isPlaying && !item.isVideo
         publishLocalMediaSession(isPlaying)
     }
 
@@ -1101,8 +1112,20 @@ class MediaCenterActivity : Activity() {
             }
         }
         titleRow.addView(heart, lp(dp(48), dp(48)))
-        page.addView(View(this), lp(-1, 0, 1f))
-        page.addView(titleRow, lp(-1, -2))
+        val lowerArea = FrameLayout(this).apply {
+            clipChildren = true
+            clipToPadding = true
+        }
+        val musicSmoke = MiniPlayerAmbientView(this, themeAccent, collapseWhenPaused = true).apply {
+            running = false
+        }
+        musicAmbientView = musicSmoke
+        lowerArea.addView(musicSmoke, FrameLayout.LayoutParams(-1, -1))
+        val lowerContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.BOTTOM
+        }
+        lowerContent.addView(titleRow, lp(-1, -2))
 
         val seek = SeekBar(this).apply {
             tag = "nex_audio_seek"
@@ -1143,7 +1166,10 @@ class MediaCenterActivity : Activity() {
         val timeRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         timeRow.addView(label("00:00", 12, 0xCCFFFFFF.toInt()).apply { tag = "nex_audio_elapsed" }, lp(0, -2, 1f))
         timeRow.addView(label(time(item.duration), 12, 0xCCFFFFFF.toInt()).apply { gravity = Gravity.END }, lp(-2, -2))
-        page.addView(timeRow, lp(-1, dp(22)))
+        lowerContent.addView(seek, lp(-1, dp(32)).apply { topMargin = dp(16) })
+        lowerContent.addView(timeRow, lp(-1, dp(22)))
+        lowerArea.addView(lowerContent, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        page.addView(lowerArea, lp(-1, 0, 1f))
 
         val controls = LinearLayout(this).apply {
             gravity = Gravity.CENTER
@@ -1163,6 +1189,7 @@ class MediaCenterActivity : Activity() {
                 progressAnchorTime = SystemClock.elapsedRealtime()
                 icon.playing = true
             }
+            musicAmbientView?.running = p?.isPlaying == true
             p?.let { publishLocalMediaSession(it.isPlaying) }
         }
         play.tag = "nex_audio_play"
@@ -1181,6 +1208,7 @@ class MediaCenterActivity : Activity() {
         if (art != null) {
             cover.setImageBitmap(art)
             fallback.visibility = View.GONE
+            musicSmoke.setAmbientColor(extractAmbientColor(art))
             backdrop.setImageBitmap(art)
             if (Build.VERSION.SDK_INT >= 31) backdrop.setRenderEffect(RenderEffect.createBlurEffect(38f, 38f, Shader.TileMode.CLAMP))
         } else {
@@ -1464,6 +1492,7 @@ class MediaCenterActivity : Activity() {
                 if (progressAnchorPosition > 0) it.seekTo(progressAnchorPosition)
                 it.start()
                 findViewWithTag<AudioControlIconView>("nex_audio_play")?.playing = true
+                musicAmbientView?.running = true
                 publishLocalMediaSession(true)
             }
             mp.setOnCompletionListener {
@@ -2649,6 +2678,7 @@ class MediaCenterActivity : Activity() {
             localMediaReceiverRegistered = false
         }
         miniAmbientView = null
+        musicAmbientView = null
         releaseMiniVideoPlayer()
         savedScreenBrightness?.let { previous ->
             window.attributes = window.attributes.apply { screenBrightness = previous }
