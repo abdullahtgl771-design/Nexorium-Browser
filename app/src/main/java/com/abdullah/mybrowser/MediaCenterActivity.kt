@@ -1742,7 +1742,7 @@ class MediaCenterActivity : Activity() {
         }
         // Timestamp-indexed, predecoded thumbnails keep scrubbing responsive.
         // RGB_565 keeps the bounded high-density cache relatively small.
-        val previewFrames = java.util.Collections.synchronizedMap(java.util.TreeMap<Long, Bitmap>())
+        val previewFrames = java.util.TreeMap<Long, Bitmap>()
         val previewFrame = FrameLayout(this).apply {
             background = rounded(0xF0181818.toInt(), 10)
             setPadding(dp(3), dp(3), dp(3), dp(3))
