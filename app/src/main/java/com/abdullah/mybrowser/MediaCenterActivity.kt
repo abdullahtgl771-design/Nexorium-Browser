@@ -62,15 +62,15 @@ private class ThemedRoundedProgressDrawable(
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeWidth = dpPx(6f)
-        color = (ambientColor and 0x00FFFFFF) or 0x30000000
-        maskFilter = BlurMaskFilter(radius * 1.35f, BlurMaskFilter.Blur.NORMAL)
+        color = (ambientColor and 0x00FFFFFF) or 0x48000000
+        maskFilter = BlurMaskFilter(radius * 1.45f, BlurMaskFilter.Blur.NORMAL)
     }
     private val innerGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeWidth = dpPx(5f)
-        color = 0x38FFFFFF
-        maskFilter = BlurMaskFilter(radius * 0.72f, BlurMaskFilter.Blur.NORMAL)
+        color = 0x50FFFFFF
+        maskFilter = BlurMaskFilter(radius * 0.82f, BlurMaskFilter.Blur.NORMAL)
     }
     private val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = progressColor
@@ -81,7 +81,7 @@ private class ThemedRoundedProgressDrawable(
 
     fun setAmbientColor(color: Int) {
         val colorRgb = color and 0x00FFFFFF
-        middleGlowPaint.color = colorRgb or 0x30000000
+        middleGlowPaint.color = colorRgb or 0x48000000
         invalidateSelf()
     }
 
@@ -105,7 +105,7 @@ private class ThemedRoundedProgressDrawable(
             if (endX > startX) {
                 // Keep only the colored middle glow. Fade its final section smoothly
                 // so the endpoint finishes softly instead of looking abruptly cut.
-                val glowColor = (middleGlowPaint.color and 0x00FFFFFF) or 0x30000000
+                val glowColor = (middleGlowPaint.color and 0x00FFFFFF) or 0x48000000
                 middleGlowPaint.shader = android.graphics.LinearGradient(
                     startX, centerY, endX, centerY,
                     intArrayOf(glowColor, glowColor, glowColor and 0x00FFFFFF),
