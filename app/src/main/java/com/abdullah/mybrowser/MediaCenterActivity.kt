@@ -1741,7 +1741,7 @@ class MediaCenterActivity : Activity() {
                 setTextColor(Color.WHITE)
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 gravity = Gravity.CENTER
-                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x99000000.toInt()) }
+                background = glassAudioControlBackground()
                 contentDescription = if (forward) "Forward 10 seconds" else "Rewind 10 seconds"
             }
             holder.addView(ten, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER))
@@ -1749,7 +1749,7 @@ class MediaCenterActivity : Activity() {
             holder.setOnClickListener { action() }
         }
         centerControl(R.drawable.ic_video_rewind, { seekVideoPrecisely(video, (video.currentPosition - 10_000).coerceAtLeast(0)) }, 62, false)
-        val playHolder = FrameLayout(this)
+        val playHolder = FrameLayout(this).apply { background = glassAudioControlBackground() }
         val playShadow = ImageView(this).apply {
             tag = "nex_video_play_shadow"
             setImageResource(R.drawable.ic_video_pause)
@@ -1801,10 +1801,7 @@ class MediaCenterActivity : Activity() {
         }
         fun tool(iconResource: Int, description: String, action: () -> Unit) {
             val holder = FrameLayout(this).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(0xAA191919.toInt())
-                }
+                background = glassAudioControlBackground()
             }
             val icon = ImageView(this).apply {
                 setImageResource(iconResource)
@@ -1816,10 +1813,7 @@ class MediaCenterActivity : Activity() {
             holder.setOnClickListener { action() }
         }
         val lockTool = FrameLayout(this).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(0xAA191919.toInt())
-            }
+            background = glassAudioControlBackground()
         }
         val lockIcon = ImageView(this).apply {
             setImageResource(R.drawable.ic_video_lock)
@@ -1982,7 +1976,7 @@ class MediaCenterActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(20), dp(12), dp(20), dp(12))
-            background = rounded(0xD92B2732.toInt(), 22)
+            background = glassHudBackground(22)
             visibility = View.GONE
             elevation = dp(8).toFloat()
         }
@@ -2899,6 +2893,15 @@ class MediaCenterActivity : Activity() {
     ).apply {
         shape = GradientDrawable.OVAL
         setStroke(dp(1), 0x48FFFFFF)
+    }
+
+    // Rounded translucent glass surface for in-player volume, brightness and speed HUDs.
+    private fun glassHudBackground(radius: Int) = GradientDrawable(
+        GradientDrawable.Orientation.TL_BR,
+        intArrayOf(0x50FFFFFF, 0x2AFFFFFF, 0x42FFFFFF)
+    ).apply {
+        cornerRadius = dp(radius).toFloat()
+        setStroke(dp(1), 0x88000000.toInt())
     }
 
     private fun lp(w: Int, h: Int, weight: Float = 0f) = LinearLayout.LayoutParams(w, h, weight)
