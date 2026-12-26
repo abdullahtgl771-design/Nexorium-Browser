@@ -2935,17 +2935,21 @@ class MediaCenterActivity : Activity() {
         parent.addView(wrapper, index, params)
     }
 
-    private fun audioControlBlueBackground() = GradientDrawable().apply {
+    private fun audioControlBlueBackground() = GradientDrawable(
+        GradientDrawable.Orientation.TL_BR,
+        intArrayOf(0x30FFFFFF, 0x18FFFFFF, 0x28FFFFFF)
+    ).apply {
         shape = GradientDrawable.OVAL
-        setColor(0xFF2787D8.toInt())
-        setStroke(dp(1), 0xFF78C5FF.toInt())
+        setStroke(dp(1), 0x66FFFFFF)
     }
 
-    // Solid blue surface for in-player volume, brightness and speed HUDs.
-    private fun hudBlueBackground(radius: Int) = GradientDrawable().apply {
-        setColor(0xE62B83C9.toInt())
+    // Light translucent tint sits above the live BlurView surface.
+    private fun hudBlueBackground(radius: Int) = GradientDrawable(
+        GradientDrawable.Orientation.TL_BR,
+        intArrayOf(0x38FFFFFF, 0x20FFFFFF, 0x30FFFFFF)
+    ).apply {
         cornerRadius = dp(radius).toFloat()
-        setStroke(dp(1), 0xFF78C5FF.toInt())
+        setStroke(dp(1), 0x66FFFFFF)
     }
 
     private fun lp(w: Int, h: Int, weight: Float = 0f) = LinearLayout.LayoutParams(w, h, weight)
