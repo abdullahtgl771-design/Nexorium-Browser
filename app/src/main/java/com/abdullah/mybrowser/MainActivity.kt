@@ -58,6 +58,8 @@ import android.text.TextUtils
 import android.text.TextWatcher
 import android.util.Xml
 import android.view.Gravity
+import eightbitlab.com.blurview.BlurTarget
+import eightbitlab.com.blurview.BlurView
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -435,6 +437,7 @@ class MainActivity : Activity() {
     private var toolbarShown = true
 
     // fullscreen video player state
+    private var fsBlurTarget: BlurTarget? = null
     private var fsView: View? = null
     private var fsCallback: WebChromeClient.CustomViewCallback? = null
     private var oldBrightness = -1f
@@ -1914,6 +1917,42 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun applyFullscreenFrostedControls(target: BlurTarget) {
+        fun wrap(parent: ViewGroup, child: View) {
+            val index = parent.indexOfChild(child)
+            if (index < 0) return
+            val params = child.layoutParams
+            parent.removeViewAt(index)
+            val wrapper = FrameLayout(this)
+            val blur = BlurView(this).apply {
+                setupWith(target).setFrameClearDrawable(window.decorView.background)
+                    .setBlurRadius(18f).setOverlayColor(0x2AFFFFFF)
+                isClickable = false
+            }
+            wrapper.addView(blur, FrameLayout.LayoutParams(mp, mp))
+            wrapper.addView(child, FrameLayout.LayoutParams(mp, mp))
+            parent.addView(wrapper, index, params)
+        }
+        var i = 0
+        while (i < fsTop.childCount) {
+            val child = fsTop.getChildAt(i)
+            if (child !== fsTitle) wrap(fsTop, child)
+            i++
+        }
+        val center = fs.findViewWithTag<ViewGroup>("nex_fs_center")
+        if (center != null) {
+            i = 0
+            while (i < center.childCount) { wrap(center, center.getChildAt(i)); i++ }
+        }
+        val bottom = fs.findViewWithTag<ViewGroup>("nex_fs_bottom")
+        val tools = bottom?.getChildAt(2) as? ViewGroup
+        if (tools != null) {
+            i = 0
+            while (i < tools.childCount) { wrap(tools, tools.getChildAt(i)); i++ }
+        }
+        if (hudBox.parent === fs) wrap(fs, hudBox)
+    }
+
     private fun enterFullscreen(view: View, cb: WebChromeClient.CustomViewCallback) {
         if (fsView != null) {
             cb.onCustomViewHidden()
@@ -1932,7 +1971,11 @@ class MainActivity : Activity() {
         fsSpeed.text = "1.0x"
         fsFit.text = fits[0]
         fsTitle.text = tabs.getOrNull(cur)?.title ?: ""
-        fs.addView(view, 0, FrameLayout.LayoutParams(mp, mp))
+        val target = BlurTarget(this)
+        target.addView(view, FrameLayout.LayoutParams(mp, mp))
+        fsBlurTarget = target
+        fs.addView(target, 0, FrameLayout.LayoutParams(mp, mp))
+        applyFullscreenFrostedControls(target)
         // Do not replace or cover the website's native player UI.
         fsTop.visibility = View.GONE
         fs.findViewWithTag<View>("nex_fs_center")?.visibility = View.GONE
@@ -1993,7 +2036,8 @@ class MainActivity : Activity() {
         fsProgressRunnable?.let { handler.removeCallbacks(it) }
         fsProgressRunnable = null
         hudBox.visibility = View.GONE
-        fs.removeView(v)
+        fsBlurTarget?.let { fs.removeView(it) }
+        fsBlurTarget = null
         fs.visibility = View.GONE
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
