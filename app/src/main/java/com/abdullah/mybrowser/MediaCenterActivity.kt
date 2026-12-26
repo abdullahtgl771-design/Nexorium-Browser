@@ -1261,12 +1261,20 @@ class MediaCenterActivity : Activity() {
                 leftMargin = dp(5)
                 rightMargin = dp(5)
             }
-        controls.addView(repeat, glassControlParams(52, 52))
+        // Keep the three primary transport controls grouped in the center.
         controls.addView(prev, glassControlParams(52, 52))
         controls.addView(play, glassControlParams(62, 62))
         controls.addView(next, glassControlParams(52, 52))
-        controls.addView(more, glassControlParams(52, 52))
-        controlArea.addView(controls, FrameLayout.LayoutParams(-1, dp(88), Gravity.TOP))
+        controlArea.addView(controls, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, dp(88), Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        ))
+        // Place secondary actions at the far left and right edges.
+        controlArea.addView(repeat, FrameLayout.LayoutParams(
+            dp(52), dp(52), Gravity.TOP or Gravity.START
+        ).apply { leftMargin = dp(8); topMargin = dp(8) })
+        controlArea.addView(more, FrameLayout.LayoutParams(
+            dp(52), dp(52), Gravity.TOP or Gravity.END
+        ).apply { rightMargin = dp(8); topMargin = dp(8) })
         page.addView(controlArea, lp(-1, dp(106)).apply {
             bottomMargin = -dp(18)
         })
