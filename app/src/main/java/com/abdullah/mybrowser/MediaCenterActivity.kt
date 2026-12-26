@@ -61,13 +61,13 @@ private class ThemedRoundedProgressDrawable(
     }
     private val middleGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = 0x55DCD6FF
-        maskFilter = BlurMaskFilter(radius * 1.45f, BlurMaskFilter.Blur.NORMAL)
+        color = 0x66DCD6FF
+        maskFilter = BlurMaskFilter(radius * 1.55f, BlurMaskFilter.Blur.NORMAL)
     }
     private val innerGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = 0x66FFFFFF
-        maskFilter = BlurMaskFilter(radius * 0.8f, BlurMaskFilter.Blur.NORMAL)
+        color = 0x77FFFFFF
+        maskFilter = BlurMaskFilter(radius * 0.85f, BlurMaskFilter.Blur.NORMAL)
     }
     private val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = progressColor
@@ -82,25 +82,40 @@ private class ThemedRoundedProgressDrawable(
     override fun draw(canvas: Canvas) {
         val b = bounds
         if (b.isEmpty) return
-        val height = b.height().toFloat()
         val left = b.left.toFloat()
-        val top = b.top.toFloat()
         val right = b.right.toFloat()
-        val bottom = b.bottom.toFloat()
-        val trackRadius = minOf(radius, height / 2f)
-        canvas.drawRoundRect(RectF(left, top, right, bottom), trackRadius, trackRadius, trackPaint)
+        val centerY = b.exactCenterY()
+        val width = b.width().toFloat()
+        val coreHalfHeight = dpPx(2f)
+        val glowHalfHeight = dpPx(3f)
+        val trackHalfHeight = dpPx(2f)
+        val trackRect = RectF(left, centerY - trackHalfHeight, right, centerY + trackHalfHeight)
+        canvas.drawRoundRect(trackRect, trackHalfHeight, trackHalfHeight, trackPaint)
 
         val fraction = level.coerceIn(0, 10000) / 10000f
-        val playedRight = left + b.width() * fraction
+        val playedRight = left + width * fraction
         if (playedRight > left) {
-            val playedRadius = minOf(radius, (playedRight - left) / 2f, height / 2f)
-            val played = RectF(left, top, playedRight, bottom)
-            canvas.drawRoundRect(played, playedRadius, playedRadius, ambientPaint)
-            canvas.drawRoundRect(played, playedRadius, playedRadius, middleGlowPaint)
-            canvas.drawRoundRect(played, playedRadius, playedRadius, innerGlowPaint)
-            canvas.drawRoundRect(played, playedRadius, playedRadius, progressPaint)
+            val playedWidth = playedRight - left
+            val edgeInset = minOf(dpPx(2f), playedWidth * 0.12f)
+            val glowRect = RectF(
+                left + edgeInset,
+                centerY - glowHalfHeight,
+                playedRight - edgeInset * 0.35f,
+                centerY + glowHalfHeight
+            )
+            if (glowRect.width() > 0f) {
+                val glowRadius = minOf(glowHalfHeight, glowRect.width() / 2f)
+                canvas.drawRoundRect(glowRect, glowRadius, glowRadius, ambientPaint)
+                canvas.drawRoundRect(glowRect, glowRadius, glowRadius, middleGlowPaint)
+                canvas.drawRoundRect(glowRect, glowRadius, glowRadius, innerGlowPaint)
+            }
+            val core = RectF(left, centerY - coreHalfHeight, playedRight, centerY + coreHalfHeight)
+            val coreRadius = minOf(coreHalfHeight, playedWidth / 2f)
+            canvas.drawRoundRect(core, coreRadius, coreRadius, progressPaint)
         }
     }
+
+    private fun dpPx(value: Float): Float = value * (radius / 8f)
 
     override fun onLevelChange(level: Int): Boolean {
         invalidateSelf()
@@ -1205,8 +1220,8 @@ class MediaCenterActivity : Activity() {
             }
             thumbOffset = 0
             splitTrack = false
-            minimumHeight = dp(8)
-            maxHeight = dp(8)
+            minimumHeight = dp(48)
+            maxHeight = dp(48)
             setPadding(0, 0, 0, 0)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser) findViewWithTag<TextView>("nex_audio_elapsed")?.text = time(p.toLong()) }
@@ -1224,7 +1239,7 @@ class MediaCenterActivity : Activity() {
         val timeRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         timeRow.addView(label("00:00", 12, 0xCCFFFFFF.toInt()).apply { tag = "nex_audio_elapsed" }, lp(0, -2, 1f))
         timeRow.addView(label(time(item.duration), 12, 0xCCFFFFFF.toInt()).apply { gravity = Gravity.END }, lp(-2, -2))
-        page.addView(seek, lp(-1, dp(32)).apply { topMargin = dp(16) })
+        page.addView(seek, lp(-1, dp(48)).apply { topMargin = dp(8) })
         page.addView(timeRow, lp(-1, dp(22)))
 
         val controlArea = FrameLayout(this)
@@ -1270,11 +1285,11 @@ class MediaCenterActivity : Activity() {
         ))
         // Place secondary actions at the far left and right edges.
         controlArea.addView(repeat, FrameLayout.LayoutParams(
-            dp(52), dp(52), Gravity.TOP or Gravity.START
-        ).apply { leftMargin = dp(8); topMargin = dp(8) })
+            dp(52), dp(52), Gravity.CENTER_VERTICAL or Gravity.START
+        ).apply { leftMargin = dp(8) })
         controlArea.addView(more, FrameLayout.LayoutParams(
-            dp(52), dp(52), Gravity.TOP or Gravity.END
-        ).apply { rightMargin = dp(8); topMargin = dp(8) })
+            dp(52), dp(52), Gravity.CENTER_VERTICAL or Gravity.END
+        ).apply { rightMargin = dp(8) })
         page.addView(controlArea, lp(-1, dp(106)).apply {
             bottomMargin = -dp(18)
         })
