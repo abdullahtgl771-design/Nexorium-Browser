@@ -1139,6 +1139,8 @@ class MediaCenterActivity : Activity() {
         videoControlsLocked = false
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         setVideoImmersive(true)
+        // Re-apply immersive mode after the new player hierarchy receives focus.
+        window.decorView.post { setVideoImmersive(true) }
         // Keep the player artwork extending behind the transparent system bars.
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
@@ -1170,7 +1172,7 @@ class MediaCenterActivity : Activity() {
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         top.addView(MusicBackIconView(this).apply {
             contentDescription = "Back to library"
-            background = audioControlBlueBackground()
+            background = null
             elevation = 0f
             // The icon is drawn from the view center, independent of font metrics.
             setOnClickListener { showLibrary() }
@@ -1348,6 +1350,8 @@ class MediaCenterActivity : Activity() {
         // padded music page, so it reaches both screen edges and the true bottom.
         root.addView(musicSmoke, FrameLayout.LayoutParams(-1, dp(106), Gravity.BOTTOM))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
+        // Remove opaque button fills so the live blur layer can actually show through.
+        listOf(prev, play, next, repeat, more).forEach { it.background = null }
         addLiveBlur(top.getChildAt(0), backdropTarget, top, circular = true)
         listOf(prev, play, next).forEach { addLiveBlur(it, backdropTarget, controls, circular = true) }
         listOf(repeat, more).forEach { addLiveBlur(it, backdropTarget, controlArea, circular = true) }
@@ -1704,10 +1708,7 @@ class MediaCenterActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), 0, dp(10), 0)
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(0xB8000000.toInt(), 0x00000000)
-            )
+            background = null
         }
         fun toolbarIcon(resourceId: Int, holderWidth: Int, holderHeight: Int, iconSize: Int): FrameLayout {
             val holder = FrameLayout(this)
@@ -1750,7 +1751,7 @@ class MediaCenterActivity : Activity() {
                 setTextColor(Color.WHITE)
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 gravity = Gravity.CENTER
-                background = audioControlBlueBackground()
+                background = null
                 contentDescription = if (forward) "Forward 10 seconds" else "Rewind 10 seconds"
             }
             holder.addView(ten, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER))
@@ -1758,7 +1759,7 @@ class MediaCenterActivity : Activity() {
             holder.setOnClickListener { action() }
         }
         centerControl(R.drawable.ic_video_rewind, { seekVideoPrecisely(video, (video.currentPosition - 10_000).coerceAtLeast(0)) }, 62, false)
-        val playHolder = FrameLayout(this).apply { background = audioControlBlueBackground() }
+        val playHolder = FrameLayout(this).apply { background = null }
         val playShadow = ImageView(this).apply {
             tag = "nex_video_play_shadow"
             setImageResource(R.drawable.ic_video_pause)
@@ -1799,10 +1800,7 @@ class MediaCenterActivity : Activity() {
         val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(7), dp(14), dp(8))
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
-                intArrayOf(0xD9000000.toInt(), 0x00000000)
-            )
+            background = null
         }
         val toolbar = LinearLayout(this).apply {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
@@ -2426,6 +2424,15 @@ class MediaCenterActivity : Activity() {
     private fun setVideoImmersive(enabled: Boolean) {
         if (Build.VERSION.SDK_INT >= 30) {
             val controller = window.insetsController
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = if (enabled) (
+                View.SYSTEM_UI_FLAG_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+            ) else View.SYSTEM_UI_FLAG_VISIBLE
             if (enabled) {
                 controller?.hide(android.view.WindowInsets.Type.statusBars() or android.view.WindowInsets.Type.navigationBars())
                 controller?.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
