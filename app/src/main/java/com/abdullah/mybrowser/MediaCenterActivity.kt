@@ -115,21 +115,6 @@ private class ThemedRoundedProgressDrawable(
                 canvas.drawLine(startX, centerY, endX, centerY, middleGlowPaint)
                 middleGlowPaint.shader = null
 
-                // A compact ambient bloom at the leading tip, not along the whole bar.
-                val headGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.WHITE
-                    shader = android.graphics.RadialGradient(
-                        startX, centerY, dpPx(15f),
-                        intArrayOf(
-                            (middleGlowPaint.color and 0x00FFFFFF) or 0xB0000000.toInt(),
-                            (middleGlowPaint.color and 0x00FFFFFF) or 0x58000000,
-                            (middleGlowPaint.color and 0x00FFFFFF)
-                        ),
-                        floatArrayOf(0f, 0.42f, 1f),
-                        Shader.TileMode.CLAMP
-                    )
-                }
-                canvas.drawCircle(startX, centerY, dpPx(15f), headGlowPaint)
                 canvas.drawLine(startX, centerY, endX, centerY, innerGlowPaint)
                 canvas.drawLine(startX, centerY, endX, centerY, progressPaint)
             }
@@ -835,6 +820,7 @@ class MediaCenterActivity : Activity() {
         showingPlayer = false
         videoControlsLocked = false
         setVideoImmersive(false)
+        if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(true)
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = if (light) Color.rgb(238, 238, 240) else if (themeMode == "purple") Color.rgb(24, 17, 39) else Color.rgb(8, 8, 10)
         savedScreenBrightness?.let { previous ->
@@ -1121,9 +1107,11 @@ class MediaCenterActivity : Activity() {
         releaseMiniVideoPlayer()
         showingPlayer = true
         videoControlsLocked = false
+        if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         setVideoImmersive(true)
-        window.statusBarColor = Color.BLACK
-        window.navigationBarColor = Color.BLACK
+        // Transparent status-bar area lets the blurred artwork fill the very top edge.
+        window.statusBarColor = Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
         videoProgressTask?.let { handler.removeCallbacks(it) }
         videoProgressTask = null
         currentIndex = index
@@ -1148,12 +1136,13 @@ class MediaCenterActivity : Activity() {
             setPadding(dp(22), dp(8), dp(22), dp(18))
         }
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(label("‹", 34, Color.WHITE).apply {
+        top.addView(label("←", 27, Color.WHITE, true).apply {
             gravity = Gravity.CENTER
+            includeFontPadding = false
             background = glassAudioControlBackground()
             elevation = 0f
-            // Optical baseline correction: center the chevron within its glass circle.
-            translationY = -dp(2).toFloat()
+            // Use a true centered arrow glyph; the previous chevron sat low in the glass.
+            translationY = 0f
             setOnClickListener { showLibrary() }
         }, lp(dp(44), dp(44)))
         top.addView(label("NOW PLAYING", 12, themeAccent, true).apply { gravity = Gravity.CENTER }, lp(0, dp(48), 1f))
