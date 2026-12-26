@@ -36,8 +36,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.Gravity
-import eightbitlab.com.blurview.BlurTarget
-import eightbitlab.com.blurview.BlurView
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
@@ -1139,9 +1137,7 @@ class MediaCenterActivity : Activity() {
         videoControlsLocked = false
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         setVideoImmersive(true)
-        // Re-apply immersive mode after the new player hierarchy receives focus.
-        window.decorView.post { setVideoImmersive(true) }
-        // Keep the player artwork extending behind the transparent system bars.
+        // Transparent status-bar area lets the blurred artwork fill the very top edge.
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
         videoProgressTask?.let { handler.removeCallbacks(it) }
@@ -1155,16 +1151,14 @@ class MediaCenterActivity : Activity() {
             scaleType = ImageView.ScaleType.CENTER_CROP
             setBackgroundColor(if (light) Color.rgb(180,190,200) else if (themeMode == "purple") Color.rgb(46,35,72) else Color.rgb(18,18,22))
         }
-        val backdropTarget = BlurTarget(this)
-        backdropTarget.addView(backdrop, FrameLayout.LayoutParams(-1, -1))
+        root.addView(backdrop, FrameLayout.LayoutParams(-1, -1))
         val shade = View(this).apply {
             val tint = Color.argb(if (light) 42 else 58, Color.red(themeAccent), Color.green(themeAccent), Color.blue(themeAccent))
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 if (light) intArrayOf(tint, 0x66000000, 0xDD111820.toInt())
                 else intArrayOf(tint, 0x88000000.toInt(), 0xEE080A10.toInt()))
         }
-        backdropTarget.addView(shade, FrameLayout.LayoutParams(-1, -1))
-        root.addView(backdropTarget, FrameLayout.LayoutParams(-1, -1))
+        root.addView(shade, FrameLayout.LayoutParams(-1, -1))
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(8), dp(22), dp(18))
@@ -1172,7 +1166,7 @@ class MediaCenterActivity : Activity() {
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         top.addView(MusicBackIconView(this).apply {
             contentDescription = "Back to library"
-            background = null
+            background = glassAudioControlBackground()
             elevation = 0f
             // The icon is drawn from the view center, independent of font metrics.
             setOnClickListener { showLibrary() }
@@ -1350,11 +1344,6 @@ class MediaCenterActivity : Activity() {
         // padded music page, so it reaches both screen edges and the true bottom.
         root.addView(musicSmoke, FrameLayout.LayoutParams(-1, dp(106), Gravity.BOTTOM))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
-        // Remove opaque button fills so the live blur layer can actually show through.
-        listOf(prev, play, next, repeat, more).forEach { it.background = null }
-        addLiveBlur(top.getChildAt(0), backdropTarget, top, circular = true)
-        listOf(prev, play, next).forEach { addLiveBlur(it, backdropTarget, controls, circular = true) }
-        listOf(repeat, more).forEach { addLiveBlur(it, backdropTarget, controlArea, circular = true) }
 
         val art = loadArtwork(item.uri)
         currentArt = art
@@ -1699,16 +1688,17 @@ class MediaCenterActivity : Activity() {
             setBackgroundColor(Color.TRANSPARENT)
             holder.setKeepScreenOn(true)
         }
-        val videoTarget = BlurTarget(this)
-        videoTarget.addView(video, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
-        page.addView(videoTarget, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+        page.addView(video, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
          
 
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), 0, dp(10), 0)
-            background = null
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(0xB8000000.toInt(), 0x00000000)
+            )
         }
         fun toolbarIcon(resourceId: Int, holderWidth: Int, holderHeight: Int, iconSize: Int): FrameLayout {
             val holder = FrameLayout(this)
@@ -1744,60 +1734,51 @@ class MediaCenterActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
         }
         fun centerControl(iconResource: Int, action: () -> Unit, width: Int, forward: Boolean) {
-            val holder = FrameLayout(this).apply {
-                background = null
-                foreground = null
-                isClickable = true
-                isFocusable = true
-                contentDescription = if (forward) "Forward 10 seconds" else "Rewind 10 seconds"
-            }
-            val icon = ImageView(this).apply {
-                setImageResource(iconResource)
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                background = null
-                contentDescription = null
-            }
-            holder.addView(icon, FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER).apply {
-                topMargin = dp(-5)
-            })
+            val holder = FrameLayout(this)
             val ten = TextView(this).apply {
-                text = "10"
-                textSize = 10f
+                text = if (forward) "+10" else "−10"
+                textSize = 12f
                 setTextColor(Color.WHITE)
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 gravity = Gravity.CENTER
-                background = null
+                background = glassAudioControlBackground()
+                contentDescription = if (forward) "Forward 10 seconds" else "Rewind 10 seconds"
             }
-            holder.addView(ten, FrameLayout.LayoutParams(dp(22), dp(16), Gravity.CENTER).apply {
-                topMargin = dp(23)
-            })
+            holder.addView(ten, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER))
             center.addView(holder, lp(dp(width), dp(66)))
             holder.setOnClickListener { action() }
         }
         centerControl(R.drawable.ic_video_rewind, { seekVideoPrecisely(video, (video.currentPosition - 10_000).coerceAtLeast(0)) }, 62, false)
-        val playHolder = FrameLayout(this).apply {
-            background = null
-            foreground = null
-            isClickable = true
-            isFocusable = true
+        val playHolder = FrameLayout(this).apply { background = glassAudioControlBackground() }
+        val playShadow = ImageView(this).apply {
+            tag = "nex_video_play_shadow"
+            setImageResource(R.drawable.ic_video_pause)
+            setColorFilter(Color.BLACK, android.graphics.PorterDuff.Mode.SRC_IN)
+            alpha = 0.42f
+            scaleType = ImageView.ScaleType.FIT_CENTER
         }
+        playHolder.addView(playShadow, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER).apply {
+            topMargin = dp(1)
+        })
         val playPause = ImageView(this).apply {
             tag = "nex_video_play_pause"
             setImageResource(R.drawable.ic_video_pause)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "Pause"
         }
-        playHolder.addView(playPause, FrameLayout.LayoutParams(dp(38), dp(38), Gravity.CENTER))
-        center.addView(playHolder, lp(dp(66), dp(66)))
+        playHolder.addView(playPause, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
+        center.addView(playHolder, lp(dp(70), dp(70)))
         playHolder.setOnClickListener {
             if (video.isPlaying) {
                 video.pause()
                 playPause.setImageResource(R.drawable.ic_video_play)
+                playShadow.setImageResource(R.drawable.ic_video_play)
                 playPause.contentDescription = "Play"
                 videoCurrentlyPlaying = false
             } else {
                 video.start()
                 playPause.setImageResource(R.drawable.ic_video_pause)
+                playShadow.setImageResource(R.drawable.ic_video_pause)
                 playPause.contentDescription = "Pause"
                 videoCurrentlyPlaying = true
             }
@@ -1809,7 +1790,10 @@ class MediaCenterActivity : Activity() {
         val bottom = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), dp(7), dp(14), dp(8))
-            background = null
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP,
+                intArrayOf(0xD9000000.toInt(), 0x00000000)
+            )
         }
         val toolbar = LinearLayout(this).apply {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
@@ -1817,26 +1801,26 @@ class MediaCenterActivity : Activity() {
         }
         fun tool(iconResource: Int, description: String, action: () -> Unit) {
             val holder = FrameLayout(this).apply {
-                background = audioControlBlueBackground()
+                background = glassAudioControlBackground()
             }
             val icon = ImageView(this).apply {
                 setImageResource(iconResource)
                 scaleType = ImageView.ScaleType.FIT_CENTER
             }
             holder.addView(icon, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
-            toolbar.addView(holder, LinearLayout.LayoutParams(dp(48), dp(48)).apply { rightMargin = dp(2) })
+            toolbar.addView(holder, LinearLayout.LayoutParams(dp(48), dp(48)))
             holder.contentDescription = description
             holder.setOnClickListener { action() }
         }
         val lockTool = FrameLayout(this).apply {
-            background = audioControlBlueBackground()
+            background = glassAudioControlBackground()
         }
         val lockIcon = ImageView(this).apply {
             setImageResource(R.drawable.ic_video_lock)
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
         lockTool.addView(lockIcon, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
-        toolbar.addView(lockTool, LinearLayout.LayoutParams(dp(48), dp(48)).apply { rightMargin = dp(2) })
+        toolbar.addView(lockTool, LinearLayout.LayoutParams(dp(48), dp(48)))
         lockTool.contentDescription = "Lock video controls"
         fun setLocked(value: Boolean) {
             videoControlsLocked = value
@@ -1987,14 +1971,12 @@ class MediaCenterActivity : Activity() {
         page.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         page.addView(previewFrame, FrameLayout.LayoutParams(dp(122), dp(88), Gravity.TOP or Gravity.START))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
-        root.post { setVideoImmersive(true) }
-        // Keep video rows unwrapped: a full-row BlurView creates oversized pill backplates.
-        
+
         val gestureHud = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(20), dp(12), dp(20), dp(12))
-            background = hudBlueBackground(22)
+            background = glassHudBackground(22)
             visibility = View.GONE
             elevation = dp(8).toFloat()
         }
@@ -2009,7 +1991,6 @@ class MediaCenterActivity : Activity() {
         gestureHud.addView(gestureHudTitle, lp(dp(176), dp(30)))
         gestureHud.addView(gestureHudTrack, lp(dp(176), dp(6)).apply { topMargin = dp(8) })
         page.addView(gestureHud, FrameLayout.LayoutParams(dp(220), dp(78), Gravity.CENTER))
-        addLiveBlur(gestureHud, videoTarget, page)
         var controlsVisible = true
         var longPressActive = false
         var gestureSide = 0
@@ -2227,10 +2208,12 @@ class MediaCenterActivity : Activity() {
             if (pendingVideoWasPlaying) {
                 video.start()
                 playPause.setImageResource(R.drawable.ic_video_pause)
+                playShadow.setImageResource(R.drawable.ic_video_pause)
                 videoCurrentlyPlaying = true
             } else {
                 video.pause()
                 playPause.setImageResource(R.drawable.ic_video_play)
+                playShadow.setImageResource(R.drawable.ic_video_play)
                 videoCurrentlyPlaying = false
             }
             val task = object : Runnable {
@@ -2253,6 +2236,7 @@ class MediaCenterActivity : Activity() {
         video.setOnCompletionListener {
             videoCurrentlyPlaying = false
             playPause.setImageResource(R.drawable.ic_video_play)
+            playShadow.setImageResource(R.drawable.ic_video_play)
             publishLocalMediaSession(false)
         }
         video.setOnErrorListener { _, what, extra ->
@@ -2430,15 +2414,6 @@ class MediaCenterActivity : Activity() {
     private fun setVideoImmersive(enabled: Boolean) {
         if (Build.VERSION.SDK_INT >= 30) {
             val controller = window.insetsController
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = if (enabled) (
-                View.SYSTEM_UI_FLAG_FULLSCREEN or
-                View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
-                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
-                View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
-                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
-                View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-            ) else View.SYSTEM_UI_FLAG_VISIBLE
             if (enabled) {
                 controller?.hide(android.view.WindowInsets.Type.statusBars() or android.view.WindowInsets.Type.navigationBars())
                 controller?.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -2853,7 +2828,7 @@ class MediaCenterActivity : Activity() {
             "next" -> "Next"
             else -> "More options"
         }
-        background = audioControlBlueBackground()
+        background = glassAudioControlBackground()
         elevation = 0f
         setOnClickListener {
             animate().cancel()
@@ -2912,58 +2887,21 @@ class MediaCenterActivity : Activity() {
         cornerRadius = dp(radius).toFloat()
     }
 
-    private fun addLiveBlur(
-        view: View,
-        target: BlurTarget,
-        parent: ViewGroup,
-        radius: Float = 18f,
-        circular: Boolean = false
-    ) {
-        val index = parent.indexOfChild(view)
-        if (index < 0) return
-        val params = view.layoutParams
-        parent.removeViewAt(index)
-        val shape = GradientDrawable().apply {
-            if (circular) this.shape = GradientDrawable.OVAL else cornerRadius = dp(18).toFloat()
-            setColor(0x1EFFFFFF)
-            setStroke(dp(1), 0x42FFFFFF)
-        }
-        val wrapper = FrameLayout(this).apply {
-            background = shape
-            foreground = shape
-            clipToOutline = true
-            clipChildren = true
-            clipToPadding = true
-        }
-        val blur = BlurView(this).apply {
-            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
-            setupWith(target)
-                .setFrameClearDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
-                .setBlurRadius(radius)
-                .setOverlayColor(0x12FFFFFF)
-            isClickable = false
-            isFocusable = false
-        }
-        wrapper.addView(blur, FrameLayout.LayoutParams(-1, -1))
-        wrapper.addView(view, FrameLayout.LayoutParams(-1, -1))
-        parent.addView(wrapper, index, params)
-    }
-
-    private fun audioControlBlueBackground() = GradientDrawable(
+    private fun glassAudioControlBackground() = GradientDrawable(
         GradientDrawable.Orientation.TL_BR,
-        intArrayOf(0x30FFFFFF, 0x18FFFFFF, 0x28FFFFFF)
+        intArrayOf(0x2CFFFFFF, 0x16FFFFFF, 0x24FFFFFF)
     ).apply {
         shape = GradientDrawable.OVAL
-        setStroke(dp(1), 0x66FFFFFF)
+        setStroke(dp(1), 0x48FFFFFF)
     }
 
-    // Light translucent tint sits above the live BlurView surface.
-    private fun hudBlueBackground(radius: Int) = GradientDrawable(
+    // Rounded translucent glass surface for in-player volume, brightness and speed HUDs.
+    private fun glassHudBackground(radius: Int) = GradientDrawable(
         GradientDrawable.Orientation.TL_BR,
-        intArrayOf(0x38FFFFFF, 0x20FFFFFF, 0x30FFFFFF)
+        intArrayOf(0x50FFFFFF, 0x2AFFFFFF, 0x42FFFFFF)
     ).apply {
         cornerRadius = dp(radius).toFloat()
-        setStroke(dp(1), 0x66FFFFFF)
+        setStroke(dp(1), 0x88000000.toInt())
     }
 
     private fun lp(w: Int, h: Int, weight: Float = 0f) = LinearLayout.LayoutParams(w, h, weight)
