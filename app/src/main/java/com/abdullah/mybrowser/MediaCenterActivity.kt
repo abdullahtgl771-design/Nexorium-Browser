@@ -36,6 +36,8 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.Gravity
+import eightbitlab.com.blurview.BlurTarget
+import eightbitlab.com.blurview.BlurView
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
@@ -1151,14 +1153,16 @@ class MediaCenterActivity : Activity() {
             scaleType = ImageView.ScaleType.CENTER_CROP
             setBackgroundColor(if (light) Color.rgb(180,190,200) else if (themeMode == "purple") Color.rgb(46,35,72) else Color.rgb(18,18,22))
         }
-        root.addView(backdrop, FrameLayout.LayoutParams(-1, -1))
+        val backdropTarget = BlurTarget(this)
+        backdropTarget.addView(backdrop, FrameLayout.LayoutParams(-1, -1))
         val shade = View(this).apply {
             val tint = Color.argb(if (light) 42 else 58, Color.red(themeAccent), Color.green(themeAccent), Color.blue(themeAccent))
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 if (light) intArrayOf(tint, 0x66000000, 0xDD111820.toInt())
                 else intArrayOf(tint, 0x88000000.toInt(), 0xEE080A10.toInt()))
         }
-        root.addView(shade, FrameLayout.LayoutParams(-1, -1))
+        backdropTarget.addView(shade, FrameLayout.LayoutParams(-1, -1))
+        root.addView(backdropTarget, FrameLayout.LayoutParams(-1, -1))
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(8), dp(22), dp(18))
@@ -1344,6 +1348,9 @@ class MediaCenterActivity : Activity() {
         // padded music page, so it reaches both screen edges and the true bottom.
         root.addView(musicSmoke, FrameLayout.LayoutParams(-1, dp(106), Gravity.BOTTOM))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
+        addLiveBlur(top.getChildAt(0), backdropTarget, top, circular = true)
+        listOf(prev, play, next).forEach { addLiveBlur(it, backdropTarget, controls, circular = true) }
+        listOf(repeat, more).forEach { addLiveBlur(it, backdropTarget, controlArea, circular = true) }
 
         val art = loadArtwork(item.uri)
         currentArt = art
@@ -1688,7 +1695,9 @@ class MediaCenterActivity : Activity() {
             setBackgroundColor(Color.TRANSPARENT)
             holder.setKeepScreenOn(true)
         }
-        page.addView(video, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+        val videoTarget = BlurTarget(this)
+        videoTarget.addView(video, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+        page.addView(videoTarget, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
          
 
         val top = LinearLayout(this).apply {
@@ -1971,7 +1980,10 @@ class MediaCenterActivity : Activity() {
         page.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         page.addView(previewFrame, FrameLayout.LayoutParams(dp(122), dp(88), Gravity.TOP or Gravity.START))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
-
+        addLiveBlur(top, videoTarget, page)
+        addLiveBlur(center, videoTarget, page)
+        addLiveBlur(bottom, videoTarget, page)
+        
         val gestureHud = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -1991,6 +2003,7 @@ class MediaCenterActivity : Activity() {
         gestureHud.addView(gestureHudTitle, lp(dp(176), dp(30)))
         gestureHud.addView(gestureHudTrack, lp(dp(176), dp(6)).apply { topMargin = dp(8) })
         page.addView(gestureHud, FrameLayout.LayoutParams(dp(220), dp(78), Gravity.CENTER))
+        addLiveBlur(gestureHud, videoTarget, page)
         var controlsVisible = true
         var longPressActive = false
         var gestureSide = 0
@@ -2885,6 +2898,41 @@ class MediaCenterActivity : Activity() {
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
         setColor(color)
         cornerRadius = dp(radius).toFloat()
+    }
+
+    private fun addLiveBlur(
+        view: View,
+        target: BlurTarget,
+        parent: ViewGroup,
+        radius: Float = 18f,
+        circular: Boolean = false
+    ) {
+        val index = parent.indexOfChild(view)
+        if (index < 0) return
+        val params = view.layoutParams
+        parent.removeViewAt(index)
+        val wrapper = FrameLayout(this).apply {
+            clipChildren = true
+            clipToPadding = true
+        }
+        val shape = GradientDrawable().apply {
+            if (circular) shape = GradientDrawable.OVAL else cornerRadius = dp(18).toFloat()
+            setColor(0x1EFFFFFF)
+            setStroke(dp(1), 0x42FFFFFF)
+        }
+        val blur = BlurView(this).apply {
+            background = shape
+            clipToOutline = true
+            setupWith(target)
+                .setFrameClearDrawable(window.decorView.background)
+                .setBlurRadius(radius)
+                .setOverlayColor(0x1EFFFFFF)
+            isClickable = false
+            isFocusable = false
+        }
+        wrapper.addView(blur, FrameLayout.LayoutParams(-1, -1))
+        wrapper.addView(view, FrameLayout.LayoutParams(-1, -1))
+        parent.addView(wrapper, index, params)
     }
 
     private fun audioControlBlueBackground() = GradientDrawable().apply {
