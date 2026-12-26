@@ -1235,15 +1235,18 @@ class MediaCenterActivity : Activity() {
         play.tag = "nex_audio_play"
         val next = audioControl("next", dp(27), Color.WHITE) { playNext() }
         val more = audioControl("more", dp(25), mutedColor) { showAudioOptions(it) }
-        controls.addView(repeat, lp(0, dp(62), 1f))
-        controls.addView(prev, lp(0, dp(62), 1f))
-        controls.addView(play, lp(0, dp(70), 1.18f))
-        controls.addView(next, lp(0, dp(62), 1f))
-        controls.addView(more, lp(0, dp(62), 1f))
+        fun glassControlParams(widthDp: Int, heightDp: Int): LinearLayout.LayoutParams =
+            lp(dp(widthDp), dp(heightDp)).apply {
+                leftMargin = dp(4)
+                rightMargin = dp(4)
+            }
+        controls.addView(repeat, glassControlParams(56, 56))
+        controls.addView(prev, glassControlParams(56, 56))
+        controls.addView(play, glassControlParams(66, 66))
+        controls.addView(next, glassControlParams(56, 56))
+        controls.addView(more, glassControlParams(56, 56))
         controlArea.addView(controls, FrameLayout.LayoutParams(-1, dp(88), Gravity.TOP))
         page.addView(controlArea, lp(-1, dp(106)).apply {
-            leftMargin = -dp(22)
-            rightMargin = -dp(22)
             bottomMargin = -dp(18)
         })
         // Draw the ambient smoke as a root-level bottom overlay, outside the
@@ -2799,10 +2802,10 @@ class MediaCenterActivity : Activity() {
 
     private fun glassAudioControlBackground() = GradientDrawable(
         GradientDrawable.Orientation.TL_BR,
-        intArrayOf(0x42FFFFFF, 0x18FFFFFF, 0x28FFFFFF)
+        intArrayOf(0x2CFFFFFF, 0x16FFFFFF, 0x24FFFFFF)
     ).apply {
-        cornerRadius = dp(16).toFloat()
-        setStroke(dp(1), 0x70FFFFFF)
+        cornerRadius = dp(13).toFloat()
+        setStroke(dp(1), 0x48FFFFFF)
     }
 
     private fun lp(w: Int, h: Int, weight: Float = 0f) = LinearLayout.LayoutParams(w, h, weight)
