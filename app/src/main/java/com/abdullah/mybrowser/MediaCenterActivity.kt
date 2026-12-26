@@ -1182,16 +1182,16 @@ class MediaCenterActivity : Activity() {
         page.addView(View(this), lp(-1, 0, 1f))
         page.addView(titleRow, lp(-1, -2))
 
+        val trackColor = if (light) 0x33000000 else 0x66FFFFFF
+        val musicProgressDrawable = ThemedRoundedProgressDrawable(
+            trackColor = trackColor,
+            progressColor = Color.WHITE,
+            radius = dp(8).toFloat(),
+            ambientColor = themeAccent
+        )
         val seek = SeekBar(this).apply {
             tag = "nex_audio_seek"
             max = item.duration.coerceAtMost(Int.MAX_VALUE.toLong()).toInt().coerceAtLeast(1)
-            val trackColor = if (light) 0x33000000 else 0x66FFFFFF
-            val musicProgressDrawable = ThemedRoundedProgressDrawable(
-                trackColor = trackColor,
-                progressColor = Color.WHITE,
-                radius = dp(8).toFloat(),
-                ambientColor = themeAccent
-            )
             progressDrawable = musicProgressDrawable
             setLayerType(View.LAYER_TYPE_SOFTWARE, null)
             // The custom drawable paints the track and played segment itself.
