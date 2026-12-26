@@ -1228,14 +1228,16 @@ class MediaCenterActivity : Activity() {
             scaleType = ImageView.ScaleType.CENTER_CROP
             setBackgroundColor(if (light) Color.rgb(180,190,200) else if (themeMode == "purple") Color.rgb(46,35,72) else Color.rgb(18,18,22))
         }
-        root.addView(backdrop, FrameLayout.LayoutParams(-1, -1))
+        val backdropTarget = BlurTarget(this)
+        backdropTarget.addView(backdrop, FrameLayout.LayoutParams(-1, -1))
         val shade = View(this).apply {
             val tint = Color.argb(if (light) 42 else 58, Color.red(themeAccent), Color.green(themeAccent), Color.blue(themeAccent))
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 if (light) intArrayOf(tint, 0x66000000, 0xDD111820.toInt())
                 else intArrayOf(tint, 0x88000000.toInt(), 0xEE080A10.toInt()))
         }
-        root.addView(shade, FrameLayout.LayoutParams(-1, -1))
+        backdropTarget.addView(shade, FrameLayout.LayoutParams(-1, -1))
+        root.addView(backdropTarget, FrameLayout.LayoutParams(-1, -1))
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(8), dp(22), dp(18))
@@ -1421,6 +1423,9 @@ class MediaCenterActivity : Activity() {
         // padded music page, so it reaches both screen edges and the true bottom.
         root.addView(musicSmoke, FrameLayout.LayoutParams(-1, dp(106), Gravity.BOTTOM))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
+        addFrostedGlass(top.getChildAt(0), backdropTarget, top)
+        listOf(prev, play, next).forEach { addFrostedGlass(it, backdropTarget, controls) }
+        listOf(repeat, more).forEach { addFrostedGlass(it, backdropTarget, controlArea) }
 
         val art = loadArtwork(item.uri)
         currentArt = art
