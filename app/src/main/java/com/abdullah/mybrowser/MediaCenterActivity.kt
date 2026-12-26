@@ -2227,12 +2227,10 @@ class MediaCenterActivity : Activity() {
             if (pendingVideoWasPlaying) {
                 video.start()
                 playPause.setImageResource(R.drawable.ic_video_pause)
-                playShadow.setImageResource(R.drawable.ic_video_pause)
                 videoCurrentlyPlaying = true
             } else {
                 video.pause()
                 playPause.setImageResource(R.drawable.ic_video_play)
-                playShadow.setImageResource(R.drawable.ic_video_play)
                 videoCurrentlyPlaying = false
             }
             val task = object : Runnable {
@@ -2255,7 +2253,6 @@ class MediaCenterActivity : Activity() {
         video.setOnCompletionListener {
             videoCurrentlyPlaying = false
             playPause.setImageResource(R.drawable.ic_video_play)
-            playShadow.setImageResource(R.drawable.ic_video_play)
             publishLocalMediaSession(false)
         }
         video.setOnErrorListener { _, what, extra ->
