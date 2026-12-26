@@ -1980,9 +1980,8 @@ class MediaCenterActivity : Activity() {
         page.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         page.addView(previewFrame, FrameLayout.LayoutParams(dp(122), dp(88), Gravity.TOP or Gravity.START))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
-        addLiveBlur(top, videoTarget, page)
-        addLiveBlur(center, videoTarget, page)
-        addLiveBlur(bottom, videoTarget, page)
+        root.post { setVideoImmersive(true) }
+        // Keep video rows unwrapped: a full-row BlurView creates oversized pill backplates.
         
         val gestureHud = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
