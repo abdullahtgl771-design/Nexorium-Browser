@@ -56,29 +56,14 @@ private class ThemedRoundedProgressDrawable(
         strokeCap = Paint.Cap.ROUND
         strokeWidth = dpPx(5f)
     }
-    // Broad, low-opacity outer haze. Round-capped strokes avoid rectangular
-    // blur silhouettes and let the smoke fade naturally at both ends.
-    private val ambientPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        strokeWidth = dpPx(13f)
-        color = (ambientColor and 0x00FFFFFF) or 0x75000000
-        maskFilter = BlurMaskFilter(radius * 3.8f, BlurMaskFilter.Blur.NORMAL)
+    private val outerGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        isDither = true
     }
-    // Brighter inner colored haze, deliberately stronger than the outer layer.
     private val middleGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        strokeWidth = dpPx(8f)
-        color = (ambientColor and 0x00FFFFFF) or 0xA0000000.toInt()
-        maskFilter = BlurMaskFilter(radius * 2.0f, BlurMaskFilter.Blur.NORMAL)
+        isDither = true
     }
     private val innerGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        strokeWidth = dpPx(5f)
-        color = 0x99FFFFFF.toInt()
-        maskFilter = BlurMaskFilter(radius * 1.05f, BlurMaskFilter.Blur.NORMAL)
+        isDither = true
     }
     private val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = progressColor
@@ -86,12 +71,45 @@ private class ThemedRoundedProgressDrawable(
         strokeCap = Paint.Cap.ROUND
         strokeWidth = dpPx(5f)
     }
+    private var ambientRgb = ambientColor and 0x00FFFFFF
 
     fun setAmbientColor(color: Int) {
-        val colorRgb = color and 0x00FFFFFF
-        ambientPaint.color = colorRgb or 0x75000000
-        middleGlowPaint.color = colorRgb or 0xA0000000.toInt()
+        ambientRgb = color and 0x00FFFFFF
         invalidateSelf()
+    }
+
+    private fun colorWithAlpha(color: Int, alpha: Int): Int =
+        (alpha.coerceIn(0, 255) shl 24) or (color and 0x00FFFFFF)
+
+    // Paint a true elliptical radial haze. Its alpha reaches zero at every
+    // edge, so neither the top/bottom nor the start/end can form a box.
+    private fun drawSoftHaze(
+        canvas: Canvas,
+        paint: Paint,
+        color: Int,
+        alpha: Int,
+        centerX: Float,
+        centerY: Float,
+        radiusX: Float,
+        radiusY: Float
+    ) {
+        if (radiusX <= 0f || radiusY <= 0f || alpha <= 0) return
+        paint.shader = android.graphics.RadialGradient(
+            0f, 0f, 1f,
+            intArrayOf(
+                colorWithAlpha(color, alpha),
+                colorWithAlpha(color, (alpha * 0.62f).toInt()),
+                colorWithAlpha(color, 0)
+            ),
+            floatArrayOf(0f, 0.48f, 1f),
+            android.graphics.Shader.TileMode.CLAMP
+        )
+        canvas.save()
+        canvas.translate(centerX, centerY)
+        canvas.scale(radiusX, radiusY)
+        canvas.drawCircle(0f, 0f, 1f, paint)
+        canvas.restore()
+        paint.shader = null
     }
 
     override fun draw(canvas: Canvas) {
@@ -100,25 +118,34 @@ private class ThemedRoundedProgressDrawable(
         val left = b.left.toFloat()
         val right = b.right.toFloat()
         val centerY = b.exactCenterY()
-        val width = b.width().toFloat()
         val trackInset = dpPx(3f)
-        val trackLeft = left + trackInset
-        val trackRight = right - trackInset
-        canvas.drawLine(trackLeft, centerY, trackRight, centerY, trackPaint)
+        canvas.drawLine(
+            left + trackInset, centerY, right - trackInset, centerY, trackPaint
+        )
 
         val fraction = level.coerceIn(0, 10000) / 10000f
-        val playedRight = left + width * fraction
-        if (playedRight > left) {
-            val startX = left + dpPx(2.5f)
-            val endX = playedRight.coerceAtLeast(startX)
-            if (endX > startX) {
-                // Draw the wide ambient haze first, then the stronger middle
-                // haze, a soft white inner halo, and finally the crisp white bar.
-                canvas.drawLine(startX, centerY, endX, centerY, ambientPaint)
-                canvas.drawLine(startX, centerY, endX, centerY, middleGlowPaint)
-                canvas.drawLine(startX, centerY, endX, centerY, innerGlowPaint)
-                canvas.drawLine(startX, centerY, endX, centerY, progressPaint)
-            }
+        val playedRight = left + b.width() * fraction
+        val startX = left + dpPx(2.5f)
+        if (playedRight > startX) {
+            val endX = playedRight
+            val centerX = (startX + endX) / 2f
+            val halfWidth = (endX - startX) / 2f
+
+            // Outer smoke stays softer than the middle color bloom.
+            drawSoftHaze(
+                canvas, outerGlowPaint, ambientRgb, 0x75,
+                centerX, centerY, halfWidth + dpPx(20f), dpPx(22f)
+            )
+            drawSoftHaze(
+                canvas, middleGlowPaint, ambientRgb, 0xA0,
+                centerX, centerY, halfWidth + dpPx(9f), dpPx(14f)
+            )
+            drawSoftHaze(
+                canvas, innerGlowPaint, Color.WHITE, 0x99,
+                centerX, centerY, halfWidth + dpPx(3f), dpPx(7f)
+            )
+
+            canvas.drawLine(startX, centerY, endX, centerY, progressPaint)
         }
     }
 
@@ -131,7 +158,7 @@ private class ThemedRoundedProgressDrawable(
 
     override fun setAlpha(alpha: Int) {
         trackPaint.alpha = alpha
-        ambientPaint.alpha = alpha
+        outerGlowPaint.alpha = alpha
         middleGlowPaint.alpha = alpha
         innerGlowPaint.alpha = alpha
         progressPaint.alpha = alpha
