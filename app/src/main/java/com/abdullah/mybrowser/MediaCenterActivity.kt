@@ -36,10 +36,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.MediaStore
 import android.view.Gravity
-import android.view.Surface
-import android.graphics.Matrix
-import eightbitlab.com.blurview.BlurTarget
-import eightbitlab.com.blurview.BlurView
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
@@ -455,104 +451,32 @@ private class MiniPlayerAmbientView(
         super.onDetachedFromWindow()
     }
 }
-private class ScalableVideoView(context: android.content.Context) : android.view.TextureView(context) {
+private class ScalableVideoView(context: android.content.Context) : VideoView(context) {
     enum class ScaleMode { FIT, CROP, STRETCH }
     var scaleMode = ScaleMode.FIT
-        set(value) { field = value; requestLayout(); updateTextureTransform() }
+        set(value) { field = value; requestLayout() }
     private var sourceWidth = 0
     private var sourceHeight = 0
-    private var sourceUri: Uri? = null
-    private var surface: Surface? = null
-    private var prepared = false
-    private var pendingStart = false
-    private var pendingSeek = 0
-    private var mediaPlayer = MediaPlayer()
-    private var preparedListener: MediaPlayer.OnPreparedListener? = null
-    private var completionListener: MediaPlayer.OnCompletionListener? = null
-    private var errorListener: MediaPlayer.OnErrorListener? = null
-
-    init {
-        surfaceTextureListener = object : SurfaceTextureListener {
-            override fun onSurfaceTextureAvailable(texture: android.graphics.SurfaceTexture, width: Int, height: Int) {
-                surface = Surface(texture)
-                prepareSource()
-            }
-            override fun onSurfaceTextureSizeChanged(texture: android.graphics.SurfaceTexture, width: Int, height: Int) = updateTextureTransform()
-            override fun onSurfaceTextureDestroyed(texture: android.graphics.SurfaceTexture): Boolean {
-                try { mediaPlayer.setSurface(null) } catch (_: Exception) {}
-                surface?.release()
-                surface = null
-                return true
-            }
-            override fun onSurfaceTextureUpdated(texture: android.graphics.SurfaceTexture) = Unit
-        }
-    }
-
-    fun setVideoURI(uri: Uri) { sourceUri = uri; prepareSource() }
-    fun setOnPreparedListener(listener: MediaPlayer.OnPreparedListener?) { preparedListener = listener }
-    fun setOnCompletionListener(listener: MediaPlayer.OnCompletionListener?) { completionListener = listener }
-    fun setOnErrorListener(listener: MediaPlayer.OnErrorListener?) { errorListener = listener }
-
-    private fun prepareSource() {
-        val uri = sourceUri ?: return
-        val output = surface ?: return
-        try {
-            prepared = false
-            mediaPlayer.reset()
-            mediaPlayer.setSurface(output)
-            mediaPlayer.setDataSource(context, uri)
-            mediaPlayer.setOnPreparedListener { mp ->
-                prepared = true
-                setSourceSize(mp.videoWidth, mp.videoHeight)
-                if (pendingSeek > 0) try { mp.seekTo(pendingSeek) } catch (_: Exception) {}
-                preparedListener?.onPrepared(mp)
-                if (pendingStart) try { mp.start() } catch (_: Exception) {}
-            }
-            mediaPlayer.setOnCompletionListener { completionListener?.onCompletion(it) }
-            mediaPlayer.setOnErrorListener { mp, what, extra -> errorListener?.onError(mp, what, extra) ?: false }
-            mediaPlayer.prepareAsync()
-        } catch (error: Exception) {
-            android.util.Log.e("NexoriumVideo", "Unable to prepare TextureView video", error)
-            errorListener?.onError(mediaPlayer, 1, 0)
-        }
-    }
-
     fun setSourceSize(width: Int, height: Int) {
-        sourceWidth = width; sourceHeight = height
-        requestLayout(); updateTextureTransform()
+        sourceWidth = width
+        sourceHeight = height
+        requestLayout()
     }
-    val isPlaying: Boolean get() = try { prepared && mediaPlayer.isPlaying } catch (_: Exception) { false }
-    val currentPosition: Int get() = try { if (prepared) mediaPlayer.currentPosition else pendingSeek } catch (_: Exception) { pendingSeek }
-    val duration: Int get() = try { if (prepared) mediaPlayer.duration else 0 } catch (_: Exception) { 0 }
-    fun start() { pendingStart = true; if (prepared) try { mediaPlayer.start() } catch (_: Exception) {} }
-    fun pause() { pendingStart = false; if (isPlaying) try { mediaPlayer.pause() } catch (_: Exception) {} }
-    fun seekTo(position: Int) { pendingSeek = position.coerceAtLeast(0); if (prepared) try { mediaPlayer.seekTo(pendingSeek) } catch (_: Exception) {} }
-    fun stopPlayback() {
-        pendingStart = false; prepared = false
-        try { mediaPlayer.setSurface(null); mediaPlayer.release() } catch (_: Exception) {}
-        mediaPlayer = MediaPlayer(); sourceUri = null; pendingSeek = 0
-    }
-
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val pw = MeasureSpec.getSize(widthMeasureSpec)
-        val ph = MeasureSpec.getSize(heightMeasureSpec)
-        if (pw <= 0 || ph <= 0 || sourceWidth <= 0 || sourceHeight <= 0 || scaleMode != ScaleMode.FIT) {
-            super.onMeasure(widthMeasureSpec, heightMeasureSpec); return
+        val parentWidth = MeasureSpec.getSize(widthMeasureSpec)
+        val parentHeight = MeasureSpec.getSize(heightMeasureSpec)
+        if (parentWidth <= 0 || parentHeight <= 0 || sourceWidth <= 0 || sourceHeight <= 0) {
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+            return
         }
-        val ratio = minOf(pw.toFloat() / sourceWidth, ph.toFloat() / sourceHeight)
-        super.onMeasure(MeasureSpec.makeMeasureSpec((sourceWidth * ratio).toInt().coerceAtLeast(1), MeasureSpec.EXACTLY),
-            MeasureSpec.makeMeasureSpec((sourceHeight * ratio).toInt().coerceAtLeast(1), MeasureSpec.EXACTLY))
-    }
-
-    private fun updateTextureTransform() {
-        if (width <= 0 || height <= 0 || sourceWidth <= 0 || sourceHeight <= 0) return
-        val matrix = Matrix()
-        if (scaleMode == ScaleMode.CROP) {
-            val scale = maxOf(width.toFloat() / sourceWidth, height.toFloat() / sourceHeight)
-            matrix.setScale(scale, scale)
-            matrix.postTranslate((width - sourceWidth * scale) / 2f, (height - sourceHeight * scale) / 2f)
+        val ratio = when (scaleMode) {
+            ScaleMode.STRETCH -> 0f
+            ScaleMode.FIT -> minOf(parentWidth.toFloat() / sourceWidth, parentHeight.toFloat() / sourceHeight)
+            ScaleMode.CROP -> maxOf(parentWidth.toFloat() / sourceWidth, parentHeight.toFloat() / sourceHeight)
         }
-        setTransform(matrix)
+        val measuredWidth = if (scaleMode == ScaleMode.STRETCH || scaleMode == ScaleMode.CROP) parentWidth else (sourceWidth * ratio).toInt().coerceAtLeast(1)
+        val measuredHeight = if (scaleMode == ScaleMode.STRETCH || scaleMode == ScaleMode.CROP) parentHeight else (sourceHeight * ratio).toInt().coerceAtLeast(1)
+        super.onMeasure(MeasureSpec.makeMeasureSpec(measuredWidth, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(measuredHeight, MeasureSpec.EXACTLY))
     }
 }
 
@@ -1220,7 +1144,6 @@ class MediaCenterActivity : Activity() {
         videoProgressTask = null
         currentIndex = index
         val item = tracks[index]
-        releaseVideoOnly()
         stopPlayer()
         videoPlayingAsMusic = item.isVideo
         root.removeAllViews()
@@ -1228,16 +1151,14 @@ class MediaCenterActivity : Activity() {
             scaleType = ImageView.ScaleType.CENTER_CROP
             setBackgroundColor(if (light) Color.rgb(180,190,200) else if (themeMode == "purple") Color.rgb(46,35,72) else Color.rgb(18,18,22))
         }
-        val backdropTarget = BlurTarget(this)
-        backdropTarget.addView(backdrop, FrameLayout.LayoutParams(-1, -1))
+        root.addView(backdrop, FrameLayout.LayoutParams(-1, -1))
         val shade = View(this).apply {
             val tint = Color.argb(if (light) 42 else 58, Color.red(themeAccent), Color.green(themeAccent), Color.blue(themeAccent))
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 if (light) intArrayOf(tint, 0x66000000, 0xDD111820.toInt())
                 else intArrayOf(tint, 0x88000000.toInt(), 0xEE080A10.toInt()))
         }
-        backdropTarget.addView(shade, FrameLayout.LayoutParams(-1, -1))
-        root.addView(backdropTarget, FrameLayout.LayoutParams(-1, -1))
+        root.addView(shade, FrameLayout.LayoutParams(-1, -1))
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(8), dp(22), dp(18))
@@ -1245,7 +1166,7 @@ class MediaCenterActivity : Activity() {
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         top.addView(MusicBackIconView(this).apply {
             contentDescription = "Back to library"
-            background = glassAudioControlBackground()
+            background = audioControlBlueBackground()
             elevation = 0f
             // The icon is drawn from the view center, independent of font metrics.
             setOnClickListener { showLibrary() }
@@ -1423,9 +1344,6 @@ class MediaCenterActivity : Activity() {
         // padded music page, so it reaches both screen edges and the true bottom.
         root.addView(musicSmoke, FrameLayout.LayoutParams(-1, dp(106), Gravity.BOTTOM))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
-        addFrostedGlass(top.getChildAt(0), backdropTarget, top)
-        listOf(prev, play, next).forEach { addFrostedGlass(it, backdropTarget, controls) }
-        listOf(repeat, more).forEach { addFrostedGlass(it, backdropTarget, controlArea) }
 
         val art = loadArtwork(item.uri)
         currentArt = art
@@ -1733,7 +1651,7 @@ class MediaCenterActivity : Activity() {
         }
     }
 
-    private fun seekVideoPrecisely(video: ScalableVideoView, targetMs: Int) {
+    private fun seekVideoPrecisely(video: VideoView, targetMs: Int) {
         val target = targetMs.coerceIn(0, video.duration.coerceAtLeast(0))
         val mediaPlayer = activeVideoPlayer
         if (Build.VERSION.SDK_INT >= 26 && mediaPlayer != null) {
@@ -1755,7 +1673,6 @@ class MediaCenterActivity : Activity() {
         stopPlayer()
         videoProgressTask?.let { handler.removeCallbacks(it) }
         videoProgressTask = null
-        findViewWithTag<ScalableVideoView>("nex_video_view")?.stopPlayback()
         root.removeAllViews()
         root.setBackgroundColor(Color.BLACK)
         setVideoImmersive(true)
@@ -1769,11 +1686,9 @@ class MediaCenterActivity : Activity() {
             tag = "nex_video_view"
             scaleMode = videoScaleMode
             setBackgroundColor(Color.TRANSPARENT)
-            keepScreenOn = true
+            holder.setKeepScreenOn(true)
         }
-        val videoTarget = BlurTarget(this)
-        videoTarget.addView(video, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
-        page.addView(videoTarget, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+        page.addView(video, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
          
 
         val top = LinearLayout(this).apply {
@@ -1826,7 +1741,7 @@ class MediaCenterActivity : Activity() {
                 setTextColor(Color.WHITE)
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 gravity = Gravity.CENTER
-                background = glassAudioControlBackground()
+                background = audioControlBlueBackground()
                 contentDescription = if (forward) "Forward 10 seconds" else "Rewind 10 seconds"
             }
             holder.addView(ten, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER))
@@ -1834,7 +1749,7 @@ class MediaCenterActivity : Activity() {
             holder.setOnClickListener { action() }
         }
         centerControl(R.drawable.ic_video_rewind, { seekVideoPrecisely(video, (video.currentPosition - 10_000).coerceAtLeast(0)) }, 62, false)
-        val playHolder = FrameLayout(this).apply { background = glassAudioControlBackground() }
+        val playHolder = FrameLayout(this).apply { background = audioControlBlueBackground() }
         val playShadow = ImageView(this).apply {
             tag = "nex_video_play_shadow"
             setImageResource(R.drawable.ic_video_pause)
@@ -1886,7 +1801,7 @@ class MediaCenterActivity : Activity() {
         }
         fun tool(iconResource: Int, description: String, action: () -> Unit) {
             val holder = FrameLayout(this).apply {
-                background = glassAudioControlBackground()
+                background = audioControlBlueBackground()
             }
             val icon = ImageView(this).apply {
                 setImageResource(iconResource)
@@ -1898,7 +1813,7 @@ class MediaCenterActivity : Activity() {
             holder.setOnClickListener { action() }
         }
         val lockTool = FrameLayout(this).apply {
-            background = glassAudioControlBackground()
+            background = audioControlBlueBackground()
         }
         val lockIcon = ImageView(this).apply {
             setImageResource(R.drawable.ic_video_lock)
@@ -2061,7 +1976,7 @@ class MediaCenterActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(20), dp(12), dp(20), dp(12))
-            background = glassHudBackground(22)
+            background = hudBlueBackground(22)
             visibility = View.GONE
             elevation = dp(8).toFloat()
         }
@@ -2076,11 +1991,6 @@ class MediaCenterActivity : Activity() {
         gestureHud.addView(gestureHudTitle, lp(dp(176), dp(30)))
         gestureHud.addView(gestureHudTrack, lp(dp(176), dp(6)).apply { topMargin = dp(8) })
         page.addView(gestureHud, FrameLayout.LayoutParams(dp(220), dp(78), Gravity.CENTER))
-        addFrostedGlass(top.getChildAt(0), videoTarget, top)
-        addFrostedGlass(top.getChildAt(top.childCount - 1), videoTarget, top)
-        for (i in 0 until center.childCount) addFrostedGlass(center.getChildAt(i), videoTarget, center)
-        for (i in 0 until toolbar.childCount) addFrostedGlass(toolbar.getChildAt(i), videoTarget, toolbar)
-        addFrostedGlass(gestureHud, videoTarget, page)
         var controlsVisible = true
         var longPressActive = false
         var gestureSide = 0
@@ -2385,7 +2295,7 @@ class MediaCenterActivity : Activity() {
         })
     }
 
-    private fun showVideoSleepTimer(video: ScalableVideoView) {
+    private fun showVideoSleepTimer(video: VideoView) {
         val dialog = Dialog(this)
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -2494,7 +2404,7 @@ class MediaCenterActivity : Activity() {
         })
     }
 
-    private fun setVideoSleepTimer(video: ScalableVideoView, minutes: Int) {
+    private fun setVideoSleepTimer(video: VideoView, minutes: Int) {
         sleepTimer?.let { handler.removeCallbacks(it) }
         val task = Runnable { video.pause(); toast("Sleep timer finished") }
         sleepTimer = task; handler.postDelayed(task, minutes * 60_000L)
@@ -2900,7 +2810,7 @@ class MediaCenterActivity : Activity() {
         stopLocalMediaSession()
     }
 
-    private fun releaseVideoOnly() { findViewWithTag<ScalableVideoView>("nex_video_view")?.stopPlayback() }
+    private fun releaseVideoOnly() { /* VideoView releases its own playback when its view is removed. */ }
 
     private fun <T : View> findViewWithTag(tag: String): T? = root.findViewWithTag(tag) as? T
 
@@ -2918,7 +2828,7 @@ class MediaCenterActivity : Activity() {
             "next" -> "Next"
             else -> "More options"
         }
-        background = glassAudioControlBackground()
+        background = audioControlBlueBackground()
         elevation = 0f
         setOnClickListener {
             animate().cancel()
@@ -2977,38 +2887,17 @@ class MediaCenterActivity : Activity() {
         cornerRadius = dp(radius).toFloat()
     }
 
-    private fun addFrostedGlass(view: View, target: BlurTarget, parent: ViewGroup, radius: Float = 18f) {
-        val index = parent.indexOfChild(view)
-        if (index < 0) return
-        val params = view.layoutParams
-        parent.removeViewAt(index)
-        val wrapper = FrameLayout(this)
-        val blur = BlurView(this).apply {
-            setupWith(target).setFrameClearDrawable(window.decorView.background)
-                .setBlurRadius(radius).setOverlayColor(0x2AFFFFFF)
-            isClickable = false
-            isFocusable = false
-        }
-        wrapper.addView(blur, FrameLayout.LayoutParams(-1, -1))
-        wrapper.addView(view, FrameLayout.LayoutParams(-1, -1))
-        parent.addView(wrapper, index, params)
-    }
-
-    private fun glassAudioControlBackground() = GradientDrawable(
-        GradientDrawable.Orientation.TL_BR,
-        intArrayOf(0x2CFFFFFF, 0x16FFFFFF, 0x24FFFFFF)
-    ).apply {
+    private fun audioControlBlueBackground() = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
-        setStroke(dp(1), 0x48FFFFFF)
+        setColor(0xFF2787D8.toInt())
+        setStroke(dp(1), 0xFF78C5FF.toInt())
     }
 
     // Rounded translucent glass surface for in-player volume, brightness and speed HUDs.
-    private fun glassHudBackground(radius: Int) = GradientDrawable(
-        GradientDrawable.Orientation.TL_BR,
-        intArrayOf(0x50FFFFFF, 0x2AFFFFFF, 0x42FFFFFF)
-    ).apply {
+    private fun hudBlueBackground(radius: Int) = GradientDrawable().apply {
+        setColor(0xE62B83C9.toInt())
         cornerRadius = dp(radius).toFloat()
-        setStroke(dp(1), 0x88000000.toInt())
+        setStroke(dp(1), 0xFF78C5FF.toInt())
     }
 
     private fun lp(w: Int, h: Int, weight: Float = 0f) = LinearLayout.LayoutParams(w, h, weight)
