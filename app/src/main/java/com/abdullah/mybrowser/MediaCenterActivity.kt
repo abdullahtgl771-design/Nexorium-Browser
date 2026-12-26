@@ -2804,7 +2804,7 @@ class MediaCenterActivity : Activity() {
         GradientDrawable.Orientation.TL_BR,
         intArrayOf(0x2CFFFFFF, 0x16FFFFFF, 0x24FFFFFF)
     ).apply {
-        cornerRadius = dp(13).toFloat()
+        shape = GradientDrawable.OVAL
         setStroke(dp(1), 0x48FFFFFF)
     }
 
