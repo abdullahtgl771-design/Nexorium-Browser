@@ -1744,51 +1744,60 @@ class MediaCenterActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
         }
         fun centerControl(iconResource: Int, action: () -> Unit, width: Int, forward: Boolean) {
-            val holder = FrameLayout(this)
+            val holder = FrameLayout(this).apply {
+                background = null
+                foreground = null
+                isClickable = true
+                isFocusable = true
+                contentDescription = if (forward) "Forward 10 seconds" else "Rewind 10 seconds"
+            }
+            val icon = ImageView(this).apply {
+                setImageResource(iconResource)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                background = null
+                contentDescription = null
+            }
+            holder.addView(icon, FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER).apply {
+                topMargin = dp(-5)
+            })
             val ten = TextView(this).apply {
-                text = if (forward) "+10" else "−10"
-                textSize = 12f
+                text = "10"
+                textSize = 10f
                 setTextColor(Color.WHITE)
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 gravity = Gravity.CENTER
                 background = null
-                contentDescription = if (forward) "Forward 10 seconds" else "Rewind 10 seconds"
             }
-            holder.addView(ten, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER))
+            holder.addView(ten, FrameLayout.LayoutParams(dp(22), dp(16), Gravity.CENTER).apply {
+                topMargin = dp(23)
+            })
             center.addView(holder, lp(dp(width), dp(66)))
             holder.setOnClickListener { action() }
         }
         centerControl(R.drawable.ic_video_rewind, { seekVideoPrecisely(video, (video.currentPosition - 10_000).coerceAtLeast(0)) }, 62, false)
-        val playHolder = FrameLayout(this).apply { background = null }
-        val playShadow = ImageView(this).apply {
-            tag = "nex_video_play_shadow"
-            setImageResource(R.drawable.ic_video_pause)
-            setColorFilter(Color.BLACK, android.graphics.PorterDuff.Mode.SRC_IN)
-            alpha = 0.42f
-            scaleType = ImageView.ScaleType.FIT_CENTER
+        val playHolder = FrameLayout(this).apply {
+            background = null
+            foreground = null
+            isClickable = true
+            isFocusable = true
         }
-        playHolder.addView(playShadow, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER).apply {
-            topMargin = dp(1)
-        })
         val playPause = ImageView(this).apply {
             tag = "nex_video_play_pause"
             setImageResource(R.drawable.ic_video_pause)
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "Pause"
         }
-        playHolder.addView(playPause, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
+        playHolder.addView(playPause, FrameLayout.LayoutParams(dp(38), dp(38), Gravity.CENTER))
         center.addView(playHolder, lp(dp(66), dp(66)))
         playHolder.setOnClickListener {
             if (video.isPlaying) {
                 video.pause()
                 playPause.setImageResource(R.drawable.ic_video_play)
-                playShadow.setImageResource(R.drawable.ic_video_play)
                 playPause.contentDescription = "Play"
                 videoCurrentlyPlaying = false
             } else {
                 video.start()
                 playPause.setImageResource(R.drawable.ic_video_pause)
-                playShadow.setImageResource(R.drawable.ic_video_pause)
                 playPause.contentDescription = "Pause"
                 videoCurrentlyPlaying = true
             }
@@ -2917,22 +2926,24 @@ class MediaCenterActivity : Activity() {
         if (index < 0) return
         val params = view.layoutParams
         parent.removeViewAt(index)
-        val wrapper = FrameLayout(this).apply {
-            clipChildren = true
-            clipToPadding = true
-        }
         val shape = GradientDrawable().apply {
-            if (circular) shape = GradientDrawable.OVAL else cornerRadius = dp(18).toFloat()
+            if (circular) this.shape = GradientDrawable.OVAL else cornerRadius = dp(18).toFloat()
             setColor(0x1EFFFFFF)
             setStroke(dp(1), 0x42FFFFFF)
         }
-        val blur = BlurView(this).apply {
+        val wrapper = FrameLayout(this).apply {
             background = shape
+            foreground = shape
             clipToOutline = true
+            clipChildren = true
+            clipToPadding = true
+        }
+        val blur = BlurView(this).apply {
+            background = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
             setupWith(target)
-                .setFrameClearDrawable(window.decorView.background)
+                .setFrameClearDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
                 .setBlurRadius(radius)
-                .setOverlayColor(0x1EFFFFFF)
+                .setOverlayColor(0x12FFFFFF)
             isClickable = false
             isFocusable = false
         }
