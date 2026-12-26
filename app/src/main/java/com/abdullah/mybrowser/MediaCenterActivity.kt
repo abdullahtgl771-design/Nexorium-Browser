@@ -119,6 +119,8 @@ private class AudioControlIconView(
     }
     var playing = true
         set(value) { field = value; invalidate() }
+    var repeatOne = false
+        set(value) { field = value; invalidate() }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -147,6 +149,15 @@ private class AudioControlIconView(
                 canvas.drawPath(android.graphics.Path().apply {
                     moveTo(cx - u * .34f, cy + u * .98f); lineTo(cx - u * .75f, cy + u * .62f); lineTo(cx - u * .23f, cy + u * .55f); close()
                 }, paint)
+                if (repeatOne) {
+                    val numberPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                        color = iconColor
+                        textAlign = Paint.Align.CENTER
+                        textSize = iconSize * 0.58f
+                        typeface = Typeface.create("sans-serif-bold", Typeface.BOLD)
+                    }
+                    canvas.drawText("1", cx, cy + numberPaint.textSize * 0.34f, numberPaint)
+                }
             }
             "previous", "next" -> {
                 val left = icon == "previous"
@@ -1200,7 +1211,11 @@ class MediaCenterActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(0, dp(22), 0, dp(8))
         }
-        val repeat = audioControl("repeat", dp(25), mutedColor) { repeatOne = !repeatOne; toast(if (repeatOne) "Repeat one" else "Repeat off") }
+        val repeat = audioControl("repeat", dp(25), mutedColor) {
+            repeatOne = !repeatOne
+            (it as AudioControlIconView).repeatOne = repeatOne
+            toast(if (repeatOne) "Repeat one" else "Repeat off")
+        }.apply { repeatOne = this@MediaCenterActivity.repeatOne }
         val prev = audioControl("previous", dp(27), Color.WHITE) { playPrevious() }
         val play = audioControl("play", dp(36), Color.WHITE, prominent = true) {
             val p = player
@@ -2723,10 +2738,8 @@ class MediaCenterActivity : Activity() {
             "next" -> "Next"
             else -> "More options"
         }
-        if (prominent) {
-            background = null
-            elevation = 0f
-        }
+        background = glassAudioControlBackground()
+        elevation = 0f
         setOnClickListener {
             animate().cancel()
             scaleX = 0.88f
@@ -2782,6 +2795,14 @@ class MediaCenterActivity : Activity() {
     private fun rounded(color: Int, radius: Int) = GradientDrawable().apply {
         setColor(color)
         cornerRadius = dp(radius).toFloat()
+    }
+
+    private fun glassAudioControlBackground() = GradientDrawable(
+        GradientDrawable.Orientation.TL_BR,
+        intArrayOf(0x42FFFFFF, 0x18FFFFFF, 0x28FFFFFF)
+    ).apply {
+        cornerRadius = dp(16).toFloat()
+        setStroke(dp(1), 0x70FFFFFF)
     }
 
     private fun lp(w: Int, h: Int, weight: Float = 0f) = LinearLayout.LayoutParams(w, h, weight)
