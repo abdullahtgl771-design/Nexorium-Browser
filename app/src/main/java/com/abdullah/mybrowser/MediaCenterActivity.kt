@@ -52,32 +52,45 @@ private class ThemedRoundedProgressDrawable(
 ) : Drawable() {
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = trackColor
-        style = Paint.Style.FILL
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeWidth = dpPx(5f)
     }
+    // Broad, low-opacity outer haze. Round-capped strokes avoid rectangular
+    // blur silhouettes and let the smoke fade naturally at both ends.
     private val ambientPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-        color = (ambientColor and 0x00FFFFFF) or 0x52000000
-        maskFilter = BlurMaskFilter(radius * 2.8f, BlurMaskFilter.Blur.NORMAL)
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeWidth = dpPx(13f)
+        color = (ambientColor and 0x00FFFFFF) or 0x75000000
+        maskFilter = BlurMaskFilter(radius * 3.8f, BlurMaskFilter.Blur.NORMAL)
     }
+    // Brighter inner colored haze, deliberately stronger than the outer layer.
     private val middleGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-        color = (ambientColor and 0x00FFFFFF) or 0x66000000
-        maskFilter = BlurMaskFilter(radius * 1.55f, BlurMaskFilter.Blur.NORMAL)
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeWidth = dpPx(8f)
+        color = (ambientColor and 0x00FFFFFF) or 0xA0000000.toInt()
+        maskFilter = BlurMaskFilter(radius * 2.0f, BlurMaskFilter.Blur.NORMAL)
     }
     private val innerGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.FILL
-        color = 0x77FFFFFF
-        maskFilter = BlurMaskFilter(radius * 0.85f, BlurMaskFilter.Blur.NORMAL)
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeWidth = dpPx(5f)
+        color = 0x99FFFFFF.toInt()
+        maskFilter = BlurMaskFilter(radius * 1.05f, BlurMaskFilter.Blur.NORMAL)
     }
     private val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = progressColor
-        style = Paint.Style.FILL
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeWidth = dpPx(5f)
     }
 
     fun setAmbientColor(color: Int) {
         val colorRgb = color and 0x00FFFFFF
-        ambientPaint.color = colorRgb or 0x52000000
-        middleGlowPaint.color = colorRgb or 0x66000000
+        ambientPaint.color = colorRgb or 0x75000000
+        middleGlowPaint.color = colorRgb or 0xA0000000.toInt()
         invalidateSelf()
     }
 
@@ -88,32 +101,24 @@ private class ThemedRoundedProgressDrawable(
         val right = b.right.toFloat()
         val centerY = b.exactCenterY()
         val width = b.width().toFloat()
-        val coreHalfHeight = dpPx(2.5f)
-        val glowHalfHeight = dpPx(4f)
-        val trackHalfHeight = dpPx(2.5f)
-        val trackRect = RectF(left, centerY - trackHalfHeight, right, centerY + trackHalfHeight)
-        canvas.drawRoundRect(trackRect, trackHalfHeight, trackHalfHeight, trackPaint)
+        val trackInset = dpPx(3f)
+        val trackLeft = left + trackInset
+        val trackRight = right - trackInset
+        canvas.drawLine(trackLeft, centerY, trackRight, centerY, trackPaint)
 
         val fraction = level.coerceIn(0, 10000) / 10000f
         val playedRight = left + width * fraction
         if (playedRight > left) {
-            val playedWidth = playedRight - left
-            val edgeInset = minOf(dpPx(2f), playedWidth * 0.12f)
-            val glowRect = RectF(
-                left + edgeInset,
-                centerY - glowHalfHeight,
-                playedRight - edgeInset * 0.35f,
-                centerY + glowHalfHeight
-            )
-            if (glowRect.width() > 0f) {
-                val glowRadius = minOf(glowHalfHeight, glowRect.width() / 2f)
-                canvas.drawRoundRect(glowRect, glowRadius, glowRadius, ambientPaint)
-                canvas.drawRoundRect(glowRect, glowRadius, glowRadius, middleGlowPaint)
-                canvas.drawRoundRect(glowRect, glowRadius, glowRadius, innerGlowPaint)
+            val startX = left + dpPx(2.5f)
+            val endX = playedRight.coerceAtLeast(startX)
+            if (endX > startX) {
+                // Draw the wide ambient haze first, then the stronger middle
+                // haze, a soft white inner halo, and finally the crisp white bar.
+                canvas.drawLine(startX, centerY, endX, centerY, ambientPaint)
+                canvas.drawLine(startX, centerY, endX, centerY, middleGlowPaint)
+                canvas.drawLine(startX, centerY, endX, centerY, innerGlowPaint)
+                canvas.drawLine(startX, centerY, endX, centerY, progressPaint)
             }
-            val core = RectF(left, centerY - coreHalfHeight, playedRight, centerY + coreHalfHeight)
-            val coreRadius = minOf(coreHalfHeight, playedWidth / 2f)
-            canvas.drawRoundRect(core, coreRadius, coreRadius, progressPaint)
         }
     }
 
