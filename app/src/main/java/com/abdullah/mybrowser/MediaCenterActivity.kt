@@ -56,16 +56,8 @@ private class ThemedRoundedProgressDrawable(
         strokeCap = Paint.Cap.ROUND
         strokeWidth = dpPx(5f)
     }
-    // Broad, low-opacity outer haze. Round-capped strokes avoid rectangular
-    // blur silhouettes and let the smoke fade naturally at both ends.
-    private val ambientPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        strokeWidth = dpPx(13f)
-        color = (ambientColor and 0x00FFFFFF) or 0x75000000
-        maskFilter = BlurMaskFilter(radius * 3.8f, BlurMaskFilter.Blur.NORMAL)
-    }
-    // Brighter inner colored haze, deliberately stronger than the outer layer.
+    // Single colored middle glow; the extra outer glow layer is intentionally removed.
+    // A short end fade gives the glow a clean finish instead of a blunt cutoff.
     private val middleGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
@@ -89,7 +81,6 @@ private class ThemedRoundedProgressDrawable(
 
     fun setAmbientColor(color: Int) {
         val colorRgb = color and 0x00FFFFFF
-        ambientPaint.color = colorRgb or 0x75000000
         middleGlowPaint.color = colorRgb or 0xA0000000.toInt()
         invalidateSelf()
     }
@@ -112,10 +103,33 @@ private class ThemedRoundedProgressDrawable(
             val startX = left + dpPx(2.5f)
             val endX = playedRight.coerceAtLeast(startX)
             if (endX > startX) {
-                // Draw the wide ambient haze first, then the stronger middle
-                // haze, a soft white inner halo, and finally the crisp white bar.
-                canvas.drawLine(startX, centerY, endX, centerY, ambientPaint)
+                // Keep only the colored middle glow. Fade its final section smoothly
+                // so the endpoint finishes softly instead of looking abruptly cut.
+                val glowColor = (middleGlowPaint.color and 0x00FFFFFF) or 0xA0000000.toInt()
+                middleGlowPaint.shader = android.graphics.LinearGradient(
+                    startX, centerY, endX, centerY,
+                    intArrayOf(glowColor, glowColor, glowColor and 0x00FFFFFF),
+                    floatArrayOf(0f, 0.84f, 1f),
+                    Shader.TileMode.CLAMP
+                )
                 canvas.drawLine(startX, centerY, endX, centerY, middleGlowPaint)
+                middleGlowPaint.shader = null
+
+                // A compact ambient bloom at the leading tip, not along the whole bar.
+                val headGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.WHITE
+                    shader = android.graphics.RadialGradient(
+                        startX, centerY, dpPx(15f),
+                        intArrayOf(
+                            (middleGlowPaint.color and 0x00FFFFFF) or 0xB0000000.toInt(),
+                            (middleGlowPaint.color and 0x00FFFFFF) or 0x58000000,
+                            (middleGlowPaint.color and 0x00FFFFFF)
+                        ),
+                        floatArrayOf(0f, 0.42f, 1f),
+                        Shader.TileMode.CLAMP
+                    )
+                }
+                canvas.drawCircle(startX, centerY, dpPx(15f), headGlowPaint)
                 canvas.drawLine(startX, centerY, endX, centerY, innerGlowPaint)
                 canvas.drawLine(startX, centerY, endX, centerY, progressPaint)
             }
@@ -135,7 +149,6 @@ private class ThemedRoundedProgressDrawable(
 
     override fun setAlpha(alpha: Int) {
         trackPaint.alpha = alpha
-        ambientPaint.alpha = alpha
         middleGlowPaint.alpha = alpha
         innerGlowPaint.alpha = alpha
         progressPaint.alpha = alpha
@@ -1139,6 +1152,8 @@ class MediaCenterActivity : Activity() {
             gravity = Gravity.CENTER
             background = glassAudioControlBackground()
             elevation = 0f
+            // Optical baseline correction: center the chevron within its glass circle.
+            translationY = -dp(2).toFloat()
             setOnClickListener { showLibrary() }
         }, lp(dp(44), dp(44)))
         top.addView(label("NOW PLAYING", 12, themeAccent, true).apply { gravity = Gravity.CENTER }, lp(0, dp(48), 1f))
