@@ -61,16 +61,16 @@ private class ThemedRoundedProgressDrawable(
     private val middleGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
-        strokeWidth = dpPx(8f)
-        color = (ambientColor and 0x00FFFFFF) or 0xA0000000.toInt()
-        maskFilter = BlurMaskFilter(radius * 2.0f, BlurMaskFilter.Blur.NORMAL)
+        strokeWidth = dpPx(6f)
+        color = (ambientColor and 0x00FFFFFF) or 0x30000000
+        maskFilter = BlurMaskFilter(radius * 1.35f, BlurMaskFilter.Blur.NORMAL)
     }
     private val innerGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeWidth = dpPx(5f)
-        color = 0x99FFFFFF.toInt()
-        maskFilter = BlurMaskFilter(radius * 1.05f, BlurMaskFilter.Blur.NORMAL)
+        color = 0x38FFFFFF
+        maskFilter = BlurMaskFilter(radius * 0.72f, BlurMaskFilter.Blur.NORMAL)
     }
     private val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = progressColor
@@ -81,7 +81,7 @@ private class ThemedRoundedProgressDrawable(
 
     fun setAmbientColor(color: Int) {
         val colorRgb = color and 0x00FFFFFF
-        middleGlowPaint.color = colorRgb or 0xA0000000.toInt()
+        middleGlowPaint.color = colorRgb or 0x30000000
         invalidateSelf()
     }
 
@@ -105,7 +105,7 @@ private class ThemedRoundedProgressDrawable(
             if (endX > startX) {
                 // Keep only the colored middle glow. Fade its final section smoothly
                 // so the endpoint finishes softly instead of looking abruptly cut.
-                val glowColor = (middleGlowPaint.color and 0x00FFFFFF) or 0xA0000000.toInt()
+                val glowColor = (middleGlowPaint.color and 0x00FFFFFF) or 0x30000000
                 middleGlowPaint.shader = android.graphics.LinearGradient(
                     startX, centerY, endX, centerY,
                     intArrayOf(glowColor, glowColor, glowColor and 0x00FFFFFF),
@@ -144,6 +144,34 @@ private class ThemedRoundedProgressDrawable(
 
     @Deprecated("Deprecated in Android")
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+}
+
+private class MusicBackIconView(context: android.content.Context) : View(context) {
+    private val iconPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = dp(2.2f)
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val cx = width / 2f
+        val cy = height / 2f
+        val unit = dp(1f)
+        val path = android.graphics.Path().apply {
+            // A balanced, compact return-arrow mark with a short horizontal tail.
+            moveTo(cx + 5.5f * unit, cy)
+            lineTo(cx - 5.0f * unit, cy)
+            moveTo(cx - 0.5f * unit, cy - 5.0f * unit)
+            lineTo(cx - 5.5f * unit, cy)
+            lineTo(cx - 0.5f * unit, cy + 5.0f * unit)
+        }
+        canvas.drawPath(path, iconPaint)
+    }
+
+    private fun dp(value: Float): Float = value * resources.displayMetrics.density
 }
 
 private class AudioControlIconView(
@@ -1136,13 +1164,11 @@ class MediaCenterActivity : Activity() {
             setPadding(dp(22), dp(8), dp(22), dp(18))
         }
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-        top.addView(label("←", 27, Color.WHITE, true).apply {
-            gravity = Gravity.CENTER
-            includeFontPadding = false
+        top.addView(MusicBackIconView(this).apply {
+            contentDescription = "Back to library"
             background = glassAudioControlBackground()
             elevation = 0f
-            // Use a true centered arrow glyph; the previous chevron sat low in the glass.
-            translationY = 0f
+            // The icon is drawn from the view center, independent of font metrics.
             setOnClickListener { showLibrary() }
         }, lp(dp(44), dp(44)))
         top.addView(label("NOW PLAYING", 12, themeAccent, true).apply { gravity = Gravity.CENTER }, lp(0, dp(48), 1f))
