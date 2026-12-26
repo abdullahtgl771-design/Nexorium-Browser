@@ -1209,7 +1209,7 @@ class MediaCenterActivity : Activity() {
         val controlArea = FrameLayout(this)
         val controls = LinearLayout(this).apply {
             gravity = Gravity.CENTER
-            setPadding(0, dp(22), 0, dp(8))
+            setPadding(0, dp(8), 0, dp(8))
         }
         val repeat = audioControl("repeat", dp(25), mutedColor) {
             repeatOne = !repeatOne
@@ -1237,14 +1237,14 @@ class MediaCenterActivity : Activity() {
         val more = audioControl("more", dp(25), mutedColor) { showAudioOptions(it) }
         fun glassControlParams(widthDp: Int, heightDp: Int): LinearLayout.LayoutParams =
             lp(dp(widthDp), dp(heightDp)).apply {
-                leftMargin = dp(4)
-                rightMargin = dp(4)
+                leftMargin = dp(5)
+                rightMargin = dp(5)
             }
-        controls.addView(repeat, glassControlParams(56, 56))
-        controls.addView(prev, glassControlParams(56, 56))
-        controls.addView(play, glassControlParams(66, 66))
-        controls.addView(next, glassControlParams(56, 56))
-        controls.addView(more, glassControlParams(56, 56))
+        controls.addView(repeat, glassControlParams(52, 52))
+        controls.addView(prev, glassControlParams(52, 52))
+        controls.addView(play, glassControlParams(62, 62))
+        controls.addView(next, glassControlParams(52, 52))
+        controls.addView(more, glassControlParams(52, 52))
         controlArea.addView(controls, FrameLayout.LayoutParams(-1, dp(88), Gravity.TOP))
         page.addView(controlArea, lp(-1, dp(106)).apply {
             bottomMargin = -dp(18)
