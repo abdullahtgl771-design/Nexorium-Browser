@@ -1704,11 +1704,7 @@ class MainActivity : Activity() {
         hudBox.orientation = LinearLayout.VERTICAL
         hudBox.gravity = Gravity.CENTER_HORIZONTAL
         hudBox.setPadding(dp(22), dp(14), dp(22), dp(14))
-        val hb = GradientDrawable()
-        hb.setColor(Color.argb(190, 12, 10, 28))
-        hb.cornerRadius = dp(18).toFloat()
-        hb.setStroke(dp(1), Color.argb(0x40, 255, 255, 255))
-        hudBox.background = hb
+        hudBox.background = glassHudBackground(18)
         hudText = TextView(this)
         hudText.setTextColor(Color.parseColor("#FFFFFF"))
         hudText.textSize = 15f
@@ -2148,6 +2144,15 @@ class MainActivity : Activity() {
         showHud("Volume " + (v * 100).toInt() + "%", (v * 100).toInt())
     }
 
+
+    // Match the in-app player's translucent rounded glass HUD treatment.
+    private fun glassHudBackground(radius: Int) = GradientDrawable(
+        GradientDrawable.Orientation.TL_BR,
+        intArrayOf(0x50FFFFFF, 0x2AFFFFFF, 0x42FFFFFF)
+    ).apply {
+        cornerRadius = dp(radius).toFloat()
+        setStroke(dp(1), 0x88000000.toInt())
+    }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun lp(w: Int, h: Int, weight: Float = 0f) = LinearLayout.LayoutParams(w, h, weight)
