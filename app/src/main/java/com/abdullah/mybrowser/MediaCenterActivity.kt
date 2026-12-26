@@ -1137,7 +1137,7 @@ class MediaCenterActivity : Activity() {
         videoControlsLocked = false
         if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         setVideoImmersive(true)
-        // Transparent status-bar area lets the blurred artwork fill the very top edge.
+        // Keep the player artwork extending behind the transparent system bars.
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
         videoProgressTask?.let { handler.removeCallbacks(it) }
@@ -2893,7 +2893,7 @@ class MediaCenterActivity : Activity() {
         setStroke(dp(1), 0xFF78C5FF.toInt())
     }
 
-    // Rounded translucent glass surface for in-player volume, brightness and speed HUDs.
+    // Solid blue surface for in-player volume, brightness and speed HUDs.
     private fun hudBlueBackground(radius: Int) = GradientDrawable().apply {
         setColor(0xE62B83C9.toInt())
         cornerRadius = dp(radius).toFloat()
