@@ -61,7 +61,7 @@ private class ThemedRoundedProgressDrawable(
     }
     private val middleGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = 0x66DCD6FF
+        color = (ambientColor and 0x00FFFFFF) or 0x66000000
         maskFilter = BlurMaskFilter(radius * 1.55f, BlurMaskFilter.Blur.NORMAL)
     }
     private val innerGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -75,7 +75,9 @@ private class ThemedRoundedProgressDrawable(
     }
 
     fun setAmbientColor(color: Int) {
-        ambientPaint.color = (color and 0x00FFFFFF) or 0x52000000
+        val colorRgb = color and 0x00FFFFFF
+        ambientPaint.color = colorRgb or 0x52000000
+        middleGlowPaint.color = colorRgb or 0x66000000
         invalidateSelf()
     }
 
@@ -86,9 +88,9 @@ private class ThemedRoundedProgressDrawable(
         val right = b.right.toFloat()
         val centerY = b.exactCenterY()
         val width = b.width().toFloat()
-        val coreHalfHeight = dpPx(2f)
-        val glowHalfHeight = dpPx(3f)
-        val trackHalfHeight = dpPx(2f)
+        val coreHalfHeight = dpPx(2.5f)
+        val glowHalfHeight = dpPx(4f)
+        val trackHalfHeight = dpPx(2.5f)
         val trackRect = RectF(left, centerY - trackHalfHeight, right, centerY + trackHalfHeight)
         canvas.drawRoundRect(trackRect, trackHalfHeight, trackHalfHeight, trackPaint)
 
@@ -1220,8 +1222,8 @@ class MediaCenterActivity : Activity() {
             }
             thumbOffset = 0
             splitTrack = false
-            minimumHeight = dp(48)
-            maxHeight = dp(48)
+            minimumHeight = dp(80)
+            maxHeight = dp(80)
             setPadding(0, 0, 0, 0)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) { if (fromUser) findViewWithTag<TextView>("nex_audio_elapsed")?.text = time(p.toLong()) }
@@ -1239,7 +1241,7 @@ class MediaCenterActivity : Activity() {
         val timeRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         timeRow.addView(label("00:00", 12, 0xCCFFFFFF.toInt()).apply { tag = "nex_audio_elapsed" }, lp(0, -2, 1f))
         timeRow.addView(label(time(item.duration), 12, 0xCCFFFFFF.toInt()).apply { gravity = Gravity.END }, lp(-2, -2))
-        page.addView(seek, lp(-1, dp(48)).apply { topMargin = dp(8) })
+        page.addView(seek, lp(-1, dp(80)).apply { topMargin = dp(8) })
         page.addView(timeRow, lp(-1, dp(22)))
 
         val controlArea = FrameLayout(this)
@@ -1285,11 +1287,11 @@ class MediaCenterActivity : Activity() {
         ))
         // Place secondary actions at the far left and right edges.
         controlArea.addView(repeat, FrameLayout.LayoutParams(
-            dp(52), dp(52), Gravity.CENTER_VERTICAL or Gravity.START
-        ).apply { leftMargin = dp(8) })
+            dp(52), dp(52), Gravity.TOP or Gravity.START
+        ).apply { leftMargin = dp(8); topMargin = dp(18) })
         controlArea.addView(more, FrameLayout.LayoutParams(
-            dp(52), dp(52), Gravity.CENTER_VERTICAL or Gravity.END
-        ).apply { rightMargin = dp(8) })
+            dp(52), dp(52), Gravity.TOP or Gravity.END
+        ).apply { rightMargin = dp(8); topMargin = dp(18) })
         page.addView(controlArea, lp(-1, dp(106)).apply {
             bottomMargin = -dp(18)
         })
