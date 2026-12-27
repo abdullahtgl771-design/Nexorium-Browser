@@ -118,10 +118,10 @@ private class ThemedRoundedProgressDrawable(
 
                 // Elliptical halo follows the moving endpoint, like the HTML knob bloom.
                 endpointHaloPaint.shader = android.graphics.RadialGradient(
-                    endX, centerY, dpPx(40f),
+                    endX, centerY, dpPx(32f),
                     intArrayOf(
-                        ambientRgb or 0x99000000.toInt(),
-                        ambientRgb or 0x44000000,
+                        ambientRgb or 0x66000000.toInt(),
+                        ambientRgb or 0x2A000000,
                         Color.TRANSPARENT
                     ),
                     floatArrayOf(0f, 0.48f, 1f),
@@ -129,7 +129,7 @@ private class ThemedRoundedProgressDrawable(
                 )
                 canvas.save()
                 canvas.scale(1f, 0.65f, endX, centerY)
-                canvas.drawCircle(endX, centerY, dpPx(40f), endpointHaloPaint)
+                canvas.drawCircle(endX, centerY, dpPx(32f), endpointHaloPaint)
                 canvas.restore()
                 endpointHaloPaint.shader = null
 
