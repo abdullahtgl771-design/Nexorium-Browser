@@ -56,32 +56,33 @@ private class ThemedRoundedProgressDrawable(
         strokeCap = Paint.Cap.ROUND
         strokeWidth = dpPx(5f)
     }
-    // Single colored middle glow; the extra outer glow layer is intentionally removed.
-    // A short end fade gives the glow a clean finish instead of a blunt cutoff.
+    private var ambientGlowColor: Int = ambientColor
+    // Broad, soft bloom behind the played segment, matching the supplied HTML blur.
     private val middleGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
-        strokeWidth = dpPx(6f)
-        color = (ambientColor and 0x00FFFFFF) or 0x48000000
-        maskFilter = BlurMaskFilter(radius * 1.45f, BlurMaskFilter.Blur.NORMAL)
+        strokeWidth = dpPx(8f)
+        maskFilter = BlurMaskFilter(dpPx(14f), BlurMaskFilter.Blur.NORMAL)
     }
     private val innerGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeWidth = dpPx(5f)
-        color = 0x50FFFFFF
-        maskFilter = BlurMaskFilter(radius * 0.82f, BlurMaskFilter.Blur.NORMAL)
+        color = 0x70FFFFFF
+        maskFilter = BlurMaskFilter(dpPx(2.5f), BlurMaskFilter.Blur.NORMAL)
     }
     private val progressPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = progressColor
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeWidth = dpPx(5f)
     }
+    private val endpointHaloPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        isDither = true
+    }
 
     fun setAmbientColor(color: Int) {
-        val colorRgb = color and 0x00FFFFFF
-        middleGlowPaint.color = colorRgb or 0x48000000
+        ambientGlowColor = color
         invalidateSelf()
     }
 
@@ -103,20 +104,43 @@ private class ThemedRoundedProgressDrawable(
             val startX = left + dpPx(2.5f)
             val endX = playedRight.coerceAtLeast(startX)
             if (endX > startX) {
-                // Keep only the colored middle glow. Fade its final section smoothly
-                // so the endpoint finishes softly instead of looking abruptly cut.
-                val glowColor = (middleGlowPaint.color and 0x00FFFFFF) or 0x48000000
+                val ambientRgb = ambientGlowColor and 0x00FFFFFF
+                val glowColor = ambientRgb or 0x8C000000.toInt()
                 middleGlowPaint.shader = android.graphics.LinearGradient(
                     startX, centerY, endX, centerY,
-                    intArrayOf(glowColor, glowColor, glowColor and 0x00FFFFFF),
-                    floatArrayOf(0f, 0.84f, 1f),
+                    intArrayOf(Color.TRANSPARENT, glowColor, 0xFFE4DDFF.toInt()),
+                    floatArrayOf(0f, 0.5f, 1f),
                     Shader.TileMode.CLAMP
                 )
                 canvas.drawLine(startX, centerY, endX, centerY, middleGlowPaint)
                 middleGlowPaint.shader = null
 
+                // Elliptical halo follows the moving endpoint, like the HTML knob bloom.
+                endpointHaloPaint.shader = android.graphics.RadialGradient(
+                    endX, centerY, dpPx(40f),
+                    intArrayOf(
+                        ambientRgb or 0x99000000.toInt(),
+                        ambientRgb or 0x44000000,
+                        Color.TRANSPARENT
+                    ),
+                    floatArrayOf(0f, 0.48f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+                canvas.save()
+                canvas.scale(1f, 0.65f, endX, centerY)
+                canvas.drawCircle(endX, centerY, dpPx(40f), endpointHaloPaint)
+                canvas.restore()
+                endpointHaloPaint.shader = null
+
                 canvas.drawLine(startX, centerY, endX, centerY, innerGlowPaint)
+                progressPaint.shader = android.graphics.LinearGradient(
+                    startX, centerY, endX, centerY,
+                    intArrayOf(0xFF9590AE.toInt(), 0xFFD9D4F5.toInt(), progressColor),
+                    floatArrayOf(0f, 0.55f, 1f),
+                    Shader.TileMode.CLAMP
+                )
                 canvas.drawLine(startX, centerY, endX, centerY, progressPaint)
+                progressPaint.shader = null
             }
         }
     }
@@ -137,6 +161,7 @@ private class ThemedRoundedProgressDrawable(
         middleGlowPaint.alpha = alpha
         innerGlowPaint.alpha = alpha
         progressPaint.alpha = alpha
+        endpointHaloPaint.alpha = alpha
         invalidateSelf()
     }
 
