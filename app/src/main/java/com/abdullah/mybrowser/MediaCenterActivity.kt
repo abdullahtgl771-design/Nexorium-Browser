@@ -48,7 +48,8 @@ private class ThemedRoundedProgressDrawable(
     trackColor: Int,
     progressColor: Int,
     private val radius: Float,
-    ambientColor: Int
+    ambientColor: Int,
+    private val horizontalGlowInset: Float = 0f
 ) : Drawable() {
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = trackColor
@@ -90,10 +91,10 @@ private class ThemedRoundedProgressDrawable(
     override fun draw(canvas: Canvas) {
         val b = bounds
         if (b.isEmpty) return
-        val left = b.left.toFloat()
-        val right = b.right.toFloat()
+        val left = b.left.toFloat() + horizontalGlowInset
+        val right = b.right.toFloat() - horizontalGlowInset
         val centerY = b.exactCenterY()
-        val width = b.width().toFloat()
+        val width = (right - left).coerceAtLeast(0f)
         val trackInset = dpPx(3f)
         val trackLeft = left + trackInset
         val trackRight = right - trackInset
@@ -1810,7 +1811,7 @@ class MediaCenterActivity : Activity() {
             alpha = 0.42f
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        playHolder.addView(playShadow, FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER).apply {
+        playHolder.addView(playShadow, FrameLayout.LayoutParams(dp(27), dp(27), Gravity.CENTER).apply {
             topMargin = dp(1)
         })
         val playPause = ImageView(this).apply {
@@ -1819,8 +1820,8 @@ class MediaCenterActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = "Pause"
         }
-        playHolder.addView(playPause, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
-        center.addView(playHolder, lp(dp(62), dp(62)))
+        playHolder.addView(playPause, FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER))
+        center.addView(playHolder, lp(dp(56), dp(56)))
         playHolder.setOnClickListener {
             if (video.isPlaying) {
                 video.pause()
@@ -1912,7 +1913,8 @@ class MediaCenterActivity : Activity() {
             trackColor = if (light) 0x33000000 else 0x66FFFFFF,
             progressColor = Color.WHITE,
             radius = dp(8).toFloat(),
-            ambientColor = themeAccent
+            ambientColor = themeAccent,
+            horizontalGlowInset = dp(22).toFloat()
         )
         val seek = VideoProgressView(this).apply {
             contentDescription = "Video progress"
@@ -1980,10 +1982,10 @@ class MediaCenterActivity : Activity() {
 
         if (portrait) {
             bottom.addView(toolbar, lp(-1, dp(52)))
-            bottom.addView(seek, lp(-1, dp(20)).apply { topMargin = dp(4) })
+            bottom.addView(seek, lp(-1, dp(56)).apply { topMargin = dp(4) })
             bottom.addView(timeRow, lp(-1, dp(18)))
         } else {
-            bottom.addView(seek, lp(-1, dp(20)))
+            bottom.addView(seek, lp(-1, dp(56)))
             bottom.addView(timeRow, lp(-1, dp(18)))
             bottom.addView(toolbar, lp(-1, dp(48)).apply { topMargin = dp(3) })
         }
@@ -2283,7 +2285,7 @@ class MediaCenterActivity : Activity() {
                         seek.progressMs = video.currentPosition
                         elapsed.text = time(video.currentPosition.toLong())
                     }
-                    handler.postDelayed(this, 250)
+                    handler.postDelayed(this, 16)
                 }
             }
             videoProgressTask = task
