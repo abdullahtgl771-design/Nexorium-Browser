@@ -1794,7 +1794,7 @@ class MediaCenterActivity : Activity() {
                 setTextColor(Color.WHITE)
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
                 gravity = Gravity.CENTER
-                background = glassAudioControlBackground()
+                background = liveBlurMusicControlBackground()
                 contentDescription = if (forward) "Forward 10 seconds" else "Rewind 10 seconds"
             }
             holder.addView(ten, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER))
@@ -1802,7 +1802,7 @@ class MediaCenterActivity : Activity() {
             holder.setOnClickListener { action() }
         }
         centerControl(R.drawable.ic_video_rewind, { seekVideoPrecisely(video, (video.currentPosition - 10_000).coerceAtLeast(0)) }, 62, false)
-        val playHolder = FrameLayout(this).apply { background = glassAudioControlBackground() }
+        val playHolder = FrameLayout(this).apply { background = liveBlurMusicControlBackground() }
         val playShadow = ImageView(this).apply {
             tag = "nex_video_play_shadow"
             setImageResource(R.drawable.ic_video_pause)
@@ -1810,7 +1810,7 @@ class MediaCenterActivity : Activity() {
             alpha = 0.42f
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        playHolder.addView(playShadow, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER).apply {
+        playHolder.addView(playShadow, FrameLayout.LayoutParams(dp(30), dp(30), Gravity.CENTER).apply {
             topMargin = dp(1)
         })
         val playPause = ImageView(this).apply {
@@ -1820,7 +1820,7 @@ class MediaCenterActivity : Activity() {
             contentDescription = "Pause"
         }
         playHolder.addView(playPause, FrameLayout.LayoutParams(dp(34), dp(34), Gravity.CENTER))
-        center.addView(playHolder, lp(dp(70), dp(70)))
+        center.addView(playHolder, lp(dp(62), dp(62)))
         playHolder.setOnClickListener {
             if (video.isPlaying) {
                 video.pause()
@@ -1854,7 +1854,7 @@ class MediaCenterActivity : Activity() {
         }
         fun tool(iconResource: Int, description: String, action: () -> Unit) {
             val holder = FrameLayout(this).apply {
-                background = glassAudioControlBackground()
+                background = liveBlurMusicControlBackground()
             }
             val icon = ImageView(this).apply {
                 setImageResource(iconResource)
@@ -1866,7 +1866,7 @@ class MediaCenterActivity : Activity() {
             holder.setOnClickListener { action() }
         }
         val lockTool = FrameLayout(this).apply {
-            background = glassAudioControlBackground()
+            background = liveBlurMusicControlBackground()
         }
         val lockIcon = ImageView(this).apply {
             setImageResource(R.drawable.ic_video_lock)
@@ -1980,10 +1980,10 @@ class MediaCenterActivity : Activity() {
 
         if (portrait) {
             bottom.addView(toolbar, lp(-1, dp(52)))
-            bottom.addView(seek, lp(-1, dp(80)).apply { topMargin = dp(4) })
+            bottom.addView(seek, lp(-1, dp(20)).apply { topMargin = dp(4) })
             bottom.addView(timeRow, lp(-1, dp(18)))
         } else {
-            bottom.addView(seek, lp(-1, dp(80)))
+            bottom.addView(seek, lp(-1, dp(20)))
             bottom.addView(timeRow, lp(-1, dp(18)))
             bottom.addView(toolbar, lp(-1, dp(48)).apply { topMargin = dp(3) })
         }
@@ -2037,7 +2037,7 @@ class MediaCenterActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(dp(20), dp(12), dp(20), dp(12))
-            background = glassHudBackground(22)
+            background = liveBlurHudBackground(22)
             visibility = View.GONE
             elevation = dp(8).toFloat()
         }
@@ -2960,6 +2960,12 @@ class MediaCenterActivity : Activity() {
     // this is a restrained overlay, not a frosted-glass gradient.
     private fun liveBlurMusicControlBackground() = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
+        setColor(0x18000000)
+        setStroke(dp(1), 0x55FFFFFF)
+    }
+
+    private fun liveBlurHudBackground(radius: Int) = GradientDrawable().apply {
+        cornerRadius = dp(radius).toFloat()
         setColor(0x18000000)
         setStroke(dp(1), 0x55FFFFFF)
     }
