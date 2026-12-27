@@ -118,7 +118,7 @@ private class ThemedRoundedProgressDrawable(
 
                 // Elliptical halo follows the moving endpoint, like the HTML knob bloom.
                 endpointHaloPaint.shader = android.graphics.RadialGradient(
-                    endX, centerY, dpPx(32f),
+                    endX, centerY, dpPx(22f),
                     intArrayOf(
                         ambientRgb or 0x66000000.toInt(),
                         ambientRgb or 0x2A000000,
@@ -129,7 +129,7 @@ private class ThemedRoundedProgressDrawable(
                 )
                 canvas.save()
                 canvas.scale(1f, 0.65f, endX, centerY)
-                canvas.drawCircle(endX, centerY, dpPx(32f), endpointHaloPaint)
+                canvas.drawCircle(endX, centerY, dpPx(22f), endpointHaloPaint)
                 canvas.restore()
                 endpointHaloPaint.shader = null
 
@@ -217,6 +217,9 @@ private class AudioControlIconView(
         set(value) { field = value; invalidate() }
     var repeatOne = false
         set(value) { field = value; invalidate() }
+    var favorite = false
+        set(value) { field = value; invalidate() }
+    var activeColor: Int = iconColor
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -286,6 +289,22 @@ private class AudioControlIconView(
                         close()
                     }, paint)
                 }
+            }
+            "favorite" -> {
+                paint.color = if (favorite) activeColor else iconColor
+                paint.style = if (favorite) Paint.Style.FILL else Paint.Style.STROKE
+                paint.strokeWidth = iconSize * 0.105f
+                val heart = android.graphics.Path().apply {
+                    moveTo(cx, cy + u * .82f)
+                    cubicTo(cx - u * .20f, cy + u * .62f, cx - u * 1.02f, cy - u * .02f, cx - u * .82f, cy - u * .60f)
+                    cubicTo(cx - u * .62f, cy - u * 1.04f, cx - u * .14f, cy - u * 1.02f, cx, cy - u * .55f)
+                    cubicTo(cx + u * .14f, cy - u * 1.02f, cx + u * .62f, cy - u * 1.04f, cx + u * .82f, cy - u * .60f)
+                    cubicTo(cx + u * 1.02f, cy - u * .02f, cx + u * .20f, cy + u * .62f, cx, cy + u * .82f)
+                    close()
+                }
+                canvas.drawPath(heart, paint)
+                paint.style = Paint.Style.FILL
+                paint.color = iconColor
             }
             "more" -> {
                 val radius = u * .13f
@@ -1240,26 +1259,22 @@ class MediaCenterActivity : Activity() {
             setPadding(0, dp(4), 0, 0)
         }, lp(-1, -2))
         titleRow.addView(names, lp(0, -2, 1f))
-        val heart = label(if (prefs.getBoolean("media_fav_${item.uri}", false)) "♥" else "♡", 29,
-            if (prefs.getBoolean("media_fav_${item.uri}", false)) themeAccent else Color.WHITE, true).apply {
-            gravity = Gravity.CENTER
-            background = null
+        val heart = AudioControlIconView(this, "favorite", Color.WHITE, dp(23).toFloat()).apply {
+            favorite = prefs.getBoolean("media_fav_${item.uri}", false)
+            activeColor = themeAccent
+            background = glassAudioControlBackground()
             elevation = 0f
-            setShadowLayer(dp(5).toFloat(), 0f, 0f, if (prefs.getBoolean("media_fav_${item.uri}", false)) themeAccent else 0x66FFFFFF)
             contentDescription = "Favorite"
             setOnClickListener {
                 favorite = !prefs.getBoolean("media_fav_${item.uri}", false)
                 prefs.edit().putBoolean("media_fav_${item.uri}", favorite).apply()
-                text = if (favorite) "♥" else "♡"
-                setTextColor(if (favorite) themeAccent else Color.WHITE)
-                background = null
-                setShadowLayer(dp(5).toFloat(), 0f, 0f, if (favorite) themeAccent else 0x66FFFFFF)
+                this.favorite = favorite
                 animate().cancel()
-                scaleX = 0.82f
-                scaleY = 0.82f
-                animate().scaleX(1.16f).scaleY(1.16f).setDuration(145).withEndAction {
-                    animate().scaleX(1f).scaleY(1f).setDuration(115).start()
-                }.start()
+                scaleX = 0.88f
+                scaleY = 0.88f
+                animate().scaleX(1.08f).scaleY(1.08f).setDuration(150)
+                    .setInterpolator(android.view.animation.OvershootInterpolator(1.5f))
+                    .withEndAction { animate().scaleX(1f).scaleY(1f).setDuration(90).start() }.start()
             }
         }
         titleRow.addView(heart, lp(dp(48), dp(48)))
