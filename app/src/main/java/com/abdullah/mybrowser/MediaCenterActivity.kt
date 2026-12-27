@@ -2285,7 +2285,7 @@ class MediaCenterActivity : Activity() {
                         seek.progressMs = video.currentPosition
                         elapsed.text = time(video.currentPosition.toLong())
                     }
-                    handler.postDelayed(this, 16)
+                    handler.postDelayed(this, if (video.isPlaying) 16 else 250)
                 }
             }
             videoProgressTask = task
