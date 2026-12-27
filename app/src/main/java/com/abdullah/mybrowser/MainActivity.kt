@@ -1618,8 +1618,8 @@ class MainActivity : Activity() {
 
     private fun fsControlBackground(): GradientDrawable = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
-        setColor(Color.argb(150, 18, 18, 22))
-        setStroke(dp(1), Color.argb(55, 255, 255, 255))
+        setColor(0x18000000)
+        setStroke(dp(1), 0x55FFFFFF)
     }
 
     private fun buildFullscreenUi(frame: FrameLayout) {
@@ -1738,7 +1738,8 @@ class MainActivity : Activity() {
                 setTextColor(Color.WHITE)
                 gravity = Gravity.CENTER
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x99000000.toInt()) }
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x18000000)
+                setStroke(dp(1), 0x55FFFFFF) }
                 setOnClickListener { action() }
             }
         }
@@ -1746,7 +1747,7 @@ class MainActivity : Activity() {
         fsPlay = centerAction("Ⅱ", 25) {
             videoJs("if(v.paused){v.play()}else{v.pause()}")
         }
-        fsCenter.addView(fsPlay, lp(dp(68), dp(68)))
+        fsCenter.addView(fsPlay, lp(dp(60), dp(60)))
         fsCenter.addView(centerAction("+10", 13) { videoJs("v.currentTime=Math.min(v.duration||1e9,v.currentTime+10)") }, lp(dp(54), dp(54)))
         fs.addView(fsCenter, FrameLayout.LayoutParams(wc, dp(76), Gravity.CENTER))
 
@@ -1783,7 +1784,8 @@ class MainActivity : Activity() {
         }
         fun fsTool(icon: Int, description: String, action: () -> Unit) {
             val holder = FrameLayout(this).apply {
-                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xAA191919.toInt()) }
+                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x18000000)
+                    setStroke(dp(1), 0x55FFFFFF) }
                 contentDescription = description
                 setOnClickListener { action() }
             }
@@ -2148,10 +2150,10 @@ class MainActivity : Activity() {
     // Match the in-app player's translucent rounded glass HUD treatment.
     private fun glassHudBackground(radius: Int) = GradientDrawable(
         GradientDrawable.Orientation.TL_BR,
-        intArrayOf(0x50FFFFFF, 0x2AFFFFFF, 0x42FFFFFF)
+        intArrayOf(0x18000000, 0x18000000, 0x18000000)
     ).apply {
         cornerRadius = dp(radius).toFloat()
-        setStroke(dp(1), 0x88000000.toInt())
+        setStroke(dp(1), 0x55FFFFFF)
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
