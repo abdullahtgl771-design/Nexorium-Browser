@@ -529,6 +529,8 @@ private class VideoProgressView(context: android.content.Context) : View(context
     private val density = resources.displayMetrics.density
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66808080; style = Paint.Style.FILL }
     private val playedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL }
+    var progressDrawable: ThemedRoundedProgressDrawable? = null
+        set(value) { field = value; invalidate() }
     var durationMs: Int = 1
     var progressMs: Int = 0
         set(value) { field = value.coerceIn(0, durationMs.coerceAtLeast(1)); invalidate() }
@@ -539,6 +541,13 @@ private class VideoProgressView(context: android.content.Context) : View(context
     var onScrubEnd: (() -> Unit)? = null
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        val drawable = progressDrawable
+        if (drawable != null) {
+            drawable.setBounds(0, 0, width, height)
+            drawable.level = ((progressMs.toFloat() / durationMs.coerceAtLeast(1)) * 10000f).toInt()
+            drawable.draw(canvas)
+            return
+        }
         val left = paddingLeft.toFloat()
         val right = (width - paddingRight).toFloat()
         val cy = height / 2f
@@ -1211,7 +1220,7 @@ class MediaCenterActivity : Activity() {
         val top = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         top.addView(MusicBackIconView(this).apply {
             contentDescription = "Back to library"
-            background = glassAudioControlBackground()
+            background = liveBlurMusicControlBackground()
             elevation = 0f
             // The icon is drawn from the view center, independent of font metrics.
             setOnClickListener { showLibrary() }
@@ -1262,7 +1271,7 @@ class MediaCenterActivity : Activity() {
         val heart = AudioControlIconView(this, "favorite", Color.WHITE, dp(23).toFloat()).apply {
             favorite = prefs.getBoolean("media_fav_${item.uri}", false)
             activeColor = themeAccent
-            background = glassAudioControlBackground()
+            background = liveBlurMusicControlBackground()
             elevation = 0f
             contentDescription = "Favorite"
             setOnClickListener {
@@ -1339,8 +1348,11 @@ class MediaCenterActivity : Activity() {
             repeatOne = !repeatOne
             (it as AudioControlIconView).repeatOne = repeatOne
             toast(if (repeatOne) "Repeat one" else "Repeat off")
-        }.apply { repeatOne = this@MediaCenterActivity.repeatOne }
-        val prev = audioControl("previous", dp(27), Color.WHITE) { playPrevious() }
+        }.apply {
+            repeatOne = this@MediaCenterActivity.repeatOne
+            background = liveBlurMusicControlBackground()
+        }
+        val prev = audioControl("previous", dp(27), Color.WHITE) { playPrevious() }.apply { background = liveBlurMusicControlBackground() }
         val play = audioControl("play", dp(36), Color.WHITE, prominent = true) {
             val p = player
             val icon = it as AudioControlIconView
@@ -1355,10 +1367,10 @@ class MediaCenterActivity : Activity() {
             }
             musicAmbientView?.running = p?.isPlaying == true
             p?.let { publishLocalMediaSession(it.isPlaying) }
-        }
+        }.apply { background = liveBlurMusicControlBackground() }
         play.tag = "nex_audio_play"
-        val next = audioControl("next", dp(27), Color.WHITE) { playNext() }
-        val more = audioControl("more", dp(25), mutedColor) { showAudioOptions(it) }
+        val next = audioControl("next", dp(27), Color.WHITE) { playNext() }.apply { background = liveBlurMusicControlBackground() }
+        val more = audioControl("more", dp(25), mutedColor) { showAudioOptions(it) }.apply { background = liveBlurMusicControlBackground() }
         fun glassControlParams(widthDp: Int, heightDp: Int): LinearLayout.LayoutParams =
             lp(dp(widthDp), dp(heightDp)).apply {
                 leftMargin = dp(5)
@@ -1896,9 +1908,17 @@ class MediaCenterActivity : Activity() {
             if (index >= 0) showAudio(index)
         }
 
+        val videoProgressDrawable = ThemedRoundedProgressDrawable(
+            trackColor = if (light) 0x33000000 else 0x66FFFFFF,
+            progressColor = Color.WHITE,
+            radius = dp(8).toFloat(),
+            ambientColor = themeAccent
+        )
         val seek = VideoProgressView(this).apply {
             contentDescription = "Video progress"
-            setPadding(dp(1), 0, dp(1), 0)
+            progressDrawable = videoProgressDrawable
+            setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+            setPadding(0, 0, 0, 0)
         }
         // Timestamp-indexed, predecoded thumbnails keep scrubbing responsive.
         // RGB_565 keeps the bounded high-density cache relatively small.
@@ -1960,10 +1980,10 @@ class MediaCenterActivity : Activity() {
 
         if (portrait) {
             bottom.addView(toolbar, lp(-1, dp(52)))
-            bottom.addView(seek, lp(-1, dp(20)).apply { topMargin = dp(4) })
+            bottom.addView(seek, lp(-1, dp(80)).apply { topMargin = dp(4) })
             bottom.addView(timeRow, lp(-1, dp(18)))
         } else {
-            bottom.addView(seek, lp(-1, dp(20)))
+            bottom.addView(seek, lp(-1, dp(80)))
             bottom.addView(timeRow, lp(-1, dp(18)))
             bottom.addView(toolbar, lp(-1, dp(48)).apply { topMargin = dp(3) })
         }
@@ -2934,6 +2954,14 @@ class MediaCenterActivity : Activity() {
     ).apply {
         shape = GradientDrawable.OVAL
         setStroke(dp(1), 0x48FFFFFF)
+    }
+
+    // Music controls let the continuously blurred artwork backdrop show through;
+    // this is a restrained overlay, not a frosted-glass gradient.
+    private fun liveBlurMusicControlBackground() = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(0x18000000)
+        setStroke(dp(1), 0x55FFFFFF)
     }
 
     // Rounded translucent glass surface for in-player volume, brightness and speed HUDs.
