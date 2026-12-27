@@ -56,6 +56,7 @@ private class ThemedRoundedProgressDrawable(
         strokeCap = Paint.Cap.ROUND
         strokeWidth = dpPx(5f)
     }
+    private val progressBaseColor: Int = progressColor
     private var ambientGlowColor: Int = ambientColor
     // Broad, soft bloom behind the played segment, matching the supplied HTML blur.
     private val middleGlowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -135,7 +136,7 @@ private class ThemedRoundedProgressDrawable(
                 canvas.drawLine(startX, centerY, endX, centerY, innerGlowPaint)
                 progressPaint.shader = android.graphics.LinearGradient(
                     startX, centerY, endX, centerY,
-                    intArrayOf(0xFF9590AE.toInt(), 0xFFD9D4F5.toInt(), progressColor),
+                    intArrayOf(0xFF9590AE.toInt(), 0xFFD9D4F5.toInt(), progressBaseColor),
                     floatArrayOf(0f, 0.55f, 1f),
                     Shader.TileMode.CLAMP
                 )
