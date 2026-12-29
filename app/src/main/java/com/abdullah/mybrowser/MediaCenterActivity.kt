@@ -1862,7 +1862,7 @@ class MediaCenterActivity : Activity() {
                 scaleType = ImageView.ScaleType.FIT_CENTER
             }
             holder.addView(icon, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
-            toolbar.addView(holder, LinearLayout.LayoutParams(dp(48), dp(48)))
+            toolbar.addView(holder, LinearLayout.LayoutParams(dp(42), dp(46)))
             holder.contentDescription = description
             holder.setOnClickListener { action() }
         }
@@ -1874,7 +1874,7 @@ class MediaCenterActivity : Activity() {
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
         lockTool.addView(lockIcon, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
-        toolbar.addView(lockTool, LinearLayout.LayoutParams(dp(48), dp(48)))
+        toolbar.addView(lockTool, LinearLayout.LayoutParams(dp(42), dp(46)))
         lockTool.contentDescription = "Lock video controls"
         fun setLocked(value: Boolean) {
             videoControlsLocked = value
@@ -1908,6 +1908,48 @@ class MediaCenterActivity : Activity() {
             val index = tracks.indexOfFirst { it.uri == item.uri }
             if (index >= 0) showAudio(index)
         }
+        var videoMuted = false
+        val muteTool = FrameLayout(this).apply { background = liveBlurMusicControlBackground() }
+        val muteIcon = object : View(this) {
+            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                style = android.graphics.Paint.Style.STROKE
+                strokeWidth = dp(2).toFloat()
+                strokeCap = android.graphics.Paint.Cap.ROUND
+                strokeJoin = android.graphics.Paint.Join.ROUND
+            }
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                super.onDraw(canvas)
+                val w = width.toFloat(); val h = height.toFloat()
+                val cx = w / 2f; val cy = h / 2f
+                val speaker = android.graphics.Path().apply {
+                    moveTo(cx - dp(9), cy - dp(4)); lineTo(cx - dp(4), cy - dp(4))
+                    lineTo(cx + dp(2), cy - dp(9)); lineTo(cx + dp(2), cy + dp(9))
+                    lineTo(cx - dp(4), cy + dp(4)); lineTo(cx - dp(9), cy + dp(4)); close()
+                }
+                canvas.drawPath(speaker, paint)
+                if (videoMuted) {
+                    canvas.drawLine(cx + dp(6), cy - dp(6), cx + dp(13), cy + dp(6), paint)
+                    canvas.drawLine(cx + dp(13), cy - dp(6), cx + dp(6), cy + dp(6), paint)
+                } else {
+                    val wave = android.graphics.Path().apply {
+                        moveTo(cx + dp(6), cy - dp(6)); quadTo(cx + dp(13), cy, cx + dp(6), cy + dp(6))
+                        moveTo(cx + dp(9), cy - dp(10)); quadTo(cx + dp(19), cy, cx + dp(9), cy + dp(10))
+                    }
+                    canvas.drawPath(wave, paint)
+                }
+            }
+        }
+        muteTool.addView(muteIcon, FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
+        muteTool.contentDescription = "Mute video"
+        muteTool.isClickable = true
+        muteTool.setOnClickListener {
+            videoMuted = !videoMuted
+            preparedPlayer?.setVolume(if (videoMuted) 0f else 1f, if (videoMuted) 0f else 1f)
+            muteTool.contentDescription = if (videoMuted) "Unmute video" else "Mute video"
+            muteIcon.invalidate()
+        }
+        toolbar.addView(muteTool, LinearLayout.LayoutParams(dp(42), dp(46)))
 
         val videoProgressDrawable = ThemedRoundedProgressDrawable(
             trackColor = if (light) 0x33000000 else 0x66FFFFFF,
@@ -1980,16 +2022,6 @@ class MediaCenterActivity : Activity() {
         timeRow.addView(elapsed, lp(0, dp(18), 1f))
         timeRow.addView(total, lp(-2, dp(18)))
 
-        if (portrait) {
-            bottom.addView(toolbar, lp(-1, dp(52)))
-            bottom.addView(seek, lp(-1, dp(56)).apply { topMargin = dp(4) })
-            bottom.addView(timeRow, lp(-1, dp(18)))
-        } else {
-            bottom.addView(seek, lp(-1, dp(56)))
-            bottom.addView(timeRow, lp(-1, dp(18)))
-            bottom.addView(toolbar, lp(-1, dp(48)).apply { topMargin = dp(3) })
-        }
-
         val strip = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             clipToPadding = false
@@ -2030,7 +2062,15 @@ class MediaCenterActivity : Activity() {
         strip.addView(thumbs)
         strip.setOnScrollChangeListener { _, scrollX, _, _, _ -> videoThumbScrollX = scrollX }
         strip.post { strip.scrollTo(videoThumbScrollX, 0) }
-        bottom.addView(strip, lp(-1, dp(64)))
+        val controllerPickerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        controllerPickerRow.addView(toolbar, LinearLayout.LayoutParams(-2, dp(48)))
+        controllerPickerRow.addView(strip, LinearLayout.LayoutParams(0, dp(64), 1f))
+        bottom.addView(seek, lp(-1, dp(56)))
+        bottom.addView(timeRow, lp(-1, dp(18)))
+        bottom.addView(controllerPickerRow, lp(-1, dp(64)))
         page.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         page.addView(previewFrame, FrameLayout.LayoutParams(dp(122), dp(88), Gravity.TOP or Gravity.START))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
@@ -2204,6 +2244,7 @@ class MediaCenterActivity : Activity() {
 
         video.setOnPreparedListener { mp ->
             preparedPlayer = mp
+            mp.setVolume(if (videoMuted) 0f else 1f, if (videoMuted) 0f else 1f)
             activeVideoPlayer = mp
             video.setSourceSize(mp.videoWidth, mp.videoHeight)
             if (Build.VERSION.SDK_INT >= 19) {
