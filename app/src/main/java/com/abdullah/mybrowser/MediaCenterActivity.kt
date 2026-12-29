@@ -1880,14 +1880,16 @@ class MediaCenterActivity : Activity() {
                         if (lockIconActive) canvas.drawRect(29f, 5f, 39f, 12f, android.graphics.Paint().apply { color = Color.BLACK; style = android.graphics.Paint.Style.FILL })
                     }
                     "rotate" -> {
-                        canvas.save(); canvas.rotate(-18f, 23f, 25f)
-                        canvas.drawRoundRect(12f, 7f, 34f, 41f, 5f, 5f, line)
-                        canvas.drawRoundRect(15f, 11f, 31f, 36f, 2f, 2f, fill)
-                        canvas.drawRoundRect(19f, 38f, 27f, 40f, 1f, 1f, fill)
+                        canvas.save()
+                        canvas.rotate(-14f, 23f, 25f)
+                        canvas.drawRoundRect(11f, 14f, 35f, 36f, 4f, 4f, line)
+                        canvas.drawRoundRect(14f, 17f, 32f, 33f, 2f, 2f, fill)
                         canvas.restore()
-                        val arrow = android.graphics.Path().apply { moveTo(32f, 7f); lineTo(41f, 8f); lineTo(37f, 16f); close() }
+                        val arrow = android.graphics.Path().apply {
+                            moveTo(33f, 5f); lineTo(43f, 7f); lineTo(37f, 14f); close()
+                        }
+                        canvas.drawArc(28f, 3f, 45f, 22f, 205f, 105f, false, line)
                         canvas.drawPath(arrow, fill)
-                        canvas.drawArc(30f, 4f, 44f, 20f, 205f, 115f, false, line)
                     }
                     "fit" -> {
                         val p = android.graphics.Path().apply {
@@ -1908,22 +1910,33 @@ class MediaCenterActivity : Activity() {
                         canvas.drawCircle(24f, 27f, 2.5f, fill)
                     }
                     "headphones" -> {
-                        canvas.drawArc(7f, 5f, 41f, 39f, 180f, 180f, false, android.graphics.Paint(line).apply { strokeWidth = 5f })
-                        canvas.drawRoundRect(5f, 23f, 15f, 41f, 4f, 4f, fill)
-                        canvas.drawRoundRect(33f, 23f, 43f, 41f, 4f, 4f, fill)
-                        canvas.drawRoundRect(18f, 37f, 30f, 41f, 2f, 2f, fill)
+                        val band = android.graphics.Paint(line).apply { strokeWidth = 4f }
+                        canvas.drawArc(9f, 7f, 39f, 39f, 180f, 180f, false, band)
+                        canvas.drawRoundRect(6f, 23f, 15f, 40f, 4f, 4f, fill)
+                        canvas.drawRoundRect(33f, 23f, 42f, 40f, 4f, 4f, fill)
+                        canvas.drawRoundRect(8f, 26f, 13f, 36f, 2f, 2f, android.graphics.Paint().apply { color = 0xFF777777.toInt(); style = android.graphics.Paint.Style.FILL })
+                        canvas.drawRoundRect(35f, 26f, 40f, 36f, 2f, 2f, android.graphics.Paint().apply { color = 0xFF777777.toInt(); style = android.graphics.Paint.Style.FILL })
                     }
                     "speaker" -> {
                         val body = android.graphics.Path().apply {
-                            moveTo(5f, 19f); lineTo(14f, 19f); lineTo(27f, 9f); lineTo(27f, 39f); lineTo(14f, 29f); lineTo(5f, 29f); close()
+                            moveTo(5f, 19f); lineTo(14f, 19f); lineTo(25f, 11f)
+                            quadTo(28f, 9f, 28f, 13f); lineTo(28f, 35f)
+                            quadTo(28f, 39f, 25f, 37f); lineTo(14f, 29f); lineTo(5f, 29f); close()
                         }
                         canvas.drawPath(body, fill)
                         if (videoMuted) {
-                            canvas.drawLine(33f, 16f, 43f, 32f, line)
-                            canvas.drawLine(43f, 16f, 33f, 32f, line)
+                            canvas.drawLine(34f, 16f, 44f, 32f, line)
+                            canvas.drawLine(44f, 16f, 34f, 32f, line)
                         } else {
-                            canvas.drawArc(27f, 13f, 42f, 35f, -55f, 110f, false, line)
-                            canvas.drawArc(28f, 7f, 49f, 41f, -55f, 110f, false, line)
+                            val wavePaint = android.graphics.Paint(line).apply { strokeWidth = 3f }
+                            val innerWave = android.graphics.Path().apply {
+                                moveTo(33f, 18f); quadTo(40f, 24f, 33f, 30f)
+                            }
+                            val outerWave = android.graphics.Path().apply {
+                                moveTo(37f, 12f); quadTo(48f, 24f, 37f, 36f)
+                            }
+                            canvas.drawPath(innerWave, wavePaint)
+                            canvas.drawPath(outerWave, wavePaint)
                         }
                     }
                 }
