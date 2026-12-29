@@ -1945,7 +1945,7 @@ class MediaCenterActivity : Activity() {
         muteTool.isClickable = true
         muteTool.setOnClickListener {
             videoMuted = !videoMuted
-            preparedPlayer?.setVolume(if (videoMuted) 0f else 1f, if (videoMuted) 0f else 1f)
+            activeVideoPlayer?.setVolume(if (videoMuted) 0f else 1f, if (videoMuted) 0f else 1f)
             muteTool.contentDescription = if (videoMuted) "Unmute video" else "Mute video"
             muteIcon.invalidate()
         }
