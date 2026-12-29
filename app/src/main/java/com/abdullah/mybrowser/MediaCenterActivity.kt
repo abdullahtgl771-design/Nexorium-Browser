@@ -581,7 +581,8 @@ private data class LocalTrack(
     val title: String,
     val artist: String,
     val duration: Long,
-    val isVideo: Boolean
+    val isVideo: Boolean,
+    val dateAdded: Long = 0L
 )
 
 class MediaCenterActivity : Activity() {
@@ -617,7 +618,7 @@ class MediaCenterActivity : Activity() {
     private var activeMode = "videos"
     private var searchQuery = ""
     private var liveSearchTask: Runnable? = null
-    private var sortMode = "name_asc"
+    private var sortMode = "newest"
     private var progressAnchorPosition = 0
     private var progressAnchorTime = 0L
     private var playbackSpeed = 1f
@@ -826,24 +827,25 @@ class MediaCenterActivity : Activity() {
         val audioUri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         val audioProjection = arrayOf(
             MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE,
-            MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.DURATION
+            MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.DURATION,
+            MediaStore.Audio.Media.DATE_ADDED
         )
         try {
             contentResolver.query(audioUri, audioProjection, "${MediaStore.Audio.Media.IS_MUSIC}!=0", null,
-                "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC")?.use { c ->
+                "${MediaStore.Audio.Media.DATE_ADDED} DESC")?.use { c ->
                 while (c.moveToNext()) {
                     val id = c.getLong(0)
                     tracks.add(LocalTrack(
                         ContentUris.withAppendedId(audioUri, id),
                         c.getString(1)?.takeIf { it.isNotBlank() } ?: "Unknown title",
                         c.getString(2)?.takeIf { it.isNotBlank() && it != "<unknown>" } ?: "<unknown>",
-                        c.getLong(3), false
+                        c.getLong(3), false, c.getLong(4)
                     ))
                 }
             }
         } catch (_: Exception) { }
         val videoUri = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
-        val videoProjection = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.TITLE, MediaStore.Video.Media.DURATION)
+        val videoProjection = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.TITLE, MediaStore.Video.Media.DURATION, MediaStore.Video.Media.DATE_ADDED)
         try {
             contentResolver.query(videoUri, videoProjection, null, null,
                 "${MediaStore.Video.Media.DATE_ADDED} DESC")?.use { c ->
@@ -852,7 +854,7 @@ class MediaCenterActivity : Activity() {
                     tracks.add(LocalTrack(
                         ContentUris.withAppendedId(videoUri, id),
                         c.getString(1)?.takeIf { it.isNotBlank() } ?: "Video",
-                        "Video", c.getLong(2), true
+                        "Video", c.getLong(2), true, c.getLong(3)
                     ))
                 }
             }
@@ -861,7 +863,7 @@ class MediaCenterActivity : Activity() {
 
     private fun openIncoming(uri: Uri, video: Boolean) {
         val name = queryName(uri) ?: if (video) "Video" else "Unknown title"
-        val item = LocalTrack(uri, name, "<unknown>", 0L, video)
+        val item = LocalTrack(uri, name, "<unknown>", 0L, video, System.currentTimeMillis() / 1000L)
         tracks.removeAll { it.uri == uri }
         tracks.add(0, item)
         currentIndex = 0
@@ -1037,7 +1039,8 @@ class MediaCenterActivity : Activity() {
                 "name_desc" -> items.sortedByDescending { it.title.lowercase(Locale.ROOT) }
                 "duration_asc" -> items.sortedBy { it.duration }
                 "duration_desc" -> items.sortedByDescending { it.duration }
-                "newest" -> items.reversed()
+                "oldest" -> items.sortedBy { it.dateAdded }
+                "newest" -> items.sortedByDescending { it.dateAdded }
                 else -> items.sortedBy { it.title.lowercase(Locale.ROOT) }
             } }
         val filtered = modeTracks.filter { item -> item.title.contains(searchQuery, true) || item.artist.contains(searchQuery, true) }
@@ -1856,91 +1859,80 @@ class MediaCenterActivity : Activity() {
         var videoMuted = false
         var lockIconActive = false
         fun canvasControllerIcon(kind: String): View = object : View(this) {
-            private val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            private val solid = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
                 style = android.graphics.Paint.Style.FILL
             }
-            private val line = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            private val stroke = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
                 style = android.graphics.Paint.Style.STROKE
-                strokeWidth = 3.2f
+                strokeWidth = 2.7f
                 strokeCap = android.graphics.Paint.Cap.ROUND
                 strokeJoin = android.graphics.Paint.Join.ROUND
             }
             override fun onDraw(canvas: android.graphics.Canvas) {
                 super.onDraw(canvas)
-                val save = canvas.save()
+                val checkpoint = canvas.save()
                 canvas.scale(width / 48f, height / 48f)
                 when (kind) {
                     "lock" -> {
-                        val shackle = android.graphics.RectF(14f, if (lockIconActive) 8f else 5f, 34f, 29f)
-                        canvas.drawRoundRect(shackle, 10f, 10f, line)
-                        canvas.drawRoundRect(8f, 22f, 40f, 43f, 5f, 5f, fill)
-                        canvas.drawCircle(24f, 31f, 2.5f, android.graphics.Paint(fill).apply { color = 0xFF222222.toInt() })
-                        if (lockIconActive) canvas.drawRect(29f, 5f, 39f, 12f, android.graphics.Paint().apply { color = Color.BLACK; style = android.graphics.Paint.Style.FILL })
+                        canvas.drawRoundRect(14f, 5f, 34f, 29f, 10f, 10f, stroke)
+                        canvas.drawRoundRect(9f, 22f, 39f, 43f, 5f, 5f, solid)
+                        canvas.drawCircle(24f, 31f, 2.4f, android.graphics.Paint(solid).apply { color = 0xFF222222.toInt() })
+                        canvas.drawRoundRect(22.8f, 32f, 25.2f, 38f, 1f, 1f, android.graphics.Paint(solid).apply { color = 0xFF222222.toInt() })
                     }
                     "rotate" -> {
-                        canvas.save()
-                        canvas.rotate(-14f, 23f, 25f)
-                        canvas.drawRoundRect(11f, 14f, 35f, 36f, 4f, 4f, line)
-                        canvas.drawRoundRect(14f, 17f, 32f, 33f, 2f, 2f, fill)
-                        canvas.restore()
-                        val arrow = android.graphics.Path().apply {
-                            moveTo(33f, 5f); lineTo(43f, 7f); lineTo(37f, 14f); close()
-                        }
-                        canvas.drawArc(28f, 3f, 45f, 22f, 205f, 105f, false, line)
-                        canvas.drawPath(arrow, fill)
+                        canvas.drawRoundRect(13f, 15f, 35f, 33f, 3f, 3f, stroke)
+                        canvas.drawRoundRect(16f, 18f, 32f, 30f, 1.5f, 1.5f, solid)
+                        canvas.drawArc(5f, 5f, 25f, 25f, 195f, 105f, false, stroke)
+                        canvas.drawPath(android.graphics.Path().apply { moveTo(5f, 4f); lineTo(14f, 5f); lineTo(8f, 12f); close() }, solid)
+                        canvas.drawArc(23f, 23f, 43f, 43f, 15f, 105f, false, stroke)
+                        canvas.drawPath(android.graphics.Path().apply { moveTo(43f, 44f); lineTo(34f, 43f); lineTo(40f, 36f); close() }, solid)
                     }
                     "fit" -> {
-                        val p = android.graphics.Path().apply {
-                            moveTo(7f, 19f); lineTo(7f, 10f); quadTo(7f, 7f, 10f, 7f); lineTo(19f, 7f)
-                            moveTo(29f, 7f); lineTo(38f, 7f); quadTo(41f, 7f, 41f, 10f); lineTo(41f, 19f)
-                            moveTo(41f, 29f); lineTo(41f, 38f); quadTo(41f, 41f, 38f, 41f); lineTo(29f, 41f)
-                            moveTo(19f, 41f); lineTo(10f, 41f); quadTo(7f, 41f, 7f, 38f); lineTo(7f, 29f)
+                        val corners = android.graphics.Path().apply {
+                            moveTo(7f, 17f); lineTo(7f, 10f); quadTo(7f, 7f, 10f, 7f); lineTo(17f, 7f)
+                            moveTo(31f, 7f); lineTo(38f, 7f); quadTo(41f, 7f, 41f, 10f); lineTo(41f, 17f)
+                            moveTo(41f, 31f); lineTo(41f, 38f); quadTo(41f, 41f, 38f, 41f); lineTo(31f, 41f)
+                            moveTo(17f, 41f); lineTo(10f, 41f); quadTo(7f, 41f, 7f, 38f); lineTo(7f, 31f)
                         }
-                        canvas.drawPath(p, line)
-                        canvas.drawCircle(24f, 24f, 5f, fill)
+                        canvas.drawPath(corners, stroke)
+                        canvas.drawRoundRect(18f, 18f, 30f, 30f, 3f, 3f, solid)
                     }
                     "timer" -> {
-                        canvas.drawRoundRect(18f, 4f, 30f, 10f, 3f, 3f, fill)
-                        canvas.drawCircle(24f, 27f, 17f, line)
-                        canvas.drawCircle(24f, 27f, 12f, android.graphics.Paint(fill).apply { color = 0x22FFFFFF })
-                        canvas.drawLine(24f, 27f, 24f, 17f, line)
-                        canvas.drawLine(24f, 27f, 33f, 32f, line)
-                        canvas.drawCircle(24f, 27f, 2.5f, fill)
+                        canvas.drawRoundRect(20f, 3f, 28f, 9f, 2f, 2f, solid)
+                        canvas.drawLine(24f, 9f, 24f, 12f, stroke)
+                        canvas.drawCircle(24f, 27f, 16f, stroke)
+                        canvas.drawLine(24f, 27f, 24f, 16f, stroke)
+                        canvas.drawLine(24f, 27f, 33f, 32f, stroke)
+                        canvas.drawCircle(24f, 27f, 2.2f, solid)
                     }
                     "headphones" -> {
-                        val band = android.graphics.Paint(line).apply { strokeWidth = 4f }
-                        canvas.drawArc(9f, 7f, 39f, 39f, 180f, 180f, false, band)
-                        canvas.drawRoundRect(6f, 23f, 15f, 40f, 4f, 4f, fill)
-                        canvas.drawRoundRect(33f, 23f, 42f, 40f, 4f, 4f, fill)
-                        canvas.drawRoundRect(8f, 26f, 13f, 36f, 2f, 2f, android.graphics.Paint().apply { color = 0xFF777777.toInt(); style = android.graphics.Paint.Style.FILL })
-                        canvas.drawRoundRect(35f, 26f, 40f, 36f, 2f, 2f, android.graphics.Paint().apply { color = 0xFF777777.toInt(); style = android.graphics.Paint.Style.FILL })
+                        val band = android.graphics.Path().apply {
+                            moveTo(8f, 27f); lineTo(8f, 22f); cubicTo(8f, 2f, 40f, 2f, 40f, 22f); lineTo(40f, 27f)
+                        }
+                        canvas.drawPath(band, stroke)
+                        canvas.drawRoundRect(5f, 23f, 15f, 40f, 4f, 4f, solid)
+                        canvas.drawRoundRect(33f, 23f, 43f, 40f, 4f, 4f, solid)
+                        canvas.drawRoundRect(8f, 27f, 12f, 36f, 2f, 2f, android.graphics.Paint(solid).apply { color = 0xFF777777.toInt() })
+                        canvas.drawRoundRect(36f, 27f, 40f, 36f, 2f, 2f, android.graphics.Paint(solid).apply { color = 0xFF777777.toInt() })
                     }
                     "speaker" -> {
-                        val body = android.graphics.Path().apply {
-                            moveTo(5f, 19f); lineTo(14f, 19f); lineTo(25f, 11f)
-                            quadTo(28f, 9f, 28f, 13f); lineTo(28f, 35f)
-                            quadTo(28f, 39f, 25f, 37f); lineTo(14f, 29f); lineTo(5f, 29f); close()
-                        }
-                        canvas.drawPath(body, fill)
+                        canvas.drawRoundRect(5f, 17f, 14f, 31f, 2f, 2f, solid)
+                        canvas.drawPath(android.graphics.Path().apply {
+                            moveTo(14f, 18f); lineTo(26f, 9f); quadTo(29f, 7f, 29f, 12f)
+                            lineTo(29f, 36f); quadTo(29f, 41f, 26f, 39f); lineTo(14f, 30f); close()
+                        }, solid)
                         if (videoMuted) {
-                            canvas.drawLine(34f, 16f, 44f, 32f, line)
-                            canvas.drawLine(44f, 16f, 34f, 32f, line)
+                            canvas.drawLine(35f, 17f, 44f, 31f, stroke)
+                            canvas.drawLine(44f, 17f, 35f, 31f, stroke)
                         } else {
-                            val wavePaint = android.graphics.Paint(line).apply { strokeWidth = 3f }
-                            val innerWave = android.graphics.Path().apply {
-                                moveTo(33f, 18f); quadTo(40f, 24f, 33f, 30f)
-                            }
-                            val outerWave = android.graphics.Path().apply {
-                                moveTo(37f, 12f); quadTo(48f, 24f, 37f, 36f)
-                            }
-                            canvas.drawPath(innerWave, wavePaint)
-                            canvas.drawPath(outerWave, wavePaint)
+                            canvas.drawArc(29f, 16f, 42f, 32f, -55f, 110f, false, stroke)
+                            canvas.drawArc(29f, 8f, 49f, 40f, -55f, 110f, false, stroke)
                         }
                     }
                 }
-                canvas.restoreToCount(save)
+                canvas.restoreToCount(checkpoint)
             }
         }
         fun tool(iconKind: String, description: String, action: () -> Unit) {
@@ -2904,11 +2896,12 @@ class MediaCenterActivity : Activity() {
 
     private fun showSortOptions() {
         showFlatChoiceDialog("Sort by", listOf(
+            "Newest to oldest" to { sortMode = "newest"; showLibrary() },
+            "Oldest to newest" to { sortMode = "oldest"; showLibrary() },
             "Name: A to Z" to { sortMode = "name_asc"; showLibrary() },
             "Name: Z to A" to { sortMode = "name_desc"; showLibrary() },
             "Duration: shortest first" to { sortMode = "duration_asc"; showLibrary() },
-            "Duration: longest first" to { sortMode = "duration_desc"; showLibrary() },
-            "Newest first" to { sortMode = "newest"; showLibrary() }
+            "Duration: longest first" to { sortMode = "duration_desc"; showLibrary() }
         ))
     }
 
