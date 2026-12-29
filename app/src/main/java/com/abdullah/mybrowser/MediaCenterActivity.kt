@@ -2062,15 +2062,27 @@ class MediaCenterActivity : Activity() {
         strip.addView(thumbs)
         strip.setOnScrollChangeListener { _, scrollX, _, _, _ -> videoThumbScrollX = scrollX }
         strip.post { strip.scrollTo(videoThumbScrollX, 0) }
-        val controllerPickerRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+        if (portrait) {
+            // Preserve the earlier portrait arrangement: controls and video list
+            // stay on separate rows so neither gets squeezed.
+            bottom.addView(toolbar, lp(-1, dp(48)))
+            bottom.addView(seek, lp(-1, dp(56)).apply { topMargin = dp(4) })
+            bottom.addView(timeRow, lp(-1, dp(18)))
+            bottom.addView(strip, lp(-1, dp(64)))
+        } else {
+            // Landscape: keep a clear gap between the controller cluster and
+            // the independently scrollable video thumbnails.
+            bottom.addView(seek, lp(-1, dp(56)))
+            bottom.addView(timeRow, lp(-1, dp(18)))
+            val controllerPickerRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            controllerPickerRow.addView(toolbar, LinearLayout.LayoutParams(-2, dp(48)))
+            controllerPickerRow.addView(View(this), LinearLayout.LayoutParams(dp(24), 1))
+            controllerPickerRow.addView(strip, LinearLayout.LayoutParams(0, dp(64), 1f))
+            bottom.addView(controllerPickerRow, lp(-1, dp(64)))
         }
-        controllerPickerRow.addView(toolbar, LinearLayout.LayoutParams(-2, dp(48)))
-        controllerPickerRow.addView(strip, LinearLayout.LayoutParams(0, dp(64), 1f))
-        bottom.addView(seek, lp(-1, dp(56)))
-        bottom.addView(timeRow, lp(-1, dp(18)))
-        bottom.addView(controllerPickerRow, lp(-1, dp(64)))
         page.addView(bottom, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         page.addView(previewFrame, FrameLayout.LayoutParams(dp(122), dp(88), Gravity.TOP or Gravity.START))
         root.addView(page, FrameLayout.LayoutParams(-1, -1))
