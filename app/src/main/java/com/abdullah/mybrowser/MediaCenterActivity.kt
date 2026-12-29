@@ -1853,6 +1853,7 @@ class MediaCenterActivity : Activity() {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             orientation = LinearLayout.HORIZONTAL
         }
+        var videoMuted = false
         var lockIconActive = false
         fun canvasControllerIcon(kind: String): View = object : View(this) {
             private val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
@@ -1973,7 +1974,6 @@ class MediaCenterActivity : Activity() {
             val index = tracks.indexOfFirst { it.uri == item.uri }
             if (index >= 0) showAudio(index)
         }
-        var videoMuted = false
         val muteTool = FrameLayout(this).apply { background = liveBlurMusicControlBackground() }
         val muteIcon = canvasControllerIcon("speaker")
         muteTool.addView(muteIcon, FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
