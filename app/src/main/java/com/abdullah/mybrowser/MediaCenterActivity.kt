@@ -1861,8 +1861,8 @@ class MediaCenterActivity : Activity() {
                 setImageResource(iconResource)
                 scaleType = ImageView.ScaleType.FIT_CENTER
             }
-            holder.addView(icon, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
-            toolbar.addView(holder, LinearLayout.LayoutParams(dp(42), dp(46)))
+            holder.addView(icon, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+            toolbar.addView(holder, LinearLayout.LayoutParams(dp(48), dp(48)))
             holder.contentDescription = description
             holder.setOnClickListener { action() }
         }
@@ -1873,8 +1873,8 @@ class MediaCenterActivity : Activity() {
             setImageResource(R.drawable.ic_video_lock)
             scaleType = ImageView.ScaleType.FIT_CENTER
         }
-        lockTool.addView(lockIcon, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
-        toolbar.addView(lockTool, LinearLayout.LayoutParams(dp(42), dp(46)))
+        lockTool.addView(lockIcon, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+        toolbar.addView(lockTool, LinearLayout.LayoutParams(dp(48), dp(48)))
         lockTool.contentDescription = "Lock video controls"
         fun setLocked(value: Boolean) {
             videoControlsLocked = value
@@ -1913,8 +1913,7 @@ class MediaCenterActivity : Activity() {
         val muteIcon = object : View(this) {
             private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.WHITE
-                style = android.graphics.Paint.Style.STROKE
-                strokeWidth = dp(2).toFloat()
+                style = android.graphics.Paint.Style.FILL
                 strokeCap = android.graphics.Paint.Cap.ROUND
                 strokeJoin = android.graphics.Paint.Join.ROUND
             }
@@ -1923,24 +1922,29 @@ class MediaCenterActivity : Activity() {
                 val w = width.toFloat(); val h = height.toFloat()
                 val cx = w / 2f; val cy = h / 2f
                 val speaker = android.graphics.Path().apply {
-                    moveTo(cx - dp(9), cy - dp(4)); lineTo(cx - dp(4), cy - dp(4))
-                    lineTo(cx + dp(2), cy - dp(9)); lineTo(cx + dp(2), cy + dp(9))
-                    lineTo(cx - dp(4), cy + dp(4)); lineTo(cx - dp(9), cy + dp(4)); close()
+                    moveTo(cx - dp(10), cy - dp(4)); lineTo(cx - dp(5), cy - dp(4))
+                    lineTo(cx + dp(3), cy - dp(10)); lineTo(cx + dp(3), cy + dp(10))
+                    lineTo(cx - dp(5), cy + dp(4)); lineTo(cx - dp(10), cy + dp(4)); close()
                 }
                 canvas.drawPath(speaker, paint)
                 if (videoMuted) {
-                    canvas.drawLine(cx + dp(6), cy - dp(6), cx + dp(13), cy + dp(6), paint)
-                    canvas.drawLine(cx + dp(13), cy - dp(6), cx + dp(6), cy + dp(6), paint)
+                    val slash = android.graphics.Path().apply {
+                        moveTo(cx + dp(7), cy - dp(8)); lineTo(cx + dp(9), cy - dp(10))
+                        lineTo(cx + dp(16), cy + dp(8)); lineTo(cx + dp(14), cy + dp(10)); close()
+                    }
+                    canvas.drawPath(slash, paint)
                 } else {
                     val wave = android.graphics.Path().apply {
-                        moveTo(cx + dp(6), cy - dp(6)); quadTo(cx + dp(13), cy, cx + dp(6), cy + dp(6))
-                        moveTo(cx + dp(9), cy - dp(10)); quadTo(cx + dp(19), cy, cx + dp(9), cy + dp(10))
+                        moveTo(cx + dp(6), cy - dp(7)); quadTo(cx + dp(15), cy, cx + dp(6), cy + dp(7))
+                        lineTo(cx + dp(8), cy + dp(5)); quadTo(cx + dp(13), cy, cx + dp(8), cy - dp(5)); close()
+                        moveTo(cx + dp(10), cy - dp(11)); quadTo(cx + dp(21), cy, cx + dp(10), cy + dp(11))
+                        lineTo(cx + dp(12), cy + dp(9)); quadTo(cx + dp(18), cy, cx + dp(12), cy - dp(9)); close()
                     }
                     canvas.drawPath(wave, paint)
                 }
             }
         }
-        muteTool.addView(muteIcon, FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
+        muteTool.addView(muteIcon, FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER))
         muteTool.contentDescription = "Mute video"
         muteTool.isClickable = true
         muteTool.setOnClickListener {
@@ -1949,7 +1953,7 @@ class MediaCenterActivity : Activity() {
             muteTool.contentDescription = if (videoMuted) "Unmute video" else "Mute video"
             muteIcon.invalidate()
         }
-        toolbar.addView(muteTool, LinearLayout.LayoutParams(dp(42), dp(46)))
+        toolbar.addView(muteTool, LinearLayout.LayoutParams(dp(48), dp(48)))
 
         val videoProgressDrawable = ThemedRoundedProgressDrawable(
             trackColor = if (light) 0x33000000 else 0x66FFFFFF,
