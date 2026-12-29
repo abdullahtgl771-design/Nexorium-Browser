@@ -1853,27 +1853,92 @@ class MediaCenterActivity : Activity() {
             gravity = Gravity.START or Gravity.CENTER_VERTICAL
             orientation = LinearLayout.HORIZONTAL
         }
-        fun tool(iconResource: Int, description: String, action: () -> Unit) {
-            val holder = FrameLayout(this).apply {
-                background = liveBlurMusicControlBackground()
+        var lockIconActive = false
+        fun canvasControllerIcon(kind: String): View = object : View(this) {
+            private val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                style = android.graphics.Paint.Style.FILL
             }
-            val icon = ImageView(this).apply {
-                setImageResource(iconResource)
-                scaleType = ImageView.ScaleType.FIT_CENTER
+            private val line = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                style = android.graphics.Paint.Style.STROKE
+                strokeWidth = 3.2f
+                strokeCap = android.graphics.Paint.Cap.ROUND
+                strokeJoin = android.graphics.Paint.Join.ROUND
             }
-            holder.addView(icon, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+            override fun onDraw(canvas: android.graphics.Canvas) {
+                super.onDraw(canvas)
+                val save = canvas.save()
+                canvas.scale(width / 48f, height / 48f)
+                when (kind) {
+                    "lock" -> {
+                        val shackle = android.graphics.RectF(14f, if (lockIconActive) 8f else 5f, 34f, 29f)
+                        canvas.drawRoundRect(shackle, 10f, 10f, line)
+                        canvas.drawRoundRect(8f, 22f, 40f, 43f, 5f, 5f, fill)
+                        canvas.drawCircle(24f, 31f, 2.5f, android.graphics.Paint(fill).apply { color = 0xFF222222.toInt() })
+                        if (lockIconActive) canvas.drawRect(29f, 5f, 39f, 12f, android.graphics.Paint().apply { color = Color.BLACK; style = android.graphics.Paint.Style.FILL })
+                    }
+                    "rotate" -> {
+                        canvas.save(); canvas.rotate(-18f, 23f, 25f)
+                        canvas.drawRoundRect(12f, 7f, 34f, 41f, 5f, 5f, line)
+                        canvas.drawRoundRect(15f, 11f, 31f, 36f, 2f, 2f, fill)
+                        canvas.drawRoundRect(19f, 38f, 27f, 40f, 1f, 1f, fill)
+                        canvas.restore()
+                        val arrow = android.graphics.Path().apply { moveTo(32f, 7f); lineTo(41f, 8f); lineTo(37f, 16f); close() }
+                        canvas.drawPath(arrow, fill)
+                        canvas.drawArc(30f, 4f, 44f, 20f, 205f, 115f, false, line)
+                    }
+                    "fit" -> {
+                        val p = android.graphics.Path().apply {
+                            moveTo(7f, 19f); lineTo(7f, 10f); quadTo(7f, 7f, 10f, 7f); lineTo(19f, 7f)
+                            moveTo(29f, 7f); lineTo(38f, 7f); quadTo(41f, 7f, 41f, 10f); lineTo(41f, 19f)
+                            moveTo(41f, 29f); lineTo(41f, 38f); quadTo(41f, 41f, 38f, 41f); lineTo(29f, 41f)
+                            moveTo(19f, 41f); lineTo(10f, 41f); quadTo(7f, 41f, 7f, 38f); lineTo(7f, 29f)
+                        }
+                        canvas.drawPath(p, line)
+                        canvas.drawCircle(24f, 24f, 5f, fill)
+                    }
+                    "timer" -> {
+                        canvas.drawRoundRect(18f, 4f, 30f, 10f, 3f, 3f, fill)
+                        canvas.drawCircle(24f, 27f, 17f, line)
+                        canvas.drawCircle(24f, 27f, 12f, android.graphics.Paint(fill).apply { color = 0x22FFFFFF })
+                        canvas.drawLine(24f, 27f, 24f, 17f, line)
+                        canvas.drawLine(24f, 27f, 33f, 32f, line)
+                        canvas.drawCircle(24f, 27f, 2.5f, fill)
+                    }
+                    "headphones" -> {
+                        canvas.drawArc(7f, 5f, 41f, 39f, 180f, 180f, false, android.graphics.Paint(line).apply { strokeWidth = 5f })
+                        canvas.drawRoundRect(5f, 23f, 15f, 41f, 4f, 4f, fill)
+                        canvas.drawRoundRect(33f, 23f, 43f, 41f, 4f, 4f, fill)
+                        canvas.drawRoundRect(18f, 37f, 30f, 41f, 2f, 2f, fill)
+                    }
+                    "speaker" -> {
+                        val body = android.graphics.Path().apply {
+                            moveTo(5f, 19f); lineTo(14f, 19f); lineTo(27f, 9f); lineTo(27f, 39f); lineTo(14f, 29f); lineTo(5f, 29f); close()
+                        }
+                        canvas.drawPath(body, fill)
+                        if (videoMuted) {
+                            canvas.drawLine(33f, 16f, 43f, 32f, line)
+                            canvas.drawLine(43f, 16f, 33f, 32f, line)
+                        } else {
+                            canvas.drawArc(27f, 13f, 42f, 35f, -55f, 110f, false, line)
+                            canvas.drawArc(28f, 7f, 49f, 41f, -55f, 110f, false, line)
+                        }
+                    }
+                }
+                canvas.restoreToCount(save)
+            }
+        }
+        fun tool(iconKind: String, description: String, action: () -> Unit) {
+            val holder = FrameLayout(this).apply { background = liveBlurMusicControlBackground() }
+            holder.addView(canvasControllerIcon(iconKind), FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
             toolbar.addView(holder, LinearLayout.LayoutParams(dp(48), dp(48)))
             holder.contentDescription = description
             holder.setOnClickListener { action() }
         }
-        val lockTool = FrameLayout(this).apply {
-            background = liveBlurMusicControlBackground()
-        }
-        val lockIcon = ImageView(this).apply {
-            setImageResource(R.drawable.ic_video_lock)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-        }
-        lockTool.addView(lockIcon, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+        val lockTool = FrameLayout(this).apply { background = liveBlurMusicControlBackground() }
+        val lockIcon = canvasControllerIcon("lock")
+        lockTool.addView(lockIcon, FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
         toolbar.addView(lockTool, LinearLayout.LayoutParams(dp(48), dp(48)))
         lockTool.contentDescription = "Lock video controls"
         fun setLocked(value: Boolean) {
@@ -1888,21 +1953,21 @@ class MediaCenterActivity : Activity() {
             for (index in 1 until bottom.childCount) {
                 bottom.getChildAt(index).visibility = if (value) View.GONE else View.VISIBLE
             }
-            lockIcon.setImageResource(if (value) R.drawable.ic_video_unlock else R.drawable.ic_video_lock)
-            lockIcon.rotation = 0f
+            lockIconActive = value
+            lockIcon.invalidate()
             lockTool.contentDescription = if (value) "Unlock video controls" else "Lock video controls"
             if (value) toast("Video locked · tap the lock icon to unlock")
         }
         setLocked(videoControlsLocked)
-        tool(R.drawable.ic_video_rotate, "Rotate screen") {
+        tool("rotate", "Rotate screen") {
             val current = resources.configuration.orientation
             requestedOrientation = if (current == android.content.res.Configuration.ORIENTATION_PORTRAIT)
                 android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
             else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
-        tool(R.drawable.ic_video_fit, "Video size") { showVideoScaleOptions(video) }
-        tool(R.drawable.ic_video_timer, "Sleep timer") { showVideoSleepTimer(video) }
-        tool(R.drawable.ic_video_headphones, "Play as music") {
+        tool("fit", "Video size") { showVideoScaleOptions(video) }
+        tool("timer", "Sleep timer") { showVideoSleepTimer(video) }
+        tool("headphones", "Play as music") {
             pendingVideoPosition = video.currentPosition
             video.pause()
             val index = tracks.indexOfFirst { it.uri == item.uri }
@@ -1910,41 +1975,8 @@ class MediaCenterActivity : Activity() {
         }
         var videoMuted = false
         val muteTool = FrameLayout(this).apply { background = liveBlurMusicControlBackground() }
-        val muteIcon = object : View(this) {
-            private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.WHITE
-                style = android.graphics.Paint.Style.FILL
-                strokeCap = android.graphics.Paint.Cap.ROUND
-                strokeJoin = android.graphics.Paint.Join.ROUND
-            }
-            override fun onDraw(canvas: android.graphics.Canvas) {
-                super.onDraw(canvas)
-                val w = width.toFloat(); val h = height.toFloat()
-                val cx = w / 2f; val cy = h / 2f
-                val speaker = android.graphics.Path().apply {
-                    moveTo(cx - dp(10), cy - dp(4)); lineTo(cx - dp(5), cy - dp(4))
-                    lineTo(cx + dp(3), cy - dp(10)); lineTo(cx + dp(3), cy + dp(10))
-                    lineTo(cx - dp(5), cy + dp(4)); lineTo(cx - dp(10), cy + dp(4)); close()
-                }
-                canvas.drawPath(speaker, paint)
-                if (videoMuted) {
-                    val slash = android.graphics.Path().apply {
-                        moveTo(cx + dp(7), cy - dp(8)); lineTo(cx + dp(9), cy - dp(10))
-                        lineTo(cx + dp(16), cy + dp(8)); lineTo(cx + dp(14), cy + dp(10)); close()
-                    }
-                    canvas.drawPath(slash, paint)
-                } else {
-                    val wave = android.graphics.Path().apply {
-                        moveTo(cx + dp(6), cy - dp(7)); quadTo(cx + dp(15), cy, cx + dp(6), cy + dp(7))
-                        lineTo(cx + dp(8), cy + dp(5)); quadTo(cx + dp(13), cy, cx + dp(8), cy - dp(5)); close()
-                        moveTo(cx + dp(10), cy - dp(11)); quadTo(cx + dp(21), cy, cx + dp(10), cy + dp(11))
-                        lineTo(cx + dp(12), cy + dp(9)); quadTo(cx + dp(18), cy, cx + dp(12), cy - dp(9)); close()
-                    }
-                    canvas.drawPath(wave, paint)
-                }
-            }
-        }
-        muteTool.addView(muteIcon, FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER))
+        val muteIcon = canvasControllerIcon("speaker")
+        muteTool.addView(muteIcon, FrameLayout.LayoutParams(dp(26), dp(26), Gravity.CENTER))
         muteTool.contentDescription = "Mute video"
         muteTool.isClickable = true
         muteTool.setOnClickListener {
