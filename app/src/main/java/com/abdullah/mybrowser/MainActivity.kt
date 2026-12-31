@@ -3855,11 +3855,14 @@ function applyEventTheme(){
   var fixed=[
     [1,1,'new-year','HAPPY NEW YEAR '+y],
     [2,21,'language','INTERNATIONAL MOTHER LANGUAGE DAY'],
+    [3,8,'peace','INTERNATIONAL WOMEN’S DAY'],
     [3,26,'independence','BANGLADESH INDEPENDENCE DAY'],
     [4,14,'pohela','POHELA BOISHAKH'],
+    [4,22,'earth','EARTH DAY'],
     [5,1,'may-day','INTERNATIONAL WORKERS’ DAY'],
     [6,5,'environment','WORLD ENVIRONMENT DAY'],
     [6,21,'music','WORLD MUSIC DAY'],
+    [5,5,'peace','WORLD PORTUGUESE LANGUAGE DAY'],
     [8,5,'independence','JULY UPRISING DAY'],
     [9,21,'peace','INTERNATIONAL DAY OF PEACE'],
     [10,31,'halloween','HALLOWEEN'],
@@ -3875,7 +3878,7 @@ function applyEventTheme(){
       var hm=Number(parts.find(function(p){return p.type==='month'}).value);
       var hd=Number(parts.find(function(p){return p.type==='day'}).value);
       var islamic={
-        '1-27':['islamic','SHAB-E-MERAJ'],
+        '7-27':['islamic','SHAB-E-MERAJ'],
         '8-15':['islamic','SHAB-E-BARAT'],
         '9-1':['islamic','RAMADAN MUBARAK'],
         '9-27':['islamic','LAYLATUL QADR'],
