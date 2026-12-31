@@ -3726,24 +3726,27 @@ body[data-theme="light"] .waves,body[data-theme="oled"] .waves,body.has-home-bg 
 .glass{background:var(--surface);border:1px solid var(--border);box-shadow:0 8px 24px rgba(0,0,0,.18);backdrop-filter:blur(${homeBlurPx}px);-webkit-backdrop-filter:blur(${homeBlurPx}px)}
 @keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 .a1{animation:up .6s .02s both}.a2{animation:up .6s .10s both}.a3{animation:up .6s .18s both}.a4{animation:up .6s .26s both}.a5{animation:up .6s .34s both}
-.brand-event{position:relative;display:flex;flex-direction:column;align-items:center;isolation:isolate;padding:15px 25px 13px;border-radius:22px;min-width:230px;transition:background .25s,border-color .25s}
-.logo{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:32px;font-weight:800;letter-spacing:8px;padding-left:8px;color:var(--text);text-shadow:0 3px 18px rgba(154,134,255,.22)}
-.logo span{color:var(--accent2);text-shadow:0 0 18px rgba(177,140,255,.48)}
+.brand-event{position:relative;display:flex;flex-direction:column;align-items:center;isolation:isolate;padding:15px 25px 13px;min-width:230px}
+.logo{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:32px;font-weight:800;letter-spacing:8px;padding-left:8px;color:var(--text);text-shadow:none}
+.logo span{color:var(--accent2);text-shadow:none}
 .ul{width:60px;height:3px;border-radius:2px;background:linear-gradient(90deg,var(--accent),var(--accent2));margin-top:12px}
 #eventLabel{display:none;margin-top:10px;font-size:10px;font-weight:750;letter-spacing:2.1px;text-align:center;color:var(--event-color,#d8bd82);text-transform:uppercase}
-.brand-event[data-event] {background:radial-gradient(ellipse at center,rgba(var(--event-rgb,210,175,105),.13),rgba(var(--event-rgb,210,175,105),.025) 68%,transparent 100%);border:1px solid rgba(var(--event-rgb,210,175,105),.15)}
 .brand-event[data-event] #eventLabel{display:block}
-.brand-event[data-event="new-year"]{--event-rgb:218,174,91;--event-color:#e6c27f}
-.brand-event[data-event="language"]{--event-rgb:190,45,55;--event-color:#e56a72}
-.brand-event[data-event="independence"],.brand-event[data-event="victory"]{--event-rgb:20,145,82;--event-color:#75d6a3}
-.brand-event[data-event="pohela"]{--event-rgb:222,135,48;--event-color:#f0b66d}
-.brand-event[data-event="eid"],.brand-event[data-event="islamic"]{--event-rgb:72,157,132;--event-color:#8bd8c0}
-.brand-event[data-event="environment"],.brand-event[data-event="earth"]{--event-rgb:75,155,100;--event-color:#9bd59c}
-.brand-event[data-event="music"]{--event-rgb:123,105,210;--event-color:#c0b4ff}
-.brand-event[data-event="peace"],.brand-event[data-event="human-rights"]{--event-rgb:86,142,198;--event-color:#a8d1f5}
-.brand-event[data-event="halloween"]{--event-rgb:211,112,42;--event-color:#f2a05d}
-.brand-event[data-event="christmas"]{--event-rgb:172,55,65;--event-color:#f09aa1}
-.brand-event[data-event="may-day"]{--event-rgb:190,75,75;--event-color:#e9a0a0}
+.brand-event[data-event] .logo,.brand-event[data-event] .logo span{color:transparent;background:linear-gradient(100deg,var(--event-start),var(--event-mid),var(--event-end),var(--event-start));background-size:220% 100%;-webkit-background-clip:text;background-clip:text;animation:eventShine 5s ease-in-out infinite}
+.brand-event[data-event]::before{content:"✦";position:absolute;top:-1px;left:50%;font-size:11px;line-height:1;color:var(--event-mid);text-shadow:0 0 9px var(--event-mid);opacity:.7;animation:eventSparkle 2.8s ease-in-out infinite;pointer-events:none}
+@keyframes eventShine{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+@keyframes eventSparkle{0%,100%{opacity:.25;transform:translate(-50%,2px) scale(.8)}50%{opacity:.85;transform:translate(-50%,-2px) scale(1.15)}}
+.brand-event[data-event="new-year"]{--event-rgb:218,174,91;--event-color:#e6c27f;--event-start:#fff0bd;--event-mid:#d9a94e;--event-end:#fff8df}
+.brand-event[data-event="language"]{--event-rgb:190,45,55;--event-color:#e56a72;--event-start:#ffd0d3;--event-mid:#d93645;--event-end:#fff0f0}
+.brand-event[data-event="independence"],.brand-event[data-event="victory"]{--event-rgb:20,145,82;--event-color:#75d6a3;--event-start:#d8ffe7;--event-mid:#229b5c;--event-end:#f0fff5}
+.brand-event[data-event="pohela"]{--event-rgb:222,135,48;--event-color:#f0b66d;--event-start:#ffe2b5;--event-mid:#e58a31;--event-end:#fff3d8}
+.brand-event[data-event="eid"],.brand-event[data-event="islamic"]{--event-rgb:72,157,132;--event-color:#8bd8c0;--event-start:#d5fff1;--event-mid:#4caa91;--event-end:#f0fff9}
+.brand-event[data-event="environment"],.brand-event[data-event="earth"]{--event-rgb:75,155,100;--event-color:#9bd59c;--event-start:#e0ffe0;--event-mid:#58a86b;--event-end:#f4fff1}
+.brand-event[data-event="music"]{--event-rgb:123,105,210;--event-color:#c0b4ff;--event-start:#eee8ff;--event-mid:#8a75e8;--event-end:#fff4ff}
+.brand-event[data-event="peace"],.brand-event[data-event="human-rights"]{--event-rgb:86,142,198;--event-color:#a8d1f5;--event-start:#e0f3ff;--event-mid:#659bd0;--event-end:#f5fbff}
+.brand-event[data-event="halloween"]{--event-rgb:211,112,42;--event-color:#f2a05d;--event-start:#ffe0bd;--event-mid:#e87924;--event-end:#fff2df}
+.brand-event[data-event="christmas"]{--event-rgb:172,55,65;--event-color:#f09aa1;--event-start:#ffe1e3;--event-mid:#c53c4a;--event-end:#e8f7e8}
+.brand-event[data-event="may-day"]{--event-rgb:190,75,75;--event-color:#e9a0a0;--event-start:#ffe1e1;--event-mid:#c45a5a;--event-end:#fff4f4}
 #clock{margin-top:16px;font-size:17px;color:var(--muted)}
 .sb{margin-top:26px;width:100%;max-width:520px;height:58px;border-radius:29px;display:flex;align-items:center;padding:0 10px 0 16px;gap:12px}
 .sb .ph{flex:1;font-size:17px;color:var(--muted)}
