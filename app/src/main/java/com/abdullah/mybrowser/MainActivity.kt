@@ -3726,9 +3726,24 @@ body[data-theme="light"] .waves,body[data-theme="oled"] .waves,body.has-home-bg 
 .glass{background:var(--surface);border:1px solid var(--border);box-shadow:0 8px 24px rgba(0,0,0,.18);backdrop-filter:blur(${homeBlurPx}px);-webkit-backdrop-filter:blur(${homeBlurPx}px)}
 @keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 .a1{animation:up .6s .02s both}.a2{animation:up .6s .10s both}.a3{animation:up .6s .18s both}.a4{animation:up .6s .26s both}.a5{animation:up .6s .34s both}
+.brand-event{position:relative;display:flex;flex-direction:column;align-items:center;isolation:isolate;padding:15px 25px 13px;border-radius:22px;min-width:230px;transition:background .25s,border-color .25s}
 .logo{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:32px;font-weight:800;letter-spacing:8px;padding-left:8px;color:var(--text);text-shadow:0 3px 18px rgba(154,134,255,.22)}
 .logo span{color:var(--accent2);text-shadow:0 0 18px rgba(177,140,255,.48)}
 .ul{width:60px;height:3px;border-radius:2px;background:linear-gradient(90deg,var(--accent),var(--accent2));margin-top:12px}
+#eventLabel{display:none;margin-top:10px;font-size:10px;font-weight:750;letter-spacing:2.1px;text-align:center;color:var(--event-color,#d8bd82);text-transform:uppercase}
+.brand-event[data-event] {background:radial-gradient(ellipse at center,rgba(var(--event-rgb,210,175,105),.13),rgba(var(--event-rgb,210,175,105),.025) 68%,transparent 100%);border:1px solid rgba(var(--event-rgb,210,175,105),.15)}
+.brand-event[data-event] #eventLabel{display:block}
+.brand-event[data-event="new-year"]{--event-rgb:218,174,91;--event-color:#e6c27f}
+.brand-event[data-event="language"]{--event-rgb:190,45,55;--event-color:#e56a72}
+.brand-event[data-event="independence"],.brand-event[data-event="victory"]{--event-rgb:20,145,82;--event-color:#75d6a3}
+.brand-event[data-event="pohela"]{--event-rgb:222,135,48;--event-color:#f0b66d}
+.brand-event[data-event="eid"],.brand-event[data-event="islamic"]{--event-rgb:72,157,132;--event-color:#8bd8c0}
+.brand-event[data-event="environment"],.brand-event[data-event="earth"]{--event-rgb:75,155,100;--event-color:#9bd59c}
+.brand-event[data-event="music"]{--event-rgb:123,105,210;--event-color:#c0b4ff}
+.brand-event[data-event="peace"],.brand-event[data-event="human-rights"]{--event-rgb:86,142,198;--event-color:#a8d1f5}
+.brand-event[data-event="halloween"]{--event-rgb:211,112,42;--event-color:#f2a05d}
+.brand-event[data-event="christmas"]{--event-rgb:172,55,65;--event-color:#f09aa1}
+.brand-event[data-event="may-day"]{--event-rgb:190,75,75;--event-color:#e9a0a0}
 #clock{margin-top:16px;font-size:17px;color:var(--muted)}
 .sb{margin-top:26px;width:100%;max-width:520px;height:58px;border-radius:29px;display:flex;align-items:center;padding:0 10px 0 16px;gap:12px}
 .sb .ph{flex:1;font-size:17px;color:var(--muted)}
@@ -3798,8 +3813,7 @@ body[data-theme="light"] #discoverCard .it{background:rgba(255,255,255,.18)}
 <path d="M-20,745 C130,700 250,790 420,730 L420,820 L-20,820 Z" fill="url(#g2)"/>
 </svg>
 <div class="wrap">
-<div class="logo a1">NEXO<span>RIUM</span></div>
-<div class="ul a1"></div>
+<div class="brand-event a1" id="brandEvent"><div class="logo">NEXO<span>RIUM</span></div><div class="ul"></div><div id="eventLabel"></div></div>
 $greetDiv
 <div class="sb $searchWidgetStyle a3" onclick="location.href='nexorium://search'">
 <svg width="26" height="26" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
@@ -3836,6 +3850,53 @@ function tick(){
   c.textContent=greet(d.getHours())+' | '+d.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit'});
 }
 tick(); setInterval(tick,20000);
+function applyEventTheme(){
+  var now=new Date(), y=now.getFullYear(), m=now.getMonth()+1, d=now.getDate(), event=null;
+  var fixed=[
+    [1,1,'new-year','HAPPY NEW YEAR '+y],
+    [2,21,'language','INTERNATIONAL MOTHER LANGUAGE DAY'],
+    [3,26,'independence','BANGLADESH INDEPENDENCE DAY'],
+    [4,14,'pohela','POHELA BOISHAKH'],
+    [5,1,'may-day','INTERNATIONAL WORKERS’ DAY'],
+    [6,5,'environment','WORLD ENVIRONMENT DAY'],
+    [6,21,'music','WORLD MUSIC DAY'],
+    [8,5,'independence','JULY UPRISING DAY'],
+    [9,21,'peace','INTERNATIONAL DAY OF PEACE'],
+    [10,31,'halloween','HALLOWEEN'],
+    [12,10,'human-rights','HUMAN RIGHTS DAY'],
+    [12,16,'victory','BANGLADESH VICTORY DAY'],
+    [12,25,'christmas','MERRY CHRISTMAS'],
+    [12,31,'new-year','NEW YEAR’S EVE']
+  ];
+  for(var i=0;i<fixed.length;i++){var e=fixed[i];if(e[0]===m&&e[1]===d){event={id:e[2],label:e[3]};break;}}
+  if(!event){
+    try{
+      var parts=new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn',{day:'numeric',month:'numeric'}).formatToParts(now);
+      var hm=Number(parts.find(function(p){return p.type==='month'}).value);
+      var hd=Number(parts.find(function(p){return p.type==='day'}).value);
+      var islamic={
+        '1-27':['islamic','SHAB-E-MERAJ'],
+        '8-15':['islamic','SHAB-E-BARAT'],
+        '9-1':['islamic','RAMADAN MUBARAK'],
+        '9-27':['islamic','LAYLATUL QADR'],
+        '10-1':['eid','EID MUBARAK'],
+        '12-9':['islamic','DAY OF ARAFAH'],
+        '12-10':['eid','EID-UL-ADHA MUBARAK'],
+        '1-1':['islamic','ISLAMIC NEW YEAR'],
+        '1-10':['islamic','ASHURA'],
+        '3-12':['islamic','EID MILAD-UN-NABI']
+      };
+      var key=hm+'-'+hd;
+      if(islamic[key])event={id:islamic[key][0],label:islamic[key][1]};
+      else if(hm===9&&hd>=23&&hd<=29&&now.getDay()===5)event={id:'islamic',label:'JUMATUL WIDA'};
+    }catch(ignore){}
+  }
+  var box=document.getElementById('brandEvent'),label=document.getElementById('eventLabel');
+  if(!box||!label)return;
+  if(event){box.setAttribute('data-event',event.id);label.textContent=event.label;}
+  else{box.removeAttribute('data-event');label.textContent='';}
+}
+applyEventTheme();
 function ago(ms){
   var m=Math.floor((Date.now()-ms)/60000);
   if(m<1) return 'now';
